@@ -1,0 +1,24 @@
+# Python cache
+__pycache__/
+*.py[cod]
+
+# Python virtual environments
+.venv/
+venv/
+
+# ROS 2 / colcon generated directories
+build/
+install/
+log/
+
+# local environment and secrets
+.env
+
+# Editor and temporary files
+.idea/
+*.swp
+*~
+.DS_Store
+
+# Uneccessary folders
+/home/test-user/Fault Detector/Documentation/ESP32-CAM/User Manual
