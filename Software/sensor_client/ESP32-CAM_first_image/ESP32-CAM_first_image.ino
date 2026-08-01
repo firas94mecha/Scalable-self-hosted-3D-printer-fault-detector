@@ -1,6 +1,7 @@
 #include <Arduino.h>
 #include "esp_camera.h"
 #include "board_config.h"
+#include "esp_camera.h"
 
 void setup() {
   Serial.begin(115200);
@@ -103,6 +104,66 @@ void setup() {
 
   sensor_t *s = esp_camera_sensor_get(); // This returns a pointer to a sensor-control structure.
   // initial sensors are flipped vertically and colors are a bit saturated
+
+  for (int i=0; i<5; ++i)
+  {
+    // capturing a frame
+    camera_fb_t* frame = esp_camera_fb_get(); 
+    /*define a pointer to the structure type representing one captured camera frame.
+      esp_camera_fb_get() defined as returning a pointer to a frame buffer.
+      esp_camera_fb_return() defined as returning that buffer for reuse.
+      Camera hardware captures continuously in the background
+      ↓
+      Driver places completed image in a frame buffer
+      ↓
+      esp_camera_fb_get() gives your code an available buffer
+      for a configuration 
+      config.fb_count = 1;
+      config.grab_mode = CAMERA_GRAB_WHEN_EMPTY;
+      the behavior is approximately:
+        One buffer is empty
+        Camera fills it
+        Your code obtains it
+        No empty camera buffer remains
+        Your code returns it
+        Camera can fill it again
+    */
+    if (!frame) // check if the pointer to the buffer is empty
+    {
+      Serial.println("Frame capture failed");
+      return;
+    }
+
+    Serial.print("image size: ");
+    Serial.println(frame->len); // may also use (-frame).len instead of frame->len
+    Serial.print("image widthe: ");
+    Serial.println(frame->width);
+    Serial.print("image height: ");
+    Serial.println(frame->height);
+    Serial.print("image format: ");
+    Serial.println(frame->format);
+    Serial.print("image timestamp: ");
+    Serial.println(frame->timestamp.tv_sec);
+    if (frame->len >= 2)
+  {
+      Serial.printf(
+          "First bytes: %02X %02X\n",
+          frame->buf[0],
+          frame->buf[1]
+      );
+
+      Serial.printf(
+          "Last bytes: %02X %02X\n",
+          frame->buf[frame->len - 2],
+          frame->buf[frame->len - 1]
+      );
+  }
+
+  esp_camera_fb_return(frame); // Tells the driver: I no longer need this buffer. You may reuse it for another image.
+  frame = nullptr;
+  Serial.println("Frame returned");
+  delay(100);
+  }
 
 }
 
