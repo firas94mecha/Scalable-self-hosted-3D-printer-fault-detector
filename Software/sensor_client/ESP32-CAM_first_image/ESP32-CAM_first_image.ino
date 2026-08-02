@@ -3,6 +3,10 @@
 #include "board_config.h"
 #include "esp_camera.h"
 
+void setupCamera();
+void captureAndReportFrame();
+void runRepeatedCaptureTest(uint16_t captureCount);
+
 void setup() {
   Serial.begin(115200);
   delay(100);
@@ -10,6 +14,20 @@ void setup() {
   Serial.setDebugOutput(true);
   Serial.println();
 
+  uint16_t numTestCapture = 100;
+  setupCamera();
+  captureAndReportFrame();
+  runRepeatedCaptureTest(numTestCapture);
+
+}
+
+void loop() {
+  // put your main code here, to run repeatedly:
+  delay(10000);
+
+}
+
+void setupCamera(){
   camera_config_t config; 
 
   // The ESP32 camera driver uses the LEDC hardware peripheral to generate the camera’s external clock, called XCLK. 
@@ -100,14 +118,12 @@ void setup() {
     return;
   }
 
-  Serial.println("Camera initialized successfully!"); 
-
+  Serial.println("Camera initialized successfully!");
   sensor_t *s = esp_camera_sensor_get(); // This returns a pointer to a sensor-control structure.
   // initial sensors are flipped vertically and colors are a bit saturated
-
-  for (int i=0; i<5; ++i)
-  {
-    // capturing a frame
+}
+void captureAndReportFrame(){
+  // capturing a frame
     camera_fb_t* frame = esp_camera_fb_get(); 
     /*define a pointer to the structure type representing one captured camera frame.
       esp_camera_fb_get() defined as returning a pointer to a frame buffer.
@@ -162,13 +178,11 @@ void setup() {
   esp_camera_fb_return(frame); // Tells the driver: I no longer need this buffer. You may reuse it for another image.
   frame = nullptr;
   Serial.println("Frame returned");
-  delay(100);
-  }
-
 }
 
-void loop() {
-  // put your main code here, to run repeatedly:
-  delay(10000);
-
+void runRepeatedCaptureTest(uint16_t captureCount){
+  for (int i=0; i<captureCount; ++i){
+    captureAndReportFrame();
+    delay(100);
+  }
 }
