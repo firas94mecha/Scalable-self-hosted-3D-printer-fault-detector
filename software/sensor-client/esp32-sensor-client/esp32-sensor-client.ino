@@ -3,9 +3,12 @@
 #include "board_config.h"
 #include "esp_camera.h"
 
+constexpr uint8_t FILAMENT_RUNOUT_PIN = 14;
+
 void setupCamera();
 void captureAndReportFrame();
 void runRepeatedCaptureTest(uint16_t captureCount);
+bool configureFilamentRunoutSensor(uint16_t pinNumber);
 
 void setup() {
   Serial.begin(115200);
@@ -14,16 +17,23 @@ void setup() {
   Serial.setDebugOutput(true);
   Serial.println();
 
-  uint16_t numTestCapture = 100;
-  setupCamera();
-  captureAndReportFrame();
-  runRepeatedCaptureTest(numTestCapture);
+  pinMode(FILAMENT_RUNOUT_PIN, INPUT);
+  
+
+  // uint16_t numTestCapture = 100;
+  // setupCamera();
+  // captureAndReportFrame();
+  // runRepeatedCaptureTest(numTestCapture);
 
 }
 
 void loop() {
   // put your main code here, to run repeatedly:
-  delay(10000);
+  int filamentSignal = digitalRead(FILAMENT_RUNOUT_PIN);
+  // bool reading = configureFilamentRunoutSensor(16);
+  Serial.print("runout sensor reading: ");
+  Serial.println(filamentSignal);
+  delay(100);
 
 }
 
@@ -186,3 +196,9 @@ void runRepeatedCaptureTest(uint16_t captureCount){
     delay(100);
   }
 }
+
+bool configureFilamentRunoutSensor(uint16_t pinNumber){
+  pinMode(pinNumber, INPUT);
+  return  digitalRead(pinNumber); 
+}
+
