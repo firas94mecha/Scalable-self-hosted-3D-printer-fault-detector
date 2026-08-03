@@ -1,11 +1,16 @@
 currently the filament sensor has 2 parts:
-1- filament runout part: a switch that closes when there is filament passing in the sensor module. it is connected to IO14 of the ESP32-CAM. 
-the code reads the input value on pin 14, if value is High then there is filamet, if value is low the filament is about to runout.
-because the sensor module is away enough from the printing head, the filament runout signal appears before the filamet actually runs out, giving the user enough time to react.
-2- filament stuck part: a tachometer whose disc axis is tangent to the filament and turns as the filamet moves, generating pulses that the ESP32-CAM reads and converts to a readable state.
+1- filament run-out part: a switch that closes when there is filament passing in the sensor module. it is connected to IO14 of the ESP32-CAM. 
+the code reads the input value on pin 14, if value is High then there is filament, if value is low the filament is about to run-out.
+because the sensor module is away enough from the printing head, the filament run-out signal appears before the filament actually runs out, giving the user enough time to react.
+2- filament stuck part: a tachometer whose disc axis is tangent to the filament and turns as the filament moves, generating pulses that the ESP32-CAM reads and converts to a readable state.
 the tachometer is connected to pin IO13 of the ESP32-CAM.
 the pulse detecting is implemented using interrupt function so other ESP32-CAM operations do not mask it.
 when rising edge is detected on pin IO13 and interrupt function is called that decides if the pulse is valid or not (pulse period must not be smaller than 5 ms and bigger than 30 s)
-if the pulse is valid it's occurance time is registered.
+if the pulse is valid it's occurrence time is registered.
 
-later the program check the last puls occurance time, if it occured less that 30 seconds then the filament is not stuck, if it occured more than 30 seconds age then the filament is stuck.
+later the program check the last pulse occurrence time, if it occurred less that 30 seconds then the filament is not stuck, if it occurred more than 30 seconds age then the filament is stuck.
+
+The interrupt function that detects the filament motion works for ~1 micro second -> it does not bother the other processes.
+Frame capture takes around 200 micro seconds.
+Getting runout state takes ~ 1 micro second.
+Getting motion state takes ~ 1 micro second.
