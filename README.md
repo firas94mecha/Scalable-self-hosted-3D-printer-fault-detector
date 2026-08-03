@@ -16,4 +16,16 @@ Describe the first MVP:
 
 ## Project Status
 
-Explain honestly that the project is in early development and that the repository will document the design, implementation, testing, and results.
+Implemented:
+- ESP32-CAM initialization
+- JPEG frame capture
+- Frame metadata through serial
+- Filament sensor input
+- Filament sensor data through serial
+- Combined camera and sensor operation
+
+Not implemented:
+- Wi-Fi transmission
+- Ubuntu server receiver
+- ROS 2 integration
+- Server-side fault calculation

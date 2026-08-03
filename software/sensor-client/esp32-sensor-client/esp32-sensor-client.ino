@@ -77,6 +77,7 @@ void loop() {
   captureAndReportFrame();
   getRunoutSensorReading();
   getMotionSensorReading();
+  printFilamentStatus();
 
 }
 
