@@ -3,27 +3,44 @@
 #include "board_config.h"
 #include "esp_camera.h"
 
-#define STUCK_POLL_INTERVAL_MS 100 // evaluates the tachometer state every 100 ms
-#define RUNOUT_POLL_INTERVAL_MS 50 // evaluates the runout state every 50 ms
+#define MOTION_POLL_INTERVAL_MS 100 // evaluates the tachometer state every 100 ms
+#define RUNOUT_POLL_INTERVAL_MS 50 // evaluates the run-out state every 50 ms
 #define TIMEOUT_MS 30000 // If no pulse has arrived for more than 30 seconds then there is no feed
-#define MIN_PERIOD_US 3000 // A puls period below 3 ms is rejected. corresponds to a frequency above 333 p/s
-#define MAX_PERIOD_US 30000000 // A puls period greater than 30 seconds is treated as no feed.
+#define MIN_PERIOD_US 3000 // A pules period below 3 ms is rejected. corresponds to a frequency above 333 p/s
+#define MAX_PERIOD_US 30000000 // A pulse period greater than 30 seconds is treated as no feed.
 #define FILAMENT_RUNOUT_PIN 14
-#define FILAMENT_STUCK_PIN 13
+#define FILAMENT_MOTION_PIN 13
 
 // volatile tells the compiler: This variable can change unexpectedly, so always read it from memory.
 volatile unsigned long lastEdgeMicros = 0;
 volatile unsigned long lastValidPulseMicros = 0;
 volatile unsigned long pulsePeriodMicros = 0;
 
-int state = 0;
+enum class RunoutSensorState {
+  Unknown,
+  FilamentPresent,
+  FilamentAbsent
+};
+enum class MotionSensorState {
+  Unknown,
+  FilamentMoving,
+  FilamentStopped
+};
+
+struct filamentSensorStatus{
+  RunoutSensorState runout = RunoutSensorState::Unknown;
+  MotionSensorState motion = MotionSensorState::Unknown;
+};
+
+filamentSensorStatus filamentStatus;
 
 void setupCamera();
 void captureAndReportFrame();
 void runRepeatedCaptureTest(uint16_t captureCount);
 void tachISR();
 void getRunoutSensorReading();
-void getStuckSensorReading();
+void getMotionSensorReading();
+void printFilamentStatus();
 
 void setup() {
   Serial.begin(115200);
@@ -33,8 +50,11 @@ void setup() {
   Serial.println();
 
   pinMode(FILAMENT_RUNOUT_PIN, INPUT);
-  pinMode(FILAMENT_STUCK_PIN, INPUT);
-  attachInterrupt(digitalPinToInterrupt(FILAMENT_STUCK_PIN), tachISR, RISING);
+  pinMode(FILAMENT_MOTION_PIN, INPUT);
+  attachInterrupt(digitalPinToInterrupt(FILAMENT_MOTION_PIN), tachISR, RISING);
+  printFilamentStatus();
+  delay(1000);
+  
   
 
   // uint16_t numTestCapture = 100;
@@ -46,11 +66,12 @@ void setup() {
 
 void loop() {
 
-  static unsigned long lastStuckPollMillis = 0;
+  static unsigned long lastMotionPollMillis = 0;
   static unsigned long lastRunoutPollMillis = 0;
+  static unsigned long printMillis = 0;
   unsigned long nowMillis = millis();
 
-  if (nowMillis - lastStuckPollMillis < STUCK_POLL_INTERVAL_MS) { // This is non-blocking interval logic.
+  if (nowMillis - lastMotionPollMillis < MOTION_POLL_INTERVAL_MS) { // This is non-blocking interval logic.
     if (nowMillis - lastRunoutPollMillis < RUNOUT_POLL_INTERVAL_MS){
       return;
     }
@@ -60,12 +81,18 @@ void loop() {
     }
   }
   else{
-    lastStuckPollMillis = nowMillis;
-    getStuckSensorReading();
+    lastMotionPollMillis = nowMillis;
+    getMotionSensorReading();
   }
+  if (nowMillis - printMillis > 500) {
+    printMillis = nowMillis;
+    printFilamentStatus();
+  }
+  
 }
 
 void setupCamera(){
+  
   camera_config_t config; 
 
   // The ESP32 camera driver uses the LEDC hardware peripheral to generate the camera’s external clock, called XCLK. 
@@ -226,8 +253,12 @@ void runRepeatedCaptureTest(uint16_t captureCount){
 }
 void getRunoutSensorReading(){
   int filamentSignal = digitalRead(FILAMENT_RUNOUT_PIN);
-  Serial.print("runout sensor reading: ");
-  Serial.println(filamentSignal);
+  if (filamentSignal){
+    filamentStatus.runout = RunoutSensorState::FilamentPresent;
+  } 
+  else {
+    filamentStatus.runout = RunoutSensorState::FilamentAbsent;
+  }
 }
 void tachISR() {
   unsigned long now = micros();
@@ -247,23 +278,23 @@ void tachISR() {
   lastValidPulseMicros  = now;
 }
 
-void getStuckSensorReading(){
+void getMotionSensorReading(){
   unsigned long nowMicros = micros();
 
   // If no pulse timestamp exists, treat the sensor as timed out. Otherwise, calculate the time since the latest pulse in milliseconds.
   unsigned long ageMs = lastValidPulseMicros == 0 ? TIMEOUT_MS + 1 : (nowMicros - lastValidPulseMicros) / 1000;
 
   if (ageMs > TIMEOUT_MS) { // if no pulse arrived the last TIMEOUT_MS then the filament is not moving.
-    state = 0;
+    filamentStatus.motion = MotionSensorState::FilamentStopped;
   } else  {
-    state = 1;
+    filamentStatus.motion = MotionSensorState::FilamentMoving;
   }
+}
 
-  Serial.print("state=");
-  Serial.print(state == 1 ? "NORMAL" : "NO_FEED");
-  Serial.print(" ageMs=");
-  Serial.print(ageMs);
-  Serial.print(" periodUs=");
-  Serial.println(pulsePeriodMicros);
+void printFilamentStatus(){
+  Serial.print("filamet run-out sensor reading: ");
+  Serial.print(static_cast<int>(filamentStatus.runout));
+  Serial.print(" filamet motion sensor reading: ");
+  Serial.println(static_cast<int>(filamentStatus.motion));
 }
 
