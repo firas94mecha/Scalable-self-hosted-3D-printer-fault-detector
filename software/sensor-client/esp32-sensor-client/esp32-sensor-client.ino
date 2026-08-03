@@ -3,12 +3,27 @@
 #include "board_config.h"
 #include "esp_camera.h"
 
-constexpr uint8_t FILAMENT_RUNOUT_PIN = 14;
+#define STUCK_POLL_INTERVAL_MS 100 // evaluates the tachometer state every 100 ms
+#define RUNOUT_POLL_INTERVAL_MS 50 // evaluates the runout state every 50 ms
+#define TIMEOUT_MS 30000 // If no pulse has arrived for more than 30 seconds then there is no feed
+#define MIN_PERIOD_US 3000 // A puls period below 3 ms is rejected. corresponds to a frequency above 333 p/s
+#define MAX_PERIOD_US 30000000 // A puls period greater than 30 seconds is treated as no feed.
+#define FILAMENT_RUNOUT_PIN 14
+#define FILAMENT_STUCK_PIN 13
+
+// volatile tells the compiler: This variable can change unexpectedly, so always read it from memory.
+volatile unsigned long lastEdgeMicros = 0;
+volatile unsigned long lastValidPulseMicros = 0;
+volatile unsigned long pulsePeriodMicros = 0;
+
+int state = 0;
 
 void setupCamera();
 void captureAndReportFrame();
 void runRepeatedCaptureTest(uint16_t captureCount);
-bool configureFilamentRunoutSensor(uint16_t pinNumber);
+void tachISR();
+void getRunoutSensorReading();
+void getStuckSensorReading();
 
 void setup() {
   Serial.begin(115200);
@@ -18,6 +33,8 @@ void setup() {
   Serial.println();
 
   pinMode(FILAMENT_RUNOUT_PIN, INPUT);
+  pinMode(FILAMENT_STUCK_PIN, INPUT);
+  attachInterrupt(digitalPinToInterrupt(FILAMENT_STUCK_PIN), tachISR, RISING);
   
 
   // uint16_t numTestCapture = 100;
@@ -28,13 +45,24 @@ void setup() {
 }
 
 void loop() {
-  // put your main code here, to run repeatedly:
-  int filamentSignal = digitalRead(FILAMENT_RUNOUT_PIN);
-  // bool reading = configureFilamentRunoutSensor(16);
-  Serial.print("runout sensor reading: ");
-  Serial.println(filamentSignal);
-  delay(100);
 
+  static unsigned long lastStuckPollMillis = 0;
+  static unsigned long lastRunoutPollMillis = 0;
+  unsigned long nowMillis = millis();
+
+  if (nowMillis - lastStuckPollMillis < STUCK_POLL_INTERVAL_MS) { // This is non-blocking interval logic.
+    if (nowMillis - lastRunoutPollMillis < RUNOUT_POLL_INTERVAL_MS){
+      return;
+    }
+    else{
+      lastRunoutPollMillis = nowMillis;
+      getRunoutSensorReading();
+    }
+  }
+  else{
+    lastStuckPollMillis = nowMillis;
+    getStuckSensorReading();
+  }
 }
 
 void setupCamera(){
@@ -162,7 +190,7 @@ void captureAndReportFrame(){
 
     Serial.print("image size: ");
     Serial.println(frame->len); // may also use (-frame).len instead of frame->len
-    Serial.print("image widthe: ");
+    Serial.print("image width: ");
     Serial.println(frame->width);
     Serial.print("image height: ");
     Serial.println(frame->height);
@@ -196,9 +224,46 @@ void runRepeatedCaptureTest(uint16_t captureCount){
     delay(100);
   }
 }
+void getRunoutSensorReading(){
+  int filamentSignal = digitalRead(FILAMENT_RUNOUT_PIN);
+  Serial.print("runout sensor reading: ");
+  Serial.println(filamentSignal);
+}
+void tachISR() {
+  unsigned long now = micros();
+  if (lastEdgeMicros == 0){
+    // First edge establishes the starting timestamp.
+    lastEdgeMicros = now;
+    return;
+  }
+  unsigned long candidatePeriod = now - lastEdgeMicros;
+  lastEdgeMicros = now;
 
-bool configureFilamentRunoutSensor(uint16_t pinNumber){
-  pinMode(pinNumber, INPUT);
-  return  digitalRead(pinNumber); 
+  if (candidatePeriod < MIN_PERIOD_US || candidatePeriod > MAX_PERIOD_US) {
+    // Invalid edge: do not update the valid-pulse timestamp.
+    return;
+  }
+  pulsePeriodMicros = candidatePeriod; // this variable is not important and can be discarded
+  lastValidPulseMicros  = now;
+}
+
+void getStuckSensorReading(){
+  unsigned long nowMicros = micros();
+
+  // If no pulse timestamp exists, treat the sensor as timed out. Otherwise, calculate the time since the latest pulse in milliseconds.
+  unsigned long ageMs = lastValidPulseMicros == 0 ? TIMEOUT_MS + 1 : (nowMicros - lastValidPulseMicros) / 1000;
+
+  if (ageMs > TIMEOUT_MS) { // if no pulse arrived the last TIMEOUT_MS then the filament is not moving.
+    state = 0;
+  } else  {
+    state = 1;
+  }
+
+  Serial.print("state=");
+  Serial.print(state == 1 ? "NORMAL" : "NO_FEED");
+  Serial.print(" ageMs=");
+  Serial.print(ageMs);
+  Serial.print(" periodUs=");
+  Serial.println(pulsePeriodMicros);
 }
 
