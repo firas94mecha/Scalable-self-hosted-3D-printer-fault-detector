@@ -58,7 +58,7 @@ void setup() {
   
 
   // uint16_t numTestCapture = 100;
-  // setupCamera();
+  setupCamera();
   // captureAndReportFrame();
   // runRepeatedCaptureTest(numTestCapture);
 
@@ -70,25 +70,14 @@ void loop() {
   static unsigned long lastRunoutPollMillis = 0;
   static unsigned long printMillis = 0;
   unsigned long nowMillis = millis();
+  if (nowMillis - printMillis < 1000){
+    return;
+  }
+  printMillis = nowMillis;
+  captureAndReportFrame();
+  getRunoutSensorReading();
+  getMotionSensorReading();
 
-  if (nowMillis - lastMotionPollMillis < MOTION_POLL_INTERVAL_MS) { // This is non-blocking interval logic.
-    if (nowMillis - lastRunoutPollMillis < RUNOUT_POLL_INTERVAL_MS){
-      return;
-    }
-    else{
-      lastRunoutPollMillis = nowMillis;
-      getRunoutSensorReading();
-    }
-  }
-  else{
-    lastMotionPollMillis = nowMillis;
-    getMotionSensorReading();
-  }
-  if (nowMillis - printMillis > 500) {
-    printMillis = nowMillis;
-    printFilamentStatus();
-  }
-  
 }
 
 void setupCamera(){
@@ -189,43 +178,47 @@ void setupCamera(){
 }
 void captureAndReportFrame(){
   // capturing a frame
-    camera_fb_t* frame = esp_camera_fb_get(); 
-    /*define a pointer to the structure type representing one captured camera frame.
-      esp_camera_fb_get() defined as returning a pointer to a frame buffer.
-      esp_camera_fb_return() defined as returning that buffer for reuse.
-      Camera hardware captures continuously in the background
-      ↓
-      Driver places completed image in a frame buffer
-      ↓
-      esp_camera_fb_get() gives your code an available buffer
-      for a configuration 
-      config.fb_count = 1;
-      config.grab_mode = CAMERA_GRAB_WHEN_EMPTY;
-      the behavior is approximately:
-        One buffer is empty
-        Camera fills it
-        Your code obtains it
-        No empty camera buffer remains
-        Your code returns it
-        Camera can fill it again
-    */
-    if (!frame) // check if the pointer to the buffer is empty
-    {
-      Serial.println("Frame capture failed");
-      return;
-    }
+  unsigned long now = micros();
+  camera_fb_t* frame = esp_camera_fb_get(); 
+  unsigned long later = micros() - now;
+  Serial.print("Frame capture time: ");
+  Serial.println(later);
+  /*define a pointer to the structure type representing one captured camera frame.
+    esp_camera_fb_get() defined as returning a pointer to a frame buffer.
+    esp_camera_fb_return() defined as returning that buffer for reuse.
+    Camera hardware captures continuously in the background
+    ↓
+    Driver places completed image in a frame buffer
+    ↓
+    esp_camera_fb_get() gives your code an available buffer
+    for a configuration 
+    config.fb_count = 1;
+    config.grab_mode = CAMERA_GRAB_WHEN_EMPTY;
+    the behavior is approximately:
+      One buffer is empty
+      Camera fills it
+      Your code obtains it
+      No empty camera buffer remains
+      Your code returns it
+      Camera can fill it again
+  */
+  if (!frame) // check if the pointer to the buffer is empty
+  {
+    Serial.println("Frame capture failed");
+    return;
+  }
 
-    Serial.print("image size: ");
-    Serial.println(frame->len); // may also use (-frame).len instead of frame->len
-    Serial.print("image width: ");
-    Serial.println(frame->width);
-    Serial.print("image height: ");
-    Serial.println(frame->height);
-    Serial.print("image format: ");
-    Serial.println(frame->format);
-    Serial.print("image timestamp: ");
-    Serial.println(frame->timestamp.tv_sec);
-    if (frame->len >= 2)
+  Serial.print("image size: ");
+  Serial.println(frame->len); // may also use (-frame).len instead of frame->len
+  Serial.print("image width: ");
+  Serial.println(frame->width);
+  Serial.print("image height: ");
+  Serial.println(frame->height);
+  Serial.print("image format: ");
+  Serial.println(frame->format);
+  Serial.print("image timestamp: ");
+  Serial.println(frame->timestamp.tv_sec);
+  if (frame->len >= 2)
   {
       Serial.printf(
           "First bytes: %02X %02X\n",
@@ -252,6 +245,7 @@ void runRepeatedCaptureTest(uint16_t captureCount){
   }
 }
 void getRunoutSensorReading(){
+  unsigned long now = micros();
   int filamentSignal = digitalRead(FILAMENT_RUNOUT_PIN);
   if (filamentSignal){
     filamentStatus.runout = RunoutSensorState::FilamentPresent;
@@ -259,8 +253,11 @@ void getRunoutSensorReading(){
   else {
     filamentStatus.runout = RunoutSensorState::FilamentAbsent;
   }
+  unsigned long later = micros() - now;
+  Serial.print("getting runout reading function time: ");
+  Serial.println(later);
 }
-void tachISR() {
+void tachISR() {  
   unsigned long now = micros();
   if (lastEdgeMicros == 0){
     // First edge establishes the starting timestamp.
@@ -276,6 +273,9 @@ void tachISR() {
   }
   pulsePeriodMicros = candidatePeriod; // this variable is not important and can be discarded
   lastValidPulseMicros  = now;
+  unsigned long later = micros() - now;
+  Serial.print("interrupt function time: ");
+  Serial.println(later);
 }
 
 void getMotionSensorReading(){
@@ -289,6 +289,9 @@ void getMotionSensorReading(){
   } else  {
     filamentStatus.motion = MotionSensorState::FilamentMoving;
   }
+  unsigned long later = micros() - nowMicros;
+  Serial.print("getting motion reading time: ");
+  Serial.println(later);
 }
 
 void printFilamentStatus(){
