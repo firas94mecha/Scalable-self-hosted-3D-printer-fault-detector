@@ -1,0 +1,334 @@
+# ESP32-CAM to Server HTTP Protocol
+## 1. Purpose
+
+This document defines the HTTP communication contract between an ESP32-CAM sensor client and the Ubuntu server.
+
+The contract specifies:
+
+- Who initiates communication
+- HTTP method and endpoint
+- Request headers
+- Request body format
+- Sensor-state values
+- Response format
+- HTTP status codes
+- Timeout and retry behavior
+- Image-size limits
+- Protocol versioning
+
+The objective is to allow the ESP32 firmware and Ubuntu receiver to be implemented independently while remaining compatible.
+
+ESP32-CAM
+    │
+    │ HTTP request following the contract
+    ▼
+Ubuntu receiver
+    │
+    │ HTTP response following the contract
+    ▼
+ESP32-CAM
+
+## 2. Scope
+### Included
+- One JPEG image
+- Runout sensor state
+- Motion sensor state
+- Device identification
+- Basic timing/frame identification
+
+### Excluded
+- Fault-detection result
+- Printer pause commands
+- Klipper/Moonraker
+- Streaming video
+- ROS 2 message definitions
+- Remote configuration
+- Firmware updates
+- User authentication
+
+## 3. Roles and communication flow
+
+### Client
+EPS32-CAM
+
+### Server
+Ubuntu HTTP receiver
+
+### Communication initiator
+The ESP32-CAM initiates all HTTP requests. 
+The Ubuntu server does not connect to the ESP32-CAM to request a frame.
+
+#### Communication flow
+ESP32 captures a frame
+    ↓
+ESP32 reads sensor states
+    ↓
+ESP32 sends HTTP POST
+    ↓
+Ubuntu server validates it
+    ↓
+Server responds
+
+This is suitable because:
+- The ESP32 knows when a sample is ready.
+- The server can receive data from multiple future clients.
+- The ESP32 does not need to expose an incoming HTTP server.
+
+## 4. Protocol version
+
+### HTTP transport version
+HTTP/1.1
+
+### Application protocol version
+The application contract is versioned through the endpoint path:
+
+/api/v1/frames
+
+An incompatible future contract must use a new path, for example:
+
+/api/v2/frames
+
+Minor implementation changes that do not alter the documented request or response format do not require a new protocol version.
+
+## 5. Server configuration example:
+- Host: 192.168.1.100
+- Port: 8080
+- Endpoint: /api/v1/frames
+Complete example URL:
+
+http://192.168.1.100:8080/api/v1/frames
+
+## 6. Frame upload request
+Raw JPEG body plus HTTP headers. May later change to multipart request.
+
+### HTTP method 
+POST
+
+### Request path 
+/api/v1/frames
+
+### Request format
+The request uses:
+
+HTTP headers for metadata
+Raw JPEG bytes as the request body
+
+The image is not Base64-encoded and is not embedded in JSON.
+
+### Required headers
+- Content-Type: image/jpeg The MVP accepts JPEG images only.
+- X-Device-ID: This identifies the ESP32 client. it should be stable across restarts and unique among connected devices.
+- X-Frame-ID: This is a monotonically increasing frame sequence number. It helps the server detect: duplicate requests Lost frames and out-of-order requests.
+- X-Uptime-Ms: This is the value of millis() immediately after the frame is successfully acquired.
+- X-Runout-State: Allowed values unknown/present/absent
+- X-Motion-State: Allowed values unknown/moving/stopped
+- Content-Length: The exact number of JPEG bytes in the request body (equal to frame->len)
+
+### Optional headers
+The MVP defines no application-specific optional headers.
+Standard HTTP headers may still be added by the HTTP client library.
+
+### Request body
+The request body contains exactly frame->len JPEG bytes beginning at frame->buf
+Supported image format: JPEG only
+Fixed or allowed resolutions: 640 × 480
+Maximum accepted image size: 1,048,576 bytes (1 MB)
+Empty body is valid: no
+
+
+## 7. Sensor-state vocabulary
+### Runout state
+runout = unknown -> Initial runout state at the beginnig of the client work.
+runout = present -> The filament run-out sensor is switched on meaning the filament peresents.
+runout = absent  -> The filament run-out sensor is switched off meaning the filament has run-out.
+
+### Motion state
+unknown/moving/stopped
+
+motion = unknown -> Initial motion state at the beginnig of the client work.
+motion = moving  -> Valid tachometer pulse has been accepted within the configured motion timeout.
+motion = stopped -> No valid tachometer pulse has been accepted within the configured motion timeout.
+
+### Future tangle state
+//later
+
+## 8. Successful response
+### Status code
+200 OK
+A 200 OK response means:
+
+- All required headers were present
+- Header values were valid
+- The complete request body was received
+- The body size matched Content-Length
+- The body was accepted as a JPEG frame
+- The frame was accepted for storage or processing
+### Content-Type
+application/json
+
+### Response body
+example:
+{
+  "status": "accepted", 
+  "device_id": "printer-client-01", 
+  "boot_id": "a14f92c7", 
+  "frame_id": 127, 
+  "duplicate": false
+}
+
+
+## 9. Error responses
+### 400 Bad Request
+
+Used when:
+
+A required header is missing
+A numeric header is malformed
+The body length does not match Content-Length
+The request cannot be parsed
+
+Example:
+
+{
+  "status": "error",
+  "error": "missing_device_id"
+}
+### 413 Payload Too Large
+
+Used when the JPEG exceeds the maximum accepted size.
+
+{
+  "status": "error",
+  "error": "image_too_large"
+}
+### 415 Unsupported Media Type
+
+Used when Content-Type is not:
+
+image/jpeg
+{
+  "status": "error",
+  "error": "unsupported_media_type"
+}
+### 422 Unprocessable Content
+
+Used when the request syntax is valid but an application value is unsupported.
+
+Examples:
+
+Unsupported runout state
+Unsupported motion state
+Invalid device identifier
+Unsupported image dimensions
+{
+  "status": "error",
+  "error": "invalid_motion_state"
+}
+### 500 Internal Server Error
+
+Used when an unexpected server error prevents the request from being accepted.
+
+{
+  "status": "error",
+  "error": "internal_server_error"
+}
+### 503 Service Unavailable
+
+Used when the server is temporarily unable to accept frames.
+
+{
+  "status": "error",
+  "error": "service_unavailable"
+}
+
+## 10. Timing, timeout, and retry behavior
+
+The client uses finite connection and response timeouts.The ESP32 waits a maximum of 3 seconds to establish a connection to the server.
+
+The client does not retry indefinitely. The client performs: 1 initial attempt + up to 2 retries.
+
+The client waits:
+
+500 ms before retry 1
+1000 ms before retry 2
+
+
+After the retry limit is reached, the frame is dropped, the failure
+counter is incremented, and normal operation continues.
+
+## 11. Frame identity and duplicate handling
+retry must reuse the same:
+
+- Device ID
+- Boot ID
+- Frame ID
+- JPEG body
+- Sensor metadata
+
+The server may detect a duplicate using:
+
+device_id + boot_id + frame_id
+
+When the server receives a duplicate frame that was already accepted, it should return 200 OK rather than treating the retry as an error.
+
+Example duplicate response:
+
+{
+  "status": "accepted",
+  "device_id": "printer-client-01",
+  "boot_id": "a14f92c7",
+  "frame_id": 127,
+  "duplicate": true
+}
+
+The server should not process the same frame twice when duplicate detection is enabled.
+
+## 12. Size and format limits
+Image encoding	JPEG
+Resolution	640 × 480
+Maximum body size	1,048,576 bytes
+Minimum body size	Greater than zero
+Metadata format	HTTP headers
+Image transfer format	Raw binary JPEG
+Base64 encoding	Not supported
+Multipart request	Not supported
+Video stream	Not supported
+
+## 13. Security assumptions
+Transport: HTTP over a trusted local network
+Encryption: none
+Authentication: none
+Internet exposure: not supported
+
+## 14. Example request and response
+POST /api/v1/frames HTTP/1.1 
+Host: 192.168.1.100:8080 
+Content-Type: image/jpeg 
+Content-Length: 42731 
+Connection: close 
+X-Device-ID: printer-client-01 
+X-Boot-ID: a14f92c7 
+X-Frame-ID: 127 
+X-Capture-Uptime-Ms: 583400 
+X-Runout-State: present 
+X-Motion-State: moving 
+[JPEG binary body: exactly 42731 bytes]
+
+## 15. Non-goals and future extensions
+Possible future protocol extensions include:
+
+- Tangle-sensor state
+- Multipart metadata and image upload
+- HTTPS
+- Device authentication
+- Persistent HTTP connections
+- Configurable image resolution
+- Server-to-device commands
+- Printer identifiers
+- Firmware and hardware version fields
+- Batch sensor reports
+- Health and heartbeat endpoints
+- Remote configuration
+- Firmware updates
+
+ROS 2 topics, fault-detection results, and printer-control commands must be documented in separate interfaces rather than added implicitly to this frame-upload contract.
