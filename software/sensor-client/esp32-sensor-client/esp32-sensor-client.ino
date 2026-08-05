@@ -2,6 +2,7 @@
 #include "esp_camera.h"
 #include "board_config.h"
 #include "config.h"
+#include <WiFi.h>
 
 #define MOTION_POLL_INTERVAL_MS 100 // evaluates the tachometer state every 100 ms
 #define RUNOUT_POLL_INTERVAL_MS 50 // evaluates the run-out state every 50 ms
@@ -41,6 +42,7 @@ void tachISR();
 void getRunoutSensorReading();
 void getMotionSensorReading();
 void printFilamentStatus();
+void WiFiConnect();
 
 void setup() {
   Serial.begin(115200);
@@ -48,6 +50,9 @@ void setup() {
   Serial.println("STARTING SERIAL INITIALIZATION TEST");
   Serial.setDebugOutput(true);
   Serial.println();
+  WiFiConnect();
+
+
 
   pinMode(FILAMENT_RUNOUT_PIN, INPUT);
   pinMode(FILAMENT_MOTION_PIN, INPUT);
@@ -59,7 +64,7 @@ void setup() {
 
   // uint16_t numTestCapture = 100;
   setupCamera();
-  // captureAndReportFrame();
+  captureAndReportFrame();
   // runRepeatedCaptureTest(numTestCapture);
 
 }
@@ -78,6 +83,7 @@ void loop() {
   getRunoutSensorReading();
   getMotionSensorReading();
   printFilamentStatus();
+  // delay(1000);
 
 }
 
@@ -246,7 +252,7 @@ void runRepeatedCaptureTest(uint16_t captureCount){
   }
 }
 void getRunoutSensorReading(){
-  unsigned long now = micros();
+  // unsigned long now = micros();
   int filamentSignal = digitalRead(FILAMENT_RUNOUT_PIN);
   if (filamentSignal){
     filamentStatus.runout = RunoutSensorState::FilamentPresent;
@@ -254,9 +260,9 @@ void getRunoutSensorReading(){
   else {
     filamentStatus.runout = RunoutSensorState::FilamentAbsent;
   }
-  unsigned long later = micros() - now;
-  Serial.print("getting runout reading function time: ");
-  Serial.println(later);
+  // unsigned long later = micros() - now; // code for checking interrupt execution time
+  // Serial.print("getting runout reading function time: ");
+  // Serial.println(later);
 }
 void tachISR() {  
   unsigned long now = micros();
@@ -274,9 +280,9 @@ void tachISR() {
   }
   pulsePeriodMicros = candidatePeriod; // this variable is not important and can be discarded
   lastValidPulseMicros  = now;
-  unsigned long later = micros() - now;
-  Serial.print("interrupt function time: ");
-  Serial.println(later);
+  // unsigned long later = micros() - now; // code for checking interrupt execution time
+  // Serial.print("interrupt function time: ");
+  // Serial.println(later);
 }
 
 void getMotionSensorReading(){
@@ -290,9 +296,9 @@ void getMotionSensorReading(){
   } else  {
     filamentStatus.motion = MotionSensorState::FilamentMoving;
   }
-  unsigned long later = micros() - nowMicros;
-  Serial.print("getting motion reading time: ");
-  Serial.println(later);
+  // unsigned long later = micros() - nowMicros; // code for checking interrupt execution time
+  // Serial.print("getting motion reading time: ");
+  // Serial.println(later);
 }
 
 void printFilamentStatus(){
@@ -300,5 +306,21 @@ void printFilamentStatus(){
   Serial.print(static_cast<int>(filamentStatus.runout));
   Serial.print(" filamet motion sensor reading: ");
   Serial.println(static_cast<int>(filamentStatus.motion));
+}
+
+void WiFiConnect(){
+  WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
+  WiFi.setSleep(false);
+
+  Serial.print("WiFi connecting");
+  while (WiFi.status() != WL_CONNECTED) {
+    delay(500);
+    Serial.print(".");
+  }
+  Serial.println("");
+  Serial.println("WiFi connected");
+
+  Serial.print(WiFi.localIP());
+
 }
 
