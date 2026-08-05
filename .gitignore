@@ -13,7 +13,7 @@ log/
 
 # local environment and secrets
 .env
-/software/esp32_sensor_client/config.h
+/software/sensor-client/esp32-sensor-client/config.h
 
 # Editor and temporary files
 .idea/
