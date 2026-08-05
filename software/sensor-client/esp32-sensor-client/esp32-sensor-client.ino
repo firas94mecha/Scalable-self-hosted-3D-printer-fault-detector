@@ -1,7 +1,7 @@
 #include <Arduino.h>
 #include "esp_camera.h"
 #include "board_config.h"
-#include "esp_camera.h"
+#include "config.h"
 
 #define MOTION_POLL_INTERVAL_MS 100 // evaluates the tachometer state every 100 ms
 #define RUNOUT_POLL_INTERVAL_MS 50 // evaluates the run-out state every 50 ms
