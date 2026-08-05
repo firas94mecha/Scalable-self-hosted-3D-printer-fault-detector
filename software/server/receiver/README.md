@@ -95,7 +95,7 @@ Start the receiver, then open a second terminal in the same directory.
 curl.exe -i -v --max-time 10 http://127.0.0.1:8080/api/v1/frames -H "Content-Type: image/jpeg" -H "X-Device-ID: printer-client-01" -H "X-Boot-ID: testboot01" -H "X-Frame-ID: 1" -H "X-Capture-Uptime-Ms: 1000" -H "X-Runout-State: present" -H "X-Motion-State: moving" --data-binary "@test.jpg"
 
 ### Ubuntu 
-curl -i -v --max-time 10 \ http://127.0.0.1:8080/api/v1/frames \ -H "Content-Type: image/jpeg" \ -H "X-Device-ID: printer-client-01" \ -H "X-Boot-ID: testboot01" \ -H "X-Frame-ID: 1" \ -H "X-Capture-Uptime-Ms: 1000" \ -H "X-Runout-State: present" \ -H "X-Motion-State: moving" \ --data-binary "@test.jpg"
+curl -i -v --max-time 10 http://127.0.0.1:8080/api/v1/frames -H "Content-Type: image/jpeg" -H "X-Device-ID: printer-client-01" -H "X-Boot-ID: testboot01" -H "X-Frame-ID: 1" -H "X-Capture-Uptime-Ms: 1000" -H "X-Runout-State: present" -H "X-Motion-State: moving" --data-binary "@test.jpg"
 
 ## Where captured images are stored
 PATH_TO/receiver/captured
@@ -131,4 +131,67 @@ Example error response:
 - No printer-control commands.
 - Flask's built-in development server is not intended for production deployment.
 
+## Why Flask
+Flask is not the only possible choice. We selected it because it exposes the important HTTP concepts without requiring much framework machinery.
+Your first receiver needs only:
+POST /api/v1/frames
+    ↓
+read headers
+    ↓
+read raw JPEG bytes
+    ↓
+validate
+    ↓
+return JSON
+
+## Main alternatives
+## FastAPI
+
+FastAPI is probably the strongest alternative for this project.
+
+A similar endpoint could look conceptually like:
+
+@app.post("/api/v1/frames")
+async def receive_frame(request: Request):
+    jpeg_bytes = await request.body()
+
+FastAPI’s major advantages are:
+
+Python type-hint integration
+Automatic input validation
+Automatically generated OpenAPI descriptions
+Interactive API documentation
+Strong support for asynchronous handlers
+
+FastAPI can automatically validate declared parameters and generate interactive API documentation. However, when you access the raw Request body directly, that body is not automatically validated or documented in the same way as declared structured parameters.
+
+Why we did not start with it
+
+Your body is arbitrary JPEG bytes, while most metadata is in custom headers. We would still need custom logic for:
+
+JPEG validation
+allowed sensor values
+frame identity
+duplicate detection
+body-size policy
+
+FastAPI would be a reasonable later choice, especially when the API grows to include:
+
+device registration
+configuration endpoints
+server status
+fault events
+printer control
+API documentation
+
+But at the first stage, it introduces additional concepts:
+
+ASGI
+async def
+await
+type-driven dependency injection
+Pydantic models
+automatic OpenAPI generation
+
+Those concepts are valuable, but they can distract from learning the basic HTTP transaction first.
 
