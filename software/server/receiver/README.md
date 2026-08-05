@@ -1,5 +1,6 @@
 # Basic ESP32-CAM HTTP Receiver
-
+The receiver.py is the main server receiver.
+The receiver_test.py dedicated to test ESP32-CAM sending its header without the image body. (used for issue 19).
 ## Purpose of the receiver
 - Listening for HTTP requests from ESP32-CAM clients.
 - Accepting JPEG frames and filament sensor metadata.
@@ -22,7 +23,11 @@ software/
 POST /api/v1/frames
 The request body must contain raw JPEG bytes.
 
+// for receiver_test
+POST /api/v1/metadata-test
+
 ## Required HTTP Headers
+### for receiver.py
 The request must include:
 
 Content-Type: image/jpeg
@@ -33,6 +38,17 @@ X-Capture-Uptime-Ms
 X-Runout-State
 X-Motion-State
 Content-Length
+
+### for receiver_test.py
+Content-Type: text/plain
+X-Device-ID
+X-Boot-ID
+X-Frame-ID
+X-Capture-Uptime-Ms
+X-Runout-State
+X-Motion-State
+Content-Length
+
 
 Allowed runout states:
 
@@ -45,6 +61,13 @@ Allowed motion states:
 unknown
 moving
 stopped
+
+## Required HTTP Body
+### for receiver.py
+imag .jpg
+
+### for receiver_test.py
+any text
 
 ## Create and activate the virtual environment
 ### Windows 

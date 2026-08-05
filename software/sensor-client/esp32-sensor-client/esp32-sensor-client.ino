@@ -3,6 +3,7 @@
 #include "board_config.h"
 #include "config.h"
 #include <WiFi.h>
+#include <HTTPClient.h>
 
 #define MOTION_POLL_INTERVAL_MS 100 // evaluates the tachometer state every 100 ms
 #define RUNOUT_POLL_INTERVAL_MS 50 // evaluates the run-out state every 50 ms
@@ -17,6 +18,8 @@ volatile unsigned long lastEdgeMicros = 0;
 volatile unsigned long lastValidPulseMicros = 0;
 volatile unsigned long pulsePeriodMicros = 0;
 
+uint32_t nextFrameId = 1;
+
 enum class RunoutSensorState {
   Unknown,
   FilamentPresent,
@@ -28,12 +31,12 @@ enum class MotionSensorState {
   FilamentStopped
 };
 
-struct filamentSensorStatus{
+struct FilamentSensorStatus{
   RunoutSensorState runout = RunoutSensorState::Unknown;
   MotionSensorState motion = MotionSensorState::Unknown;
 };
 
-filamentSensorStatus filamentStatus;
+FilamentSensorStatus filamentStatus;
 
 void setupCamera();
 void captureAndReportFrame();
@@ -43,6 +46,8 @@ void getRunoutSensorReading();
 void getMotionSensorReading();
 void printFilamentStatus();
 void WiFiConnect();
+const char* runoutStateToProtocol();
+bool sendFilamentMetadata(const FilamentSensorStatus& status, uint32_t frameId);
 
 void setup() {
   Serial.begin(115200);
@@ -64,27 +69,29 @@ void setup() {
 
   // uint16_t numTestCapture = 100;
   setupCamera();
-  captureAndReportFrame();
+  // captureAndReportFrame();
   // runRepeatedCaptureTest(numTestCapture);
 
 }
 
 void loop() {
-
-  static unsigned long lastMotionPollMillis = 0;
-  static unsigned long lastRunoutPollMillis = 0;
-  static unsigned long printMillis = 0;
-  unsigned long nowMillis = millis();
-  if (nowMillis - printMillis < 1000){
-    return;
-  }
-  printMillis = nowMillis;
-  captureAndReportFrame();
   getRunoutSensorReading();
   getMotionSensorReading();
-  printFilamentStatus();
-  // delay(1000);
 
+  unsigned long nowMillis = millis();
+
+  static unsigned long lastSendMillis = 0;
+
+  
+  if (nowMillis - lastSendMillis >= 5000){
+    lastSendMillis = nowMillis;
+    uint32_t currentFrameId = nextFrameId;
+    ++nextFrameId;
+
+    bool accepted = sendFilamentMetadata(filamentStatus, currentFrameId);
+    Serial.println(accepted ? "Metadata accepted" : "Metadata not accepted");
+  }
+  // delay(1000);
 }
 
 void setupCamera(){
@@ -321,6 +328,92 @@ void WiFiConnect(){
   Serial.println("WiFi connected");
 
   Serial.print(WiFi.localIP());
-
 }
 
+const char* runoutStateToProtocol(RunoutSensorState state){
+  switch (state){
+    case RunoutSensorState::Unknown:
+      return "unknown";
+
+    case RunoutSensorState::FilamentAbsent:
+      return "absent";
+
+    case RunoutSensorState::FilamentPresent:
+      return "present";
+
+  }
+  return "unknown";
+}
+
+const char* motionStateToProtocol(MotionSensorState state){
+  switch (state){
+    case MotionSensorState::Unknown:
+      return "unknown";
+
+    case MotionSensorState::FilamentMoving:
+      return "moving";
+
+    case MotionSensorState::FilamentStopped:
+      return "stopped";
+  }
+  return "unknown";
+}
+
+bool sendFilamentMetadata(const FilamentSensorStatus& status, uint32_t frameId){
+
+  if (WiFi.status() != WL_CONNECTED){
+    Serial.println(
+        "Metadata send failed: Wi-Fi disconnected"
+    );
+
+    return false;
+  }
+  // construct the URL
+  String url = "http://" + String(SERVER_HOST) + ":" + String(SERVER_PORT) + String(FRAME_ENDPOINT);
+  Serial.print("Metadata URL: ");
+  Serial.println(url);
+
+  WiFiClient networkClient;
+  HTTPClient http;
+  if (!http.begin(networkClient, url)){
+    Serial.println(
+        "Metadata send failed: HTTP setup failed"
+    );
+
+    return false;
+  }
+
+  http.addHeader("Content-Type","text/plain");
+  http.addHeader("X-Device-ID",DEVICE_ID);
+  http.addHeader("X-Boot-ID","testboot01");
+  http.addHeader("X-Frame-ID",String(frameId));
+  http.addHeader("X-Capture-Uptime-Ms",String(millis()));
+  http.addHeader("X-Runout-State",runoutStateToProtocol(status.runout));
+  http.addHeader("X-Motion-State",motionStateToProtocol(status.motion));
+
+  constexpr char TEST_BODY[] = "metadata-test";
+  int httpCode = http.POST(TEST_BODY);
+
+  if (httpCode <= 0){
+    Serial.print(
+        "HTTP transport error: "
+    );
+
+    Serial.println(
+        http.errorToString(httpCode)
+    );
+
+    http.end();
+    return false;
+  }
+
+  String responseBody = http.getString();
+  Serial.print("Server response: ");
+  Serial.println(responseBody);
+
+  bool accepted = httpCode == HTTP_CODE_OK;
+
+  http.end();
+
+  return accepted;
+}
