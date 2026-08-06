@@ -18,7 +18,8 @@ volatile unsigned long lastEdgeMicros = 0;
 volatile unsigned long lastValidPulseMicros = 0;
 volatile unsigned long pulsePeriodMicros = 0;
 
-uint32_t nextFrameId = 1;
+camera_fb_t* frame = nullptr;
+uint32_t currentFrameId = 0;
 
 enum class RunoutSensorState {
   Unknown,
@@ -48,6 +49,7 @@ void printFilamentStatus();
 void WiFiConnect();
 const char* runoutStateToProtocol();
 bool sendFilamentMetadata(const FilamentSensorStatus& status, uint32_t frameId);
+bool sendFullData(const FilamentSensorStatus& status, const camera_fb_t* frame, uint32_t frameId);
 
 void setup() {
   Serial.begin(115200);
@@ -57,41 +59,41 @@ void setup() {
   Serial.println();
   WiFiConnect();
 
-
-
   pinMode(FILAMENT_RUNOUT_PIN, INPUT);
   pinMode(FILAMENT_MOTION_PIN, INPUT);
   attachInterrupt(digitalPinToInterrupt(FILAMENT_MOTION_PIN), tachISR, RISING);
   printFilamentStatus();
   delay(1000);
-  
-  
-
-  // uint16_t numTestCapture = 100;
   setupCamera();
-  // captureAndReportFrame();
-  // runRepeatedCaptureTest(numTestCapture);
-
 }
 
 void loop() {
-  getRunoutSensorReading();
-  getMotionSensorReading();
-
   unsigned long nowMillis = millis();
 
   static unsigned long lastSendMillis = 0;
-
   
-  if (nowMillis - lastSendMillis >= 5000){
-    lastSendMillis = nowMillis;
-    uint32_t currentFrameId = nextFrameId;
-    ++nextFrameId;
-
-    bool accepted = sendFilamentMetadata(filamentStatus, currentFrameId);
-    Serial.println(accepted ? "Metadata accepted" : "Metadata not accepted");
+  if (nowMillis - lastSendMillis < 3000){
+    return;
   }
-  // delay(1000);
+
+  lastSendMillis = nowMillis;
+  getRunoutSensorReading();
+  getMotionSensorReading();
+  camera_fb_t* frame = esp_camera_fb_get(); 
+  if (!frame) // check if the pointer to the buffer is empty
+  {
+    Serial.println("Frame capture failed");
+    return;
+  }
+
+  ++currentFrameId;
+
+  bool accepted = sendFullData(filamentStatus, frame, currentFrameId);
+  Serial.println(accepted ? "Metadata accepted" : "Metadata not accepted");
+
+  esp_camera_fb_return(frame); // Tells the driver: I no longer need this buffer. You may reuse it for another image.
+  frame = nullptr;
+  Serial.println("Frame returned");
 }
 
 void setupCamera(){
@@ -393,6 +395,64 @@ bool sendFilamentMetadata(const FilamentSensorStatus& status, uint32_t frameId){
 
   constexpr char TEST_BODY[] = "metadata-test";
   int httpCode = http.POST(TEST_BODY);
+
+  if (httpCode <= 0){
+    Serial.print(
+        "HTTP transport error: "
+    );
+
+    Serial.println(
+        http.errorToString(httpCode)
+    );
+
+    http.end();
+    return false;
+  }
+
+  String responseBody = http.getString();
+  Serial.print("Server response: ");
+  Serial.println(responseBody);
+
+  bool accepted = httpCode == HTTP_CODE_OK;
+
+  http.end();
+
+  return accepted;
+}
+
+bool sendFullData(const FilamentSensorStatus& status, const camera_fb_t* frame,uint32_t frameId){
+
+  if (WiFi.status() != WL_CONNECTED){
+    Serial.println(
+        "Metadata send failed: Wi-Fi disconnected"
+    );
+
+    return false;
+  }
+  // construct the URL
+  String url = "http://" + String(SERVER_HOST) + ":" + String(SERVER_PORT) + String(FRAME_ENDPOINT);
+  Serial.print("Metadata URL: ");
+  Serial.println(url);
+
+  WiFiClient networkClient;
+  HTTPClient http;
+  if (!http.begin(networkClient, url)){
+    Serial.println(
+        "Metadata send failed: HTTP setup failed"
+    );
+
+    return false;
+  }
+
+  http.addHeader("Content-Type","image/jpeg");
+  http.addHeader("X-Device-ID",DEVICE_ID);
+  http.addHeader("X-Boot-ID","testboot01");
+  http.addHeader("X-Frame-ID",String(frameId));
+  http.addHeader("X-Capture-Uptime-Ms",String(frame->timestamp.tv_usec));
+  http.addHeader("X-Runout-State",runoutStateToProtocol(status.runout));
+  http.addHeader("X-Motion-State",motionStateToProtocol(status.motion));
+
+  int httpCode = http.POST(frame->buf, frame->len);
 
   if (httpCode <= 0){
     Serial.print(
