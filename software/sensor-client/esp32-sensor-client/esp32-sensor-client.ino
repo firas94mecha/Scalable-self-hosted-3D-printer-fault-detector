@@ -68,6 +68,10 @@ void setup() {
 }
 
 void loop() {
+  if (WiFi.status() != WL_CONNECTED){
+    Serial.println("Lost WiFi connection!");
+    WiFiConnect();
+  }
   unsigned long nowMillis = millis();
 
   static unsigned long lastSendMillis = 0;
@@ -89,7 +93,7 @@ void loop() {
   ++currentFrameId;
 
   bool accepted = sendFullData(filamentStatus, frame, currentFrameId);
-  Serial.println(accepted ? "Metadata accepted" : "Metadata not accepted");
+  Serial.println(accepted ? "Request accepted" : "Request denied");
 
   esp_camera_fb_return(frame); // Tells the driver: I no longer need this buffer. You may reuse it for another image.
   frame = nullptr;
@@ -318,13 +322,20 @@ void printFilamentStatus(){
 }
 
 void WiFiConnect(){
+  constexpr uint32_t WIFI_TIMEOUT_MS = 10000;
+
   WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
   WiFi.setSleep(false);
 
   Serial.print("WiFi connecting");
-  while (WiFi.status() != WL_CONNECTED) {
-    delay(500);
+  const uint32_t startMs = millis();
+  while (WiFi.status() != WL_CONNECTED && millis() - startMs < WIFI_TIMEOUT_MS) {
+    delay(100);
     Serial.print(".");
+  }
+  if (WiFi.status() != WL_CONNECTED){
+    Serial.println("Wi-Fi connection timed out");
+    return;
   }
   Serial.println("");
   Serial.println("WiFi connected");
@@ -443,6 +454,18 @@ bool sendFullData(const FilamentSensorStatus& status, const camera_fb_t* frame,u
 
     return false;
   }
+  constexpr int32_t HTTP_CONNECT_TIMEOUT_MS = 3000;
+  constexpr uint16_t HTTP_IO_TIMEOUT_MS = 5000;
+  
+  //ESP32 tries to establish TCP connection
+  http.setConnectTimeout(HTTP_CONNECT_TIMEOUT_MS); 
+  // → gives up after approximately 3 seconds
+  // → POST returns a negative transport error
+
+  http.setTimeout(HTTP_IO_TIMEOUT_MS);
+  // → ESP32 sends data or waits for response data
+  // → no progress within the timeout
+  // → operation returns an error
 
   http.addHeader("Content-Type","image/jpeg");
   http.addHeader("X-Device-ID",DEVICE_ID);
@@ -463,11 +486,14 @@ bool sendFullData(const FilamentSensorStatus& status, const camera_fb_t* frame,u
         http.errorToString(httpCode)
     );
 
+
     http.end();
     return false;
   }
 
   String responseBody = http.getString();
+  Serial.print("HTTP status code: ");
+  Serial.println(httpCode);
   Serial.print("Server response: ");
   Serial.println(responseBody);
 
