@@ -75,10 +75,14 @@ void loop() {
   unsigned long nowMillis = millis();
 
   static unsigned long lastSendMillis = 0;
-  
+  static u_int i = 1;
+  if (i > 20){
+    return;
+  }
   if (nowMillis - lastSendMillis < 3000){
     return;
   }
+  ++i;
 
   lastSendMillis = nowMillis;
   getRunoutSensorReading();
