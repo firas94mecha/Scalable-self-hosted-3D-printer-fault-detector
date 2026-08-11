@@ -1,6 +1,16 @@
+import sys
+import os
+
+# 1. Provide the absolute or relative path to the folder containing your file
+folder_path = os.path.abspath(r"E:\Scalable-self-hosted-3D-printer-fault-detector\software\server")
+
+# 2. Add it to the system path
+sys.path.insert(0, folder_path)
+
 from flask import Flask, request
 from pathlib import Path
 import re
+from vision_module.ai_detector import spaghetti_detector
 
 app = Flask(__name__) # app represents the HTTP application.
 # according to communication contract
@@ -175,6 +185,10 @@ def receive_frame():
 
     image_path = CAPTURE_DIRECTORY / filename
     image_path.write_bytes(image_bytes)
+    path_ = r"E:\Scalable-self-hosted-3D-printer-fault-detector\software\server"
+    detector = spaghetti_detector(path_)
+    detector.predict(r'/receiver/captures/' + filename, device_id, boot_id, frame_id)
+    print(detector.result)
 
     return {
         "status": "accepted",
@@ -183,6 +197,9 @@ def receive_frame():
         "frame_id": frame_id,
         "duplicate": False,
     }, 200
+
+
+
 
 # This ensures the ESP32 receives JSON rather than Flask’s default HTML error page.
 @app.errorhandler(413)
