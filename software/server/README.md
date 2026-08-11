@@ -1,0 +1,56 @@
+# Basic spaghetti detector
+Server part of the Fault-Detector.
+
+
+## YOLO model
+model: yolov(?) 
+classes: OK, Spaghetti.
+
+## Purpose of the server
+- Run HTTP receiver to get data from clients.
+- Pass the images to vision_module.
+- Pass detection results and sensor state to decision making module.
+
+## Project structure
+software/ 
+---└── server/ 
+------├── vision_module/ 
+------├── receiver/ 
+------├── README.md 
+------└── requirements.txt 
+
+
+## Create and activate the virtual environment
+### Windows 
+cd software\server
+py -m venv .venv
+.venv\Scripts\activate
+
+### Ubuntu
+cd software/server
+python3 -m venv .venv
+source .venv/bin/activate
+
+## Install requirements
+need to have requirements.txt file with 
+Flask>=3.1,<4
+ultralytics==8.4.116
+
+in it.
+### windows
+py -m pip install -r requirements.txt
+### Ubuntu
+python3 -m pip install -r requirements.txt
+
+## Run 
+### Windows
+.venv\Scripts\activate
+
+
+### Ubuntu
+source .venv/bin/activate
+
+
+
+
+

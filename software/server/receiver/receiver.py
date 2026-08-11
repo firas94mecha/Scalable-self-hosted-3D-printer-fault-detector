@@ -187,7 +187,7 @@ def receive_frame():
     image_path.write_bytes(image_bytes)
     path_ = r"E:\Scalable-self-hosted-3D-printer-fault-detector\software\server"
     detector = spaghetti_detector(path_)
-    detector.predict(r'/receiver/captures/' + filename)
+    detector.predict(r'/receiver/captures/' + filename, device_id, boot_id, frame_id)
     print(detector.result)
 
     return {
