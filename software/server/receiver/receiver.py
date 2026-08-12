@@ -24,7 +24,6 @@ ALLOWED_RUNOUT_STATES = {
 ALLOWED_MOTION_STATES = {
     "unknown",
     "moving",
-    "stopped",
 }
 REQUIRED_HEADERS = (
     "X-Device-ID",
