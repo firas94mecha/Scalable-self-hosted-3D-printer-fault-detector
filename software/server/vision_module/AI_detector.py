@@ -32,7 +32,7 @@ class spaghetti_detector:
         path_to_image = self.path_to_ai_detector + r'/' + image
         self.check_jpg(path_to_image)
         results = self.model.predict(path_to_image)
-        spaghetti_confidence = int(results[0].probs.data[1])
+        spaghetti_confidence = results[0].probs.data[1]
         self.result['device_id'] = device_id
         self.result['boot_id'] = boot_id
         self.result['frame_id'] = frame_id

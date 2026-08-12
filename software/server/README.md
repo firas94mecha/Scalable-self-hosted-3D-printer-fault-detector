@@ -43,12 +43,18 @@ py -m pip install -r requirements.txt
 python3 -m pip install -r requirements.txt
 
 ## Run 
+to run the server at whole (HTTP request listener + vision module)
+- go to software\server
 ### Windows
 .venv\Scripts\activate
+cd receiver
+py -m flask --app receiver run --host=0.0.0.0 --port=8080
 
 
 ### Ubuntu
 source .venv/bin/activate
+cd receiver
+python3 -m flask --app receiver run --host=0.0.0.0 --port=8080
 
 
 
