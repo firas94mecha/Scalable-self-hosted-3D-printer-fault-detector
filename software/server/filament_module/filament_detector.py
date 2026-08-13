@@ -1,4 +1,5 @@
 import cv2
+import numpy
 
 class filament_detector:
     def __init__(self, client_id: str):

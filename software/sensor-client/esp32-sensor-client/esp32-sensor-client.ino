@@ -371,7 +371,7 @@ const char* motionStateToProtocol(MotionSensorState state){
       return "moving";
 
     case MotionSensorState::FilamentStopped:
-      return "stopped";
+      return "stall";
   }
   return "unknown";
 }
