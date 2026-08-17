@@ -1,5 +1,12 @@
-import cv2
-import numpy
+try:
+    import cv2  # type: ignore
+except Exception:  # noqa: BLE001
+    cv2 = None
+
+try:
+    import numpy as np  # type: ignore
+except Exception:  # noqa: BLE001
+    np = None
 
 class filament_detector:
     def __init__(self, client_id: str):
@@ -45,9 +52,108 @@ class filament_detector:
                 self.check_head_motion()
             else:
                 print("this motion state is unsupported!")
+    def _get_aruco_dict(self):
+        if cv2 is None:
+            return None
+        aruco = getattr(cv2, "aruco", None)
+        if aruco is None:
+            return None
+        # name = (cfg.get("aruco_dictionary") or "DICT_5X5_100").strip()
+        # dict_id = getattr(aruco, name, None)
+        dict_id = getattr(aruco, "DICT_5X5_100", None)
+        #if dict_id is None:
+        #    dict_id = getattr(aruco, "DICT_5X5_100", None)
+        if dict_id is None:
+            return None
+        try:
+            return aruco.getPredefinedDictionary(dict_id)
+        except Exception:  # noqa: BLE001
+            return None
+        
+    def _detect_aruco(self, gray, dictionary):
+        """
+        Returns (corners, ids) where ids is a python list[int].
+        """
+        if cv2 is None:
+            return [], []
+        aruco = getattr(cv2, "aruco", None)
+        if aruco is None:
+            return [], []
+
+        try:
+            params = aruco.DetectorParameters()
+        except Exception:  # noqa: BLE001
+            params = None
+
+        # Newer API: ArucoDetector.
+        detector = None
+        try:
+            if hasattr(aruco, "ArucoDetector") and dictionary is not None:
+                detector = aruco.ArucoDetector(dictionary, params) if params is not None else aruco.ArucoDetector(dictionary)
+        except Exception:  # noqa: BLE001
+            detector = None
+
+        try:
+            if detector is not None:
+                corners, ids, _rejected = detector.detectMarkers(gray)
+            else:
+                corners, ids, _rejected = aruco.detectMarkers(gray, dictionary, parameters=params)
+        except Exception:  # noqa: BLE001
+            return [], []
+
+        if ids is None:
+            return corners or [], []
+        try:
+            id_list = [int(x) for x in ids.reshape(-1).tolist()]
+        except Exception:  # noqa: BLE001
+            id_list = []
+        return corners or [], id_list
+        
+        def _marker_info(self, corners, ids):
+            """
+            Returns (detected:int, info_dict:dict).
+            """
+            if np is None:
+                return 0, {"ids": ids or []}
+            if not ids or not corners:
+                return 0, {"ids": []}
+            # Use the first detected marker for summary center.
+            try:
+                c0 = np.asarray(corners[0]).reshape(-1, 2).astype(float)
+                cx = float(c0[:, 0].mean())
+                cy = float(c0[:, 1].mean())
+                # Approx area via polygon area (shoelace).
+                x = c0[:, 0]
+                y = c0[:, 1]
+                area = float(0.5 * abs(float(np.dot(x, np.roll(y, -1)) - np.dot(y, np.roll(x, -1)))))
+            except Exception:  # noqa: BLE001
+                cx, cy, area = None, None, None
+
+            info = {"ids": list(ids)}
+            if cx is not None and cy is not None:
+                info["center_px"] = [round(cx, 3), round(cy, 3)]
+            if area is not None:
+                info["area_px2"] = round(area, 3)
+            return 1, info
 
     def check_head_motion(self):
-        pass
+        if Picamera2 is None or cv2 is None or np is None:
+            raise RuntimeError("Missing deps: picamera2/opencv/numpy")
+
+        dictionary = _get_aruco_dict()
+        if dictionary is None:
+            raise RuntimeError("OpenCV ArUco not available (cv2.aruco missing or dictionary invalid).")
+        
+        
+        try:
+            gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY) if frame.ndim == 3 else frame
+        except Exception:  # noqa: BLE001
+            gray = frame
+        
+        corners, ids = self._detect_aruco(gray, dictionary)
+        detected, info = self._marker_info(corners, ids)
+        
+
 
     def sound_filament_alarm(self):
         pass
