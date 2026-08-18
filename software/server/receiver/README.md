@@ -60,7 +60,7 @@ Allowed motion states:
 
 unknown
 moving
-stopped
+stall
 
 ## Required HTTP Body
 ### for receiver.py
