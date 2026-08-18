@@ -14,6 +14,7 @@ software/
 ------└── filament_module/ 
 ---------├── README.md 
 ---------├── requirements.txt 
+---------├── captures/
 ---------└── filament_detector.py 
 
 
@@ -47,4 +48,12 @@ python3 -m pip install -r requirements.txt
 ### Ubuntu
 source .venv/bin/activate
 
+
+## filament run-out detection logic
+when the filament_status['runout'] attribute value turns to "absent" it means the filament is running out and it calls the sound_filament_alarm method.
+
+## filament no-feed detection logic
+when the filament_status['motion'] attribute value turns to "stall" it means the filament is stopped which provokes printing head motion detection process based on aruco center coordinates difference between consequitive 
+frames, if the distance between the center of aruco in the last captured frame and one of the previuse frames (depth of 20) is bigger than the min_motion_distance then the printing head is moving and 
+the printer is printeing, then the sound_filament_alarm method is called, otherwise the filament is stopped and the printer is not printing which means there is no problem.
 

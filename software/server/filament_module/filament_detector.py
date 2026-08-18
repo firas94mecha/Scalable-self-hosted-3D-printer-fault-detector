@@ -1,3 +1,5 @@
+import os
+
 try:
     import cv2  # type: ignore
 except Exception:  # noqa: BLE001
@@ -7,6 +9,7 @@ try:
     import numpy as np  # type: ignore
 except Exception:  # noqa: BLE001
     np = None
+
 
 class filament_detector:
     def __init__(self, client_id: str):
@@ -33,6 +36,9 @@ class filament_detector:
         self.stall_detected = False
         self.printer_is_printing = False
         # self.tangle_detected = False
+        self.min_motion_distance = 3
+
+        self.images_path = r"E:/Scalable-self-hosted-3D-printer-fault-detector/software/server/filament_module/captures/"
 
     def get_filament_status(self, runout_state, motion_state):
 
@@ -48,10 +54,18 @@ class filament_detector:
         if self.is_motion_sensor_connected and self.detect_motion_flag:
             if motion_state in self.allowed_motion_states:
                 self.filament_status["motion"] = motion_state
-                self.stall_detected = True
-                self.check_head_motion()
+                if motion_state == "stall":
+                    self.stall_detected = True
+                    self.printer_is_printing = self.check_head_motion()
+                    if self.printer_is_printing:
+                        self.sound_filament_alarm()
+                    else:
+                        print("the filament is not moving but and the printer is not printing, there is no problem!")
+
+
             else:
                 print("this motion state is unsupported!")
+
     def _get_aruco_dict(self):
         if cv2 is None:
             return None
@@ -69,7 +83,7 @@ class filament_detector:
             return aruco.getPredefinedDictionary(dict_id)
         except Exception:  # noqa: BLE001
             return None
-        
+
     def _detect_aruco(self, gray, dictionary):
         """
         Returns (corners, ids) where ids is a python list[int].
@@ -89,7 +103,8 @@ class filament_detector:
         detector = None
         try:
             if hasattr(aruco, "ArucoDetector") and dictionary is not None:
-                detector = aruco.ArucoDetector(dictionary, params) if params is not None else aruco.ArucoDetector(dictionary)
+                detector = aruco.ArucoDetector(dictionary, params) if params is not None else aruco.ArucoDetector(
+                    dictionary)
         except Exception:  # noqa: BLE001
             detector = None
 
@@ -108,53 +123,77 @@ class filament_detector:
         except Exception:  # noqa: BLE001
             id_list = []
         return corners or [], id_list
-        
-        def _marker_info(self, corners, ids):
-            """
-            Returns (detected:int, info_dict:dict).
-            """
-            if np is None:
-                return 0, {"ids": ids or []}
-            if not ids or not corners:
-                return 0, {"ids": []}
-            # Use the first detected marker for summary center.
-            try:
-                c0 = np.asarray(corners[0]).reshape(-1, 2).astype(float)
-                cx = float(c0[:, 0].mean())
-                cy = float(c0[:, 1].mean())
-                # Approx area via polygon area (shoelace).
-                x = c0[:, 0]
-                y = c0[:, 1]
-                area = float(0.5 * abs(float(np.dot(x, np.roll(y, -1)) - np.dot(y, np.roll(x, -1)))))
-            except Exception:  # noqa: BLE001
-                cx, cy, area = None, None, None
 
-            info = {"ids": list(ids)}
-            if cx is not None and cy is not None:
-                info["center_px"] = [round(cx, 3), round(cy, 3)]
-            if area is not None:
-                info["area_px2"] = round(area, 3)
-            return 1, info
+    def _marker_info(self, corners, ids):
+        """
+        Returns (detected:int, info_dict:dict).
+        """
+        if np is None:
+            return 0, {"ids": ids or []}
+        if not ids or not corners:
+            return 0, {"ids": []}
+        # Use the first detected marker for summary center.
+        try:
+            c0 = np.asarray(corners[0]).reshape(-1, 2).astype(float)
+            cx = float(c0[:, 0].mean())
+            cy = float(c0[:, 1].mean())
+            # Approx area via polygon area (shoelace).
+            x = c0[:, 0]
+            y = c0[:, 1]
+            area = float(0.5 * abs(float(np.dot(x, np.roll(y, -1)) - np.dot(y, np.roll(x, -1)))))
+        except Exception:  # noqa: BLE001
+            cx, cy, area = None, None, None
+
+        info = {"ids": list(ids)}
+        if cx is not None and cy is not None:
+            info["center_px"] = [round(cx, 3), round(cy, 3)]
+        if area is not None:
+            info["area_px2"] = round(area, 3)
+        return 1, info
+
+    def _calculate_distance(self, a, b):
+        return np.sqrt(np.square(a[0] - b[0]) + np.square(a[1] - b[1]))
 
     def check_head_motion(self):
-        if Picamera2 is None or cv2 is None or np is None:
-            raise RuntimeError("Missing deps: picamera2/opencv/numpy")
+        if cv2 is None or np is None:
+            raise RuntimeError("Missing deps: opencv/numpy")
 
-        dictionary = _get_aruco_dict()
+        dictionary = self._get_aruco_dict()
         if dictionary is None:
             raise RuntimeError("OpenCV ArUco not available (cv2.aruco missing or dictionary invalid).")
-        
-        
-        try:
-            gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY) if frame.ndim == 3 else frame
-        except Exception:  # noqa: BLE001
-            gray = frame
-        
-        corners, ids = self._detect_aruco(gray, dictionary)
-        detected, info = self._marker_info(corners, ids)
-        
 
+        aruco_center_list = []
+        for frame in os.listdir(self.images_path):
+            input_path = os.path.join(self.images_path, frame)
+            image_to_check = cv2.imread(input_path)
+            try:
+                gray = cv2.cvtColor(image_to_check, cv2.COLOR_BGR2GRAY) if image_to_check.ndim == 3 else image_to_check
+            except Exception:  # noqa: BLE001
+                gray = image_to_check
+
+            corners, ids = self._detect_aruco(gray, dictionary)
+            print(corners, ids)
+            detected, info = self._marker_info(corners, ids)
+            if detected:
+                aruco_center_list.append(info["center_px"])
+
+        for i in range(1, len(aruco_center_list) - 1):
+            distance = self._calculate_distance(aruco_center_list[0], aruco_center_list[i])
+            print(distance)
+            if distance >= self.min_motion_distance:
+                return True
+
+        return False
 
     def sound_filament_alarm(self):
-        pass
-        
+        if self.runout_detected:
+            print("ATTENTION, the filament is about to run out, you have a short time to pause the printer")
+        if self.stall_detected and self.printer_is_printing:
+            print("ATTENTION, the filament is not moving, you have a short time to pause the printer")
+
+
+if __name__ == "__main__":
+    fill1 = filament_detector("1")
+    # self.allowed_runout_states = ["unknown", "present", "absent"]
+    # self.allowed_motion_states = ["unknown", "moving", "stall"]
+    fill1.get_filament_status("unknown", "unknown")

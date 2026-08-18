@@ -24,3 +24,4 @@ log/
 # Uneccessary folders
 /home/test-user/Fault Detector/Documentation/ESP32-CAM/User Manual
 software/server/receiver/captures
+software/server/filament_module/captures
