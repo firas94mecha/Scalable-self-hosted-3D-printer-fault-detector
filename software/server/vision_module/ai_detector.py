@@ -4,7 +4,7 @@ from ultralytics import YOLO
 class spaghetti_detector:
     def __init__(self, path_to_ai_detector: str):
         self.path_to_ai_detector = path_to_ai_detector
-        self.model = YOLO(path_to_ai_detector + r'\vision_module\best.pt')
+        self.model = YOLO(path_to_ai_detector + r'/vision_module/best.pt')
         self.JPEG_START = b"\xFF\xD8"
         self.JPEG_END = b"\xFF\xD9"
         self.jpeg_viable = False

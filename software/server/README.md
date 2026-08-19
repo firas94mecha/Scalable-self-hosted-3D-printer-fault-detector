@@ -34,7 +34,10 @@ source .venv/bin/activate
 ## Install requirements
 need to have requirements.txt file with 
 Flask>=3.1,<4
+numpy==2.5.1
 ultralytics==8.4.116
+torch==2.13.0
+opencv-python==5.0.0.93
 
 in it.
 ### windows
