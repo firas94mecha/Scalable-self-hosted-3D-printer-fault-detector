@@ -38,7 +38,7 @@ class filament_detector:
         # self.tangle_detected = False
         self.min_motion_distance = 3
 
-        self.images_path = r"E:/Scalable-self-hosted-3D-printer-fault-detector/software/server/filament_module/captures/"
+        self.images_path = r"/home/test-user/Fault-Detector/software/server/receiver/captures"
 
     def get_filament_status(self, runout_state, motion_state, frame_id):
 

@@ -46,7 +46,7 @@ void tachISR();
 void getRunoutSensorReading();
 void getMotionSensorReading();
 void printFilamentStatus();
-void WiFiConnect();
+void setupWiFi();
 const char* runoutStateToProtocol();
 bool sendFilamentMetadata(const FilamentSensorStatus& status, uint32_t frameId);
 bool sendFullData(const FilamentSensorStatus& status, const camera_fb_t* frame, uint32_t frameId);
@@ -57,7 +57,7 @@ void setup() {
   Serial.println("STARTING SERIAL INITIALIZATION TEST");
   Serial.setDebugOutput(true);
   Serial.println();
-  WiFiConnect();
+  setupWiFi();
 
   pinMode(FILAMENT_RUNOUT_PIN, INPUT);
   pinMode(FILAMENT_MOTION_PIN, INPUT);
@@ -69,8 +69,10 @@ void setup() {
 
 void loop() {
   if (WiFi.status() != WL_CONNECTED){
-    Serial.println("Lost WiFi connection!");
-    WiFiConnect();
+    Serial.print("WiFi status code: ");
+    Serial.println(WiFi.status());
+    Serial.println("Frame send skipped: Wi-Fi disconnected");
+    return;
   }
   unsigned long nowMillis = millis();
 
@@ -90,6 +92,7 @@ void loop() {
   camera_fb_t* frame = esp_camera_fb_get(); 
   if (!frame) // check if the pointer to the buffer is empty
   {
+    
     Serial.println("Frame capture failed");
     return;
   }
@@ -325,26 +328,54 @@ void printFilamentStatus(){
   Serial.println(static_cast<int>(filamentStatus.motion));
 }
 
-void WiFiConnect(){
-  constexpr uint32_t WIFI_TIMEOUT_MS = 10000;
+void setupWiFi()
+{
+  Serial.println("Scanning Wi-Fi networks...");
 
-  WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
-  WiFi.setSleep(false);
+  int networkCount = WiFi.scanNetworks();
+
+  for (int i = 0; i < networkCount; ++i)
+  {
+      Serial.print(i);
+      Serial.print(": ");
+      Serial.print(WiFi.SSID(i));
+
+      Serial.print(" RSSI=");
+      Serial.println(WiFi.RSSI(i));
+  }
+  
+  WiFi.mode(WIFI_STA);
+
+  WiFi.setAutoReconnect(true);
 
   Serial.print("WiFi connecting");
+
+  WiFi.begin(
+      WIFI_SSID,
+      WIFI_PASSWORD
+  );
+
   const uint32_t startMs = millis();
-  while (WiFi.status() != WL_CONNECTED && millis() - startMs < WIFI_TIMEOUT_MS) {
+
+  while (WiFi.status() != WL_CONNECTED && millis() - startMs < 10000)
+  {
     delay(100);
     Serial.print(".");
   }
-  if (WiFi.status() != WL_CONNECTED){
-    Serial.println("Wi-Fi connection timed out");
-    return;
-  }
-  Serial.println("");
-  Serial.println("WiFi connected");
 
-  Serial.print(WiFi.localIP());
+  if (WiFi.status() == WL_CONNECTED)
+  {
+    Serial.println();
+    Serial.println("WiFi connected");
+
+    Serial.print("IP: ");
+    Serial.println(WiFi.localIP());
+  }
+  else
+  {
+    Serial.println();
+    Serial.println("Initial Wi-Fi connection not established");
+  }
 }
 
 const char* runoutStateToProtocol(RunoutSensorState state){

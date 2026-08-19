@@ -1,9 +1,12 @@
 import sys
 import os
+import time
 
-# 1. Provide the absolute or relative path to the folder containing your file
-folder_path = os.path.abspath(r"E:\Scalable-self-hosted-3D-printer-fault-detector\software\server")
-
+# 1. Provide the absolute or relative path to the folder containing your file 
+## Windows
+#folder_path = os.path.abspath(r"E:\Scalable-self-hosted-3D-printer-fault-detector\software\server")
+## Ubuntu
+folder_path = os.path.abspath(r"/home/test-user/Fault-Detector/software/server")
 # 2. Add it to the system path
 sys.path.insert(0, folder_path)
 
@@ -186,11 +189,16 @@ def receive_frame():
 
     image_path = CAPTURE_DIRECTORY / filename
     image_path.write_bytes(image_bytes)
-    path_ = r"E:\Scalable-self-hosted-3D-printer-fault-detector\software\server"
-    detector = spaghetti_detector(path_)
-    detector.predict(r'/receiver/captures/' + filename, device_id, boot_id, frame_id)
+    ## Windows
+    #path_ = r"E:\Scalable-self-hosted-3D-printer-fault-detector\software\server"
+    ## Ubuntu
+    path_ = r"/home/test-user/Fault-Detector/software/server"
+    # detector = spaghetti_detector(path_)
+    # detector.predict(r'/receiver/captures/' + filename, device_id, boot_id, frame_id)
     filament_det = filament_detector(device_id)
+    start_time = time.time()
     filament_det.get_filament_status(runout_state, motion_state, frame_id)
+    print("calculation time is: ", time.time() - start_time)
     # print(detector.result)
 
     return {
