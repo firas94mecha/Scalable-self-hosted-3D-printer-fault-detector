@@ -40,7 +40,7 @@ class filament_detector:
 
         self.images_path = r"E:/Scalable-self-hosted-3D-printer-fault-detector/software/server/filament_module/captures/"
 
-    def get_filament_status(self, runout_state, motion_state):
+    def get_filament_status(self, runout_state, motion_state, frame_id):
 
         if self.is_runout_sensor_connected and self.detect_runout_flag:
             if runout_state in self.allowed_runout_states:
@@ -48,6 +48,8 @@ class filament_detector:
                 if runout_state == "absent":
                     self.runout_detected = True
                     self.sound_filament_alarm()
+                else:
+                    print(runout_state)
             else:
                 print("this runout state is unsupported!")
 
@@ -61,7 +63,8 @@ class filament_detector:
                         self.sound_filament_alarm()
                     else:
                         print("the filament is not moving but and the printer is not printing, there is no problem!")
-
+                else:
+                    print(motion_state)
 
             else:
                 print("this motion state is unsupported!")

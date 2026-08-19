@@ -11,6 +11,7 @@ from flask import Flask, request
 from pathlib import Path
 import re
 from vision_module.ai_detector import spaghetti_detector
+from filament_module.filament_detector import filament_detector
 
 app = Flask(__name__) # app represents the HTTP application.
 # according to communication contract
@@ -24,6 +25,7 @@ ALLOWED_RUNOUT_STATES = {
 ALLOWED_MOTION_STATES = {
     "unknown",
     "moving",
+    "stall"
 }
 REQUIRED_HEADERS = (
     "X-Device-ID",
@@ -187,7 +189,9 @@ def receive_frame():
     path_ = r"E:\Scalable-self-hosted-3D-printer-fault-detector\software\server"
     detector = spaghetti_detector(path_)
     detector.predict(r'/receiver/captures/' + filename, device_id, boot_id, frame_id)
-    print(detector.result)
+    filament_det = filament_detector(device_id)
+    filament_det.get_filament_status(runout_state, motion_state, frame_id)
+    # print(detector.result)
 
     return {
         "status": "accepted",
