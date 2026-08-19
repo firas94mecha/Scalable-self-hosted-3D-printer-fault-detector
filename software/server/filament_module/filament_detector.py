@@ -48,6 +48,8 @@ class filament_detector:
                 if runout_state == "absent":
                     self.runout_detected = True
                     self.sound_filament_alarm()
+                else:
+                    print(runout_state)
             else:
                 print("this runout state is unsupported!")
 
@@ -61,7 +63,8 @@ class filament_detector:
                         self.sound_filament_alarm()
                     else:
                         print("the filament is not moving but and the printer is not printing, there is no problem!")
-
+                else:
+                    print(motion_state)
 
             else:
                 print("this motion state is unsupported!")
