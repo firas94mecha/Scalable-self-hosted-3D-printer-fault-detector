@@ -190,7 +190,7 @@ def receive_frame():
     detector = spaghetti_detector(path_)
     detector.predict(r'/receiver/captures/' + filename, device_id, boot_id, frame_id)
     filament_det = filament_detector(device_id)
-    filament_det.get_filament_status(runout_state, motion_state)
+    filament_det.get_filament_status(runout_state, motion_state, frame_id)
     # print(detector.result)
 
     return {

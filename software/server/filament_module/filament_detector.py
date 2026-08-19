@@ -40,7 +40,7 @@ class filament_detector:
 
         self.images_path = r"E:/Scalable-self-hosted-3D-printer-fault-detector/software/server/filament_module/captures/"
 
-    def get_filament_status(self, runout_state, motion_state):
+    def get_filament_status(self, runout_state, motion_state, frame_id):
 
         if self.is_runout_sensor_connected and self.detect_runout_flag:
             if runout_state in self.allowed_runout_states:
