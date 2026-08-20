@@ -18,29 +18,31 @@ class filament_detector:
 
         self.is_runout_sensor_connected = True
         self.is_motion_sensor_connected = True
-        # self.is_tangle_sensor_connected = True
+        self.is_tangle_sensor_connected = True
 
         self.detect_runout_flag = True
         self.detect_motion_flag = True
-        # self.detect_tangle_flag = True
+        self.detect_tangle_flag = True
 
         self.allowed_runout_states = ["unknown", "present", "absent"]
         self.allowed_motion_states = ["unknown", "moving", "stall"]
+        self.allowed_tangle_states = ["unknown", "normal", "tangle"]
 
         self.filament_status = {
             "runout": "unknown",
-            "motion": "unknown"
+            "motion": "unknown",
+            "tangle": "unknown",
         }
 
         self.runout_detected = False
         self.stall_detected = False
+        self.tangle_detected = False
         self.printer_is_printing = False
-        # self.tangle_detected = False
         self.min_motion_distance = 3
 
         self.images_path = r"/home/test-user/Fault-Detector/software/server/receiver/captures"
 
-    def get_filament_status(self, runout_state, motion_state, frame_id):
+    def get_filament_status(self, runout_state, motion_state, tangle_state, frame_id):
 
         if self.is_runout_sensor_connected and self.detect_runout_flag:
             if runout_state in self.allowed_runout_states:
@@ -68,6 +70,17 @@ class filament_detector:
 
             else:
                 print("this motion state is unsupported!")
+                
+        if self.is_tangle_sensor_connected and self.detect_tangle_flag:
+            if tangle_state in self.allowed_tangle_states:
+                self.filament_status["tangle"] = tangle_state
+                if tangle_state == "tangle":
+                    self.tangle_detected = True
+                    self.sound_filament_alarm()
+                else:
+                    print(tangle_state)
+            else:
+                print("this tangle state is unsupported!")
 
     def _get_aruco_dict(self):
         if cv2 is None:
@@ -193,10 +206,12 @@ class filament_detector:
             print("ATTENTION, the filament is about to run out, you have a short time to pause the printer")
         if self.stall_detected and self.printer_is_printing:
             print("ATTENTION, the filament is not moving, you have a short time to pause the printer")
+        if self.tangle_detected:
+            print("ATTENTION, the filament is tangeled, you have a short time to pause the printer")
 
 
 if __name__ == "__main__":
     fill1 = filament_detector("1")
     # self.allowed_runout_states = ["unknown", "present", "absent"]
     # self.allowed_motion_states = ["unknown", "moving", "stall"]
-    fill1.get_filament_status("unknown", "unknown")
+    fill1.get_filament_status("unknown", "unknown", "unknown", "1")

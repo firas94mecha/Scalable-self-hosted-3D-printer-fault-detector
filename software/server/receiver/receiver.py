@@ -30,6 +30,11 @@ ALLOWED_MOTION_STATES = {
     "moving",
     "stall"
 }
+ALLOWED_TANGLE_STATES = {
+    "unknown",
+    "normal",
+    "tangle"
+}
 REQUIRED_HEADERS = (
     "X-Device-ID",
     "X-Boot-ID",
@@ -37,6 +42,7 @@ REQUIRED_HEADERS = (
     "X-Capture-Uptime-Ms",
     "X-Runout-State",
     "X-Motion-State",
+    "X-Tangle-State",
 )
 
 CAPTURE_DIRECTORY = Path(__file__).parent / "captures"
@@ -75,6 +81,7 @@ def receive_frame():
     uptime_text = request.headers.get("X-Capture-Uptime-Ms")
     runout_state = request.headers.get("X-Runout-State")
     motion_state = request.headers.get("X-Motion-State")
+    tangle_state = request.headers.get("X-Tangle-State")
 
     # parse numeric values
     try:
@@ -104,7 +111,11 @@ def receive_frame():
             "status": "error",
             "error": "invalid_motion_state",
         }, 422
-
+    if tangle_state not in ALLOWED_TANGLE_STATES:
+        return {
+            "status": "error",
+            "error": "invalid_motion_state",
+        }, 422
     # Your filenames may contain the device and boot identifiers, so validate them before using them.
     IDENTIFIER_PATTERN = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
     if not IDENTIFIER_PATTERN.fullmatch(device_id):
@@ -168,18 +179,19 @@ def receive_frame():
     # Log the received sample
     app.logger.info(
         "frame received device=%s boot=%s frame=%d "
-        "bytes=%d runout=%s motion=%s uptime_ms=%d",
+        "bytes=%d runout=%s motion=%s tangle=%s uptime_ms=%d",
         device_id,
         boot_id,
         frame_id,
         len(image_bytes),
         runout_state,
         motion_state,
+        tangle_state,
         capture_uptime_ms,
     )
     # Expected console output:
     # frame received device=printer-client-01 boot=a14f92c7
-    # frame=127 bytes=42731 runout=present motion=moving
+    # frame=127 bytes=42731 runout=present motion=moving tangle=normal
     # uptime_ms=583400
 
     # Save the image for verification
@@ -197,7 +209,7 @@ def receive_frame():
     # detector.predict(r'/receiver/captures/' + filename, device_id, boot_id, frame_id)
     filament_det = filament_detector(device_id)
     start_time = time.time()
-    filament_det.get_filament_status(runout_state, motion_state, frame_id)
+    filament_det.get_filament_status(runout_state, motion_state, tangle_state, frame_id)
     print("calculation time is: ", time.time() - start_time)
     # print(detector.result)
 
