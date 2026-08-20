@@ -4,6 +4,7 @@ The filament_detector.py is the main filament faults detecting script.
 ## Main capability
 - Detecting filament run-out. 
 - Detecting filament motion.
+- Detecting filament tangle.
 
 ## Purpose of the filament detector
 early detection of feeding problems to prevent loosing time and materials.
@@ -57,3 +58,5 @@ when the filament_status['motion'] attribute value turns to "stall" it means the
 frames, if the distance between the center of aruco in the last captured frame and one of the previuse frames (depth of 20) is bigger than the min_motion_distance then the printing head is moving and 
 the printer is printeing, then the sound_filament_alarm method is called, otherwise the filament is stopped and the printer is not printing which means there is no problem.
 
+## filament tangle detection logic
+when the filament_status['tangle'] attribute value turns to "tangle" it means the filament is tangeled and it calls the sound_filament_alarm method.

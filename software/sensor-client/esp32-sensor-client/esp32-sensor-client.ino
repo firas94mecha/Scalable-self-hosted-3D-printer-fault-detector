@@ -12,6 +12,7 @@
 #define MAX_PERIOD_US 30000000 // A pulse period greater than 30 seconds is treated as no feed.
 #define FILAMENT_RUNOUT_PIN 14
 #define FILAMENT_MOTION_PIN 13
+#define FILAMENT_TANGLE_PIN 2
 
 // volatile tells the compiler: This variable can change unexpectedly, so always read it from memory.
 volatile unsigned long lastEdgeMicros = 0;
@@ -31,10 +32,16 @@ enum class MotionSensorState {
   FilamentMoving,
   FilamentStopped
 };
+enum class TangleSensorState {
+  Unknown,
+  FilamentNormal,
+  FilamentTangle
+};
 
 struct FilamentSensorStatus{
   RunoutSensorState runout = RunoutSensorState::Unknown;
   MotionSensorState motion = MotionSensorState::Unknown;
+  TangleSensorState tangle = TangleSensorState::Unknown;
 };
 
 FilamentSensorStatus filamentStatus;
@@ -45,9 +52,12 @@ void runRepeatedCaptureTest(uint16_t captureCount);
 void tachISR();
 void getRunoutSensorReading();
 void getMotionSensorReading();
+void getTangleSensorReading();
 void printFilamentStatus();
 void setupWiFi();
 const char* runoutStateToProtocol();
+const char* motionStateToProtocol();
+const char* tangleStateToProtocol();
 bool sendFilamentMetadata(const FilamentSensorStatus& status, uint32_t frameId);
 bool sendFullData(const FilamentSensorStatus& status, const camera_fb_t* frame, uint32_t frameId);
 
@@ -61,6 +71,7 @@ void setup() {
 
   pinMode(FILAMENT_RUNOUT_PIN, INPUT);
   pinMode(FILAMENT_MOTION_PIN, INPUT);
+  pinMode(FILAMENT_TANGLE_PIN, INPUT_PULLDOWN);
   attachInterrupt(digitalPinToInterrupt(FILAMENT_MOTION_PIN), tachISR, RISING);
   printFilamentStatus();
   delay(1000);
@@ -89,6 +100,7 @@ void loop() {
   lastSendMillis = nowMillis;
   getRunoutSensorReading();
   getMotionSensorReading();
+  getTangleSensorReading();
   camera_fb_t* frame = esp_camera_fb_get(); 
   if (!frame) // check if the pointer to the buffer is empty
   {
@@ -271,6 +283,7 @@ void runRepeatedCaptureTest(uint16_t captureCount){
     delay(100);
   }
 }
+
 void getRunoutSensorReading(){
   // unsigned long now = micros();
   int filamentSignal = digitalRead(FILAMENT_RUNOUT_PIN);
@@ -284,25 +297,17 @@ void getRunoutSensorReading(){
   // Serial.print("getting runout reading function time: ");
   // Serial.println(later);
 }
-void tachISR() {  
-  unsigned long now = micros();
-  if (lastEdgeMicros == 0){
-    // First edge establishes the starting timestamp.
-    lastEdgeMicros = now;
-    return;
-  }
-  unsigned long candidatePeriod = now - lastEdgeMicros;
-  lastEdgeMicros = now;
 
-  if (candidatePeriod < MIN_PERIOD_US || candidatePeriod > MAX_PERIOD_US) {
-    // Invalid edge: do not update the valid-pulse timestamp.
-    return;
+void getTangleSensorReading(){
+  int filamentSignal = digitalRead(FILAMENT_TANGLE_PIN);
+  Serial.println(filamentSignal);
+  if (filamentSignal){
+    filamentStatus.tangle = TangleSensorState::FilamentTangle;
+    
+  } 
+  else {
+    filamentStatus.tangle = TangleSensorState::FilamentNormal;
   }
-  pulsePeriodMicros = candidatePeriod; // this variable is not important and can be discarded
-  lastValidPulseMicros  = now;
-  // unsigned long later = micros() - now; // code for checking interrupt execution time
-  // Serial.print("interrupt function time: ");
-  // Serial.println(later);
 }
 
 void getMotionSensorReading(){
@@ -326,6 +331,28 @@ void printFilamentStatus(){
   Serial.print(static_cast<int>(filamentStatus.runout));
   Serial.print(" filamet motion sensor reading: ");
   Serial.println(static_cast<int>(filamentStatus.motion));
+  Serial.print(" filamet tangle sensor reading: ");
+  Serial.println(static_cast<int>(filamentStatus.tangle));
+}
+void tachISR() {  
+  unsigned long now = micros();
+  if (lastEdgeMicros == 0){
+    // First edge establishes the starting timestamp.
+    lastEdgeMicros = now;
+    return;
+  }
+  unsigned long candidatePeriod = now - lastEdgeMicros;
+  lastEdgeMicros = now;
+
+  if (candidatePeriod < MIN_PERIOD_US || candidatePeriod > MAX_PERIOD_US) {
+    // Invalid edge: do not update the valid-pulse timestamp.
+    return;
+  }
+  pulsePeriodMicros = candidatePeriod; // this variable is not important and can be discarded
+  lastValidPulseMicros  = now;
+  // unsigned long later = micros() - now; // code for checking interrupt execution time
+  // Serial.print("interrupt function time: ");
+  // Serial.println(later);
 }
 
 void setupWiFi()
@@ -407,6 +434,21 @@ const char* motionStateToProtocol(MotionSensorState state){
   return "unknown";
 }
 
+const char* tangleStateToProtocol(TangleSensorState state){
+  switch (state){
+    case TangleSensorState::Unknown:
+      return "unknown";
+
+    case TangleSensorState::FilamentTangle:
+      return "tangle";
+
+    case TangleSensorState::FilamentNormal:
+      return "normal";
+
+  }
+  return "unknown";
+}
+
 bool sendFilamentMetadata(const FilamentSensorStatus& status, uint32_t frameId){
 
   if (WiFi.status() != WL_CONNECTED){
@@ -438,6 +480,7 @@ bool sendFilamentMetadata(const FilamentSensorStatus& status, uint32_t frameId){
   http.addHeader("X-Capture-Uptime-Ms",String(millis()));
   http.addHeader("X-Runout-State",runoutStateToProtocol(status.runout));
   http.addHeader("X-Motion-State",motionStateToProtocol(status.motion));
+  http.addHeader("X-Tangle-State",tangleStateToProtocol(status.tangle));
 
   constexpr char TEST_BODY[] = "metadata-test";
   int httpCode = http.POST(TEST_BODY);
@@ -509,6 +552,7 @@ bool sendFullData(const FilamentSensorStatus& status, const camera_fb_t* frame,u
   http.addHeader("X-Capture-Uptime-Ms",String(frame->timestamp.tv_usec));
   http.addHeader("X-Runout-State",runoutStateToProtocol(status.runout));
   http.addHeader("X-Motion-State",motionStateToProtocol(status.motion));
+  http.addHeader("X-Tangle-State",tangleStateToProtocol(status.tangle));
 
   int httpCode = http.POST(frame->buf, frame->len);
 
