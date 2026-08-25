@@ -4,9 +4,9 @@ import time
 
 # 1. Provide the absolute or relative path to the folder containing your file 
 ## Windows
-folder_path = os.path.abspath(r"E:\Scalable-self-hosted-3D-printer-fault-detector\software\server")
+# folder_path = os.path.abspath(r"E:\Scalable-self-hosted-3D-printer-fault-detector\software\server")
 ## Ubuntu
-# folder_path = os.path.abspath(r"/home/test-user/Fault-Detector/software/server")
+folder_path = os.path.abspath(r"/home/test-user/Fault-Detector/software/server")
 # 2. Add it to the system path
 sys.path.insert(0, folder_path)
 
