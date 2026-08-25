@@ -4,7 +4,8 @@
 ## Connection scheme
 - filament motion sensor: IO13
 - filament runout sensor: IO14/5V (activates when pressed)
-- filament tangle sensor: IO2/5V (activates when pressed)
+- filament tangle sensor: IO15/5V (activates when pressed)
 - reset button: EN/GND
-- led control: IO15
+- led 1: IO2
+- led 2: IO12
 - buzzer: IO4/GND

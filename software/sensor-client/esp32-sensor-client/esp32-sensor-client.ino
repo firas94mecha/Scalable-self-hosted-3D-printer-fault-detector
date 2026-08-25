@@ -12,7 +12,10 @@
 #define MAX_PERIOD_US 30000000 // A pulse period greater than 30 seconds is treated as no feed.
 #define FILAMENT_RUNOUT_PIN 14
 #define FILAMENT_MOTION_PIN 13
-#define FILAMENT_TANGLE_PIN 2
+#define FILAMENT_TANGLE_PIN 15
+#define LED_1_PIN 2
+#define LED_2_PIN 12
+#define BUZZER_PIN 4
 
 // volatile tells the compiler: This variable can change unexpectedly, so always read it from memory.
 volatile unsigned long lastEdgeMicros = 0;
@@ -72,13 +75,31 @@ void setup() {
   pinMode(FILAMENT_RUNOUT_PIN, INPUT);
   pinMode(FILAMENT_MOTION_PIN, INPUT);
   pinMode(FILAMENT_TANGLE_PIN, INPUT_PULLDOWN);
+  pinMode(LED_1_PIN, OUTPUT);
+  pinMode(LED_2_PIN, OUTPUT);
   attachInterrupt(digitalPinToInterrupt(FILAMENT_MOTION_PIN), tachISR, RISING);
   printFilamentStatus();
   delay(1000);
+
+
+  Serial.print("PSRAM found: ");
+  Serial.println(psramFound() ? "yes" : "no");
+
+  Serial.print("PSRAM size: ");
+  Serial.println(ESP.getPsramSize());
+
+  Serial.print("Free PSRAM: ");
+  Serial.println(ESP.getFreePsram());
+
+
   setupCamera();
 }
 
 void loop() {
+
+  digitalWrite(LED_1_PIN, HIGH);
+  digitalWrite(LED_2_PIN, HIGH);
+
   if (WiFi.status() != WL_CONNECTED){
     Serial.print("WiFi status code: ");
     Serial.println(WiFi.status());
@@ -171,7 +192,7 @@ void setupCamera(){
   // because the board does not use a separately controlled reset line.
 
 
-  config.frame_size = FRAMESIZE_UXGA; // For the OV2640, UXGA means: 1600 × 1200
+  config.frame_size = FRAMESIZE_UXGA; //FRAMESIZE_UXGA; // For the OV2640, UXGA means: 1600 × 1200
   // FRAMESIZE_VGA is: 640 × 480
 
   config.pixel_format = PIXFORMAT_JPEG;  // for streaming
@@ -194,7 +215,7 @@ void setupCamera(){
     The official camera header defines these two behaviors.
   */
 
-  config.fb_location = CAMERA_FB_IN_PSRAM;
+  config.fb_location = CAMERA_FB_IN_PSRAM;// CAMERA_FB_IN_PSRAM; CAMERA_FB_IN_DRAM
   // The AI-Thinker module normally has external PSRAM, 
   //which provides substantially more storage for images than internal ESP32 RAM.
 
