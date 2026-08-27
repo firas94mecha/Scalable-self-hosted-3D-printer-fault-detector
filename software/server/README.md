@@ -47,11 +47,9 @@ python3 -m pip install -r requirements.txt
 
 ## Run 
 to run the server at whole (HTTP request listener + vision module)
-- go to software\server
 ### Windows
-.venv\Scripts\activate
-cd receiver
-py -m flask --app receiver run --host=0.0.0.0 --port=8080
+E:\Scalable-self-hosted-3D-printer-fault-detector\software\server\.venv\Scripts\activate
+py -m flask --app E:\Scalable-self-hosted-3D-printer-fault-detector\software\server\receiver\receiver run --host=0.0.0.0 --port=8080
 
 
 ### Ubuntu

@@ -12,9 +12,9 @@ except Exception:  # noqa: BLE001
 
 
 class filament_detector:
-    def __init__(self, client_id: str):
+    def __init__(self, client_id: str, image_path):
 
-        self.client_id = None
+        self.client_id = client_id
 
         self.is_runout_sensor_connected = True
         self.is_motion_sensor_connected = True
@@ -40,7 +40,10 @@ class filament_detector:
         self.printer_is_printing = False
         self.min_motion_distance = 3
 
-        self.images_path = r"/home/test-user/Fault-Detector/software/server/receiver/captures"
+        self.pixel_difference_threshold = 12 # How much must one pixel change before I consider it changed?
+        self.changed_fraction_threshold = 0.1 # What fraction of the image must change before I call it motion?
+
+        self.images_path = image_path + r"/captures"  # r"/home/test-user/Fault-Detector/software/server/receiver/captures"
 
     def get_filament_status(self, runout_state, motion_state, tangle_state, frame_id):
 
@@ -70,7 +73,7 @@ class filament_detector:
 
             else:
                 print("this motion state is unsupported!")
-                
+
         if self.is_tangle_sensor_connected and self.detect_tangle_flag:
             if tangle_state in self.allowed_tangle_states:
                 self.filament_status["tangle"] = tangle_state
@@ -179,6 +182,7 @@ class filament_detector:
             raise RuntimeError("OpenCV ArUco not available (cv2.aruco missing or dictionary invalid).")
 
         aruco_center_list = []
+        image_pixels_list = []
         for frame in os.listdir(self.images_path):
             input_path = os.path.join(self.images_path, frame)
             image_to_check = cv2.imread(input_path)
@@ -188,15 +192,24 @@ class filament_detector:
                 gray = image_to_check
 
             corners, ids = self._detect_aruco(gray, dictionary)
-            print(corners, ids)
             detected, info = self._marker_info(corners, ids)
             if detected:
                 aruco_center_list.append(info["center_px"])
+                print("aruco center = ", info["center_px"])
+            else:
+                image_pixels_list.append(gray.astype(np.int16))
 
-        for i in range(1, len(aruco_center_list) - 1):
+        for i in range(1, len(aruco_center_list)):
             distance = self._calculate_distance(aruco_center_list[0], aruco_center_list[i])
-            print(distance)
+            # print("ArUco moved for:", distance)
             if distance >= self.min_motion_distance:
+                return True
+
+        for i in range(4, len(image_pixels_list)):
+            diff = np.abs(image_pixels_list[3] - image_pixels_list[i]).astype(np.uint8)
+            changed_pixels = diff > self.pixel_difference_threshold
+            changed_fraction = float(changed_pixels.mean())
+            if changed_fraction > self.changed_fraction_threshold:
                 return True
 
         return False

@@ -4,9 +4,10 @@ import time
 
 # 1. Provide the absolute or relative path to the folder containing your file 
 ## Windows
-# folder_path = os.path.abspath(r"E:\Scalable-self-hosted-3D-printer-fault-detector\software\server")
-## Ubuntu
-folder_path = os.path.abspath(r"/home/test-user/Fault-Detector/software/server")
+path_ = r"E:\Scalable-self-hosted-3D-printer-fault-detector\software\server"
+folder_path = os.path.abspath(path_)
+# Ubuntu
+# folder_path = os.path.abspath(r"/home/test-user/Fault-Detector/software/server")
 # 2. Add it to the system path
 sys.path.insert(0, folder_path)
 
@@ -196,7 +197,7 @@ def receive_frame():
 
     # Save the image for verification
     filename = (
-        f"{device_id}_{boot_id}_{frame_id}.jpg"
+        f"{device_id}_{boot_id}_{frame_id:03}.jpg"
     )
 
     image_path = CAPTURE_DIRECTORY / filename
@@ -204,14 +205,12 @@ def receive_frame():
     ## Windows
     #path_ = r"E:\Scalable-self-hosted-3D-printer-fault-detector\software\server"
     ## Ubuntu
-    path_ = r"/home/test-user/Fault-Detector/software/server"
+    # path_ = r"/home/test-user/Fault-Detector/software/server"
     # detector = spaghetti_detector(path_)
     # detector.predict(r'/receiver/captures/' + filename, device_id, boot_id, frame_id)
-    filament_det = filament_detector(device_id)
-    start_time = time.time()
+    path_det = path_ + r"/receiver"
+    filament_det = filament_detector(device_id, path_det)
     filament_det.get_filament_status(runout_state, motion_state, tangle_state, frame_id)
-    print("calculation time is: ", time.time() - start_time)
-    # print(detector.result)
 
     return {
         "status": "accepted",

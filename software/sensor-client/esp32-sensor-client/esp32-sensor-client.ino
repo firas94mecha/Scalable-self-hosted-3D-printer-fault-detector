@@ -7,7 +7,7 @@
 
 #define MOTION_POLL_INTERVAL_MS 100 // evaluates the tachometer state every 100 ms
 #define RUNOUT_POLL_INTERVAL_MS 50 // evaluates the run-out state every 50 ms
-#define TIMEOUT_MS 30000 // If no pulse has arrived for more than 30 seconds then there is no feed
+#define TIMEOUT_MS 20000 // If no pulse has arrived for more than 20 seconds then there is no feed
 #define MIN_PERIOD_US 3000 // A pules period below 3 ms is rejected. corresponds to a frequency above 333 p/s
 #define MAX_PERIOD_US 30000000 // A pulse period greater than 30 seconds is treated as no feed.
 #define FILAMENT_RUNOUT_PIN 14
@@ -82,17 +82,9 @@ void setup() {
   delay(1000);
 
 
-  Serial.print("PSRAM found: ");
-  Serial.println(psramFound() ? "yes" : "no");
-
-  Serial.print("PSRAM size: ");
-  Serial.println(ESP.getPsramSize());
-
-  Serial.print("Free PSRAM: ");
-  Serial.println(ESP.getFreePsram());
-
 
   setupCamera();
+
 }
 
 void loop() {
@@ -335,7 +327,7 @@ void getMotionSensorReading(){
   unsigned long nowMicros = micros();
 
   // If no pulse timestamp exists, treat the sensor as timed out. Otherwise, calculate the time since the latest pulse in milliseconds.
-  unsigned long ageMs = lastValidPulseMicros == 0 ? TIMEOUT_MS + 1 : (nowMicros - lastValidPulseMicros) / 1000;
+  unsigned long ageMs = (nowMicros - lastValidPulseMicros) / 1000; //ageMs = lastValidPulseMicros == 0 ? TIMEOUT_MS + 1 : (nowMicros - lastValidPulseMicros) / 1000;
 
   if (ageMs > TIMEOUT_MS) { // if no pulse arrived the last TIMEOUT_MS then the filament is not moving.
     filamentStatus.motion = MotionSensorState::FilamentStopped;
