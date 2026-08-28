@@ -37,6 +37,7 @@ X-Frame-ID
 X-Capture-Uptime-Ms
 X-Runout-State
 X-Motion-State
+X-Tangle-State
 Content-Length
 
 ### for receiver_test.py

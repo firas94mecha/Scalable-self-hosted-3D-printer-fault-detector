@@ -1,23 +1,17 @@
 import sys
 import os
 import time
-
-# 1. Provide the absolute or relative path to the folder containing your file 
-## Windows
-path_ = r"E:\Scalable-self-hosted-3D-printer-fault-detector\software\server"
-folder_path = os.path.abspath(path_)
-# Ubuntu
-# folder_path = os.path.abspath(r"/home/test-user/Fault-Detector/software/server")
-# 2. Add it to the system path
-sys.path.insert(0, folder_path)
-
-from flask import Flask, request
 from pathlib import Path
+from flask import Flask, request
 import re
+
+sys.path.insert(0, str(Path(__file__).parent.parent))
+
 from vision_module.ai_detector import spaghetti_detector
 from filament_module.filament_detector import filament_detector
 
 app = Flask(__name__) # app represents the HTTP application.
+
 # according to communication contract
 FRAME_ENDPOINT = "/api/v1/frames"
 MAX_IMAGE_BYTES = 1_048_576
@@ -48,6 +42,9 @@ REQUIRED_HEADERS = (
 
 CAPTURE_DIRECTORY = Path(__file__).parent / "captures"
 CAPTURE_DIRECTORY.mkdir(parents=True, exist_ok=True)
+
+spaghetti_det = spaghetti_detector(CAPTURE_DIRECTORY)
+filament_det = filament_detector(CAPTURE_DIRECTORY)
 
 app.config["MAX_CONTENT_LENGTH"] = MAX_IMAGE_BYTES # Flask provides MAX_CONTENT_LENGTH to limit how much request data it will read;
 # oversized requests can be rejected as 413 Payload Too Large.
@@ -202,14 +199,7 @@ def receive_frame():
 
     image_path = CAPTURE_DIRECTORY / filename
     image_path.write_bytes(image_bytes)
-    ## Windows
-    #path_ = r"E:\Scalable-self-hosted-3D-printer-fault-detector\software\server"
-    ## Ubuntu
-    # path_ = r"/home/test-user/Fault-Detector/software/server"
-    # detector = spaghetti_detector(path_)
-    # detector.predict(r'/receiver/captures/' + filename, device_id, boot_id, frame_id)
-    path_det = path_ + r"/receiver"
-    filament_det = filament_detector(device_id, path_det)
+    spaghetti_det.predict(image_path, device_id, boot_id, frame_id)
     filament_det.get_filament_status(runout_state, motion_state, tangle_state, frame_id)
 
     return {
@@ -219,9 +209,6 @@ def receive_frame():
         "frame_id": frame_id,
         "duplicate": False,
     }, 200
-
-
-
 
 # This ensures the ESP32 receives JSON rather than Flask’s default HTML error page.
 @app.errorhandler(413)

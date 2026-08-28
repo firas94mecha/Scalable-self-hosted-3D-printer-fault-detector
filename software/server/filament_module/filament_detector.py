@@ -1,5 +1,4 @@
 import os
-
 try:
     import cv2  # type: ignore
 except Exception:  # noqa: BLE001
@@ -12,9 +11,9 @@ except Exception:  # noqa: BLE001
 
 
 class filament_detector:
-    def __init__(self, client_id: str, image_path):
+    def __init__(self, path_to_image_directory : str):
 
-        self.client_id = client_id
+        # self.client_id = client_id
 
         self.is_runout_sensor_connected = True
         self.is_motion_sensor_connected = True
@@ -43,7 +42,7 @@ class filament_detector:
         self.pixel_difference_threshold = 12 # How much must one pixel change before I consider it changed?
         self.changed_fraction_threshold = 0.1 # What fraction of the image must change before I call it motion?
 
-        self.images_path = image_path + r"/captures"  # r"/home/test-user/Fault-Detector/software/server/receiver/captures"
+        self.images_path = path_to_image_directory  # r"/home/test-user/Fault-Detector/software/server/receiver/captures"
 
     def get_filament_status(self, runout_state, motion_state, tangle_state, frame_id):
 
@@ -195,7 +194,7 @@ class filament_detector:
             detected, info = self._marker_info(corners, ids)
             if detected:
                 aruco_center_list.append(info["center_px"])
-                print("aruco center = ", info["center_px"])
+                # print("aruco center = ", info["center_px"])
             else:
                 image_pixels_list.append(gray.astype(np.int16))
 
@@ -224,7 +223,9 @@ class filament_detector:
 
 
 if __name__ == "__main__":
-    fill1 = filament_detector("1")
+    from pathlib import Path
+    CAPTURE_DIRECTORY = Path(__file__).parent / "captures"
+    fill1 = filament_detector("1", CAPTURE_DIRECTORY)
     # self.allowed_runout_states = ["unknown", "present", "absent"]
     # self.allowed_motion_states = ["unknown", "moving", "stall"]
     fill1.get_filament_status("unknown", "unknown", "unknown", "1")

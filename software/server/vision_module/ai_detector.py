@@ -1,10 +1,10 @@
 from ultralytics import YOLO
-
+from pathlib import Path
 
 class spaghetti_detector:
-    def __init__(self, path_to_ai_detector: str):
-        self.path_to_ai_detector = path_to_ai_detector
-        self.model = YOLO(path_to_ai_detector + r'/vision_module/best.pt')
+    def __init__(self, path_to_image_directory: str):
+        self.path_to_image_directory = path_to_image_directory
+        self.model = YOLO(Path(__file__).parent / 'best.pt')
         self.JPEG_START = b"\xFF\xD8"
         self.JPEG_END = b"\xFF\xD9"
         self.jpeg_viable = False
@@ -29,7 +29,7 @@ class spaghetti_detector:
             self.jpeg_viable = False
 
     def predict(self, image: str, device_id, boot_id, frame_id):
-        path_to_image = self.path_to_ai_detector + r'/' + image
+        path_to_image = self.path_to_image_directory / image
         self.check_jpg(path_to_image)
         results = self.model.predict(path_to_image)
         spaghetti_confidence = results[0].probs.data[1]
@@ -46,7 +46,7 @@ class spaghetti_detector:
 
 
 if __name__ == "__main__":
-    path_ = r"E:\Scalable-self-hosted-3D-printer-fault-detector\software\server"
-    detector = spaghetti_detector(path_)
+    CAPTURE_DIRECTORY = Path(__file__).parent / "captures"
+    detector = spaghetti_detector(CAPTURE_DIRECTORY)
     detector.predict(r'\vision_module\test.jpg')
     print(detector.result)
