@@ -3,7 +3,7 @@ The AI_detector.py is the main detecting script.
 
 
 ## YOLO model
-model: yolov(?) 
+model: yolov26 
 classes: OK, Spaghetti.
 
 ## Purpose of the AI_detector
@@ -15,7 +15,7 @@ software/
 ------└── vision_module/ 
 ---------├── README.md 
 ---------├── requirements.txt 
----------├── AI_detector.py 
+---------├── ai_detector.py 
 ---------├── best.pt 
 ---------└── test.jpg
 
