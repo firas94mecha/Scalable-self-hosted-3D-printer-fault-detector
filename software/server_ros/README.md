@@ -1,0 +1,333 @@
+## ros server
+Wrapping the server in ros 2.
+
+## Nodes
+
+- `http_receiver`
+- `vision_detector`
+- `filament_monitor`
+- `printer_motion_detector`
+- `fault_manager`
+- `alarm_manager`
+- `printer_controller`
+
+## Topics
+
+- `image/compressed`
+- `filament/telemetry`
+- `vision/result`
+- `filament/result`
+- `fault/event`
+
+## Services
+
+- `check_printer_motion`
+
+## Messages
+
+### `msg/Compressed_image`
+
+frame_id
+capture_time_ms
+frame_body
+
+### `msg/Filament_telemetry`
+frame_id
+capture_time_ms
+runout_state
+motion_state
+tangle_state
+
+### `msg/Vision_result`
+frame_id
+spaghetti_confidence
+detection_valid
+
+### `msg/Filament_result`
+frame_id
+capture_time_ms
+filament_runout_detected
+filament_stuck_detected
+filament_tangle_detected
+
+### `srv/Printer_motion`
+request:
+start_time
+responce:
+printer_is_printing (true/false)
+
+### `msg/Fault_event`
+device_id
+spaghetti_detected
+runout_detected
+tangle_detected
+stall_detected
+
+## Node Responsibilities
+
+### `http_receiver`
+
+**Responsibility:** Interface between the ESP32 client and the ROS 2 system.
+
+- Receives HTTP POST requests from ESP32 clients.
+- Validates the HTTP request and required headers.
+- Extracts JPEG image data and filament telemetry.
+- Publishes image data to `image/compressed`.
+- Publishes filament telemetry to `filament/telemetry`.
+- Does not perform fault detection or image analysis.
+
+---
+
+### `vision_detector`
+
+**Responsibility:** Detect visual printing faults from camera images.
+
+- Subscribes to `image/compressed`.
+- Decodes the JPEG image.
+- Runs the YOLO-based vision model.
+- Produces a spaghetti detection confidence.
+- Publishes the result to `vision/result`.
+- Does not decide whether the confidence is sufficient to declare a fault.
+
+---
+
+### `filament_monitor`
+
+**Responsibility:** Monitor filament sensor states and determine filament-related conditions.
+
+- Subscribes to `filament/telemetry`.
+- Monitors runout, filament motion, and tangle sensor states.
+- Detects filament runout and tangle conditions.
+- Detects prolonged filament no-motion conditions.
+- When filament no-motion exceeds the configured timeout, requests printer-motion verification from `printer_motion_detector`.
+- Uses the motion verification result to determine whether the filament is stuck.
+- Publishes the interpreted filament condition to `filament/result`.
+
+---
+
+### `printer_motion_detector`
+
+**Responsibility:** Determine whether the printer was moving during a specified time interval.
+
+- Subscribes to `image/compressed`.
+- Maintains a recent FIFO/ring buffer of compressed images.
+- Does not continuously perform motion detection.
+- Provides the `check_printer_motion` service.
+- When requested, analyzes the relevant buffered images.
+- Uses the ArUco marker to estimate print-head movement.
+- Uses whole-image pixel-difference analysis as a fallback when the ArUco marker is unavailable.
+- Returns whether the printer was moving/printing during the requested interval.
+
+---
+
+### `fault_manager`
+
+**Responsibility:** Make system-level fault decisions from perception results.
+
+- Subscribes to `vision/result`.
+- Subscribes to `filament/result`.
+- Applies configured decision thresholds and system-level logic.
+- Determines whether a spaghetti detection is sufficiently confident to be considered a fault.
+- Combines vision and filament conditions into system fault events.
+- Publishes detected faults to `fault/event`.
+- Does not perform image processing or directly process raw filament sensor signals.
+
+---
+
+### `alarm_manager`
+
+**Responsibility:** Handle fault notifications and alarms.
+
+- Subscribes to `fault/event`.
+- Generates user/operator notifications for detected faults.
+- Can support multiple alarm mechanisms, such as:
+  - PC alarm
+  - ESP32 buzzer
+  - Android notification
+  - Telegram notification
+- Does not determine whether a fault exists.
+
+---
+
+### `printer_controller`
+
+**Responsibility:** Control the printer in response to system events.
+
+- Subscribes to relevant fault/command information.
+- Communicates with the printer control interface.
+- Can stop, pause, or otherwise control the printer when required.
+- Initially targets Klipper/Moonraker integration.
+- Does not perform fault detection.
+## Architecture
+
+                         ┌──────────────┐
+                         │   ESP32-CAM  │
+                         │              │
+                         │ Camera       │
+                         │ Filament     │
+                         │ sensors      │
+                         └──────┬───────┘
+                                │
+                                │ HTTP POST
+                                │
+                                ▼
+                       ┌─────────────────┐
+                       │  http_receiver  │
+                       │                 │
+                       │ HTTP → ROS 2    │
+                       └───────┬─────────┘
+                               │
+                 ┌─────────────┴─────────────┐
+                 │                           │
+                 │ image/compressed          │ filament/telemetry
+                 │                           │
+                 ▼                           ▼
+       ┌──────────────────┐        ┌──────────────────┐
+       │ vision_detector  │        │ filament_monitor │
+       │                  │        │                  │
+       │ YOLO inference   │        │ Sensor logic     │
+       └────────┬─────────┘        └────────┬─────────┘
+                │                           │
+                │ vision/result             │ filament/result
+                │                           │
+                │                           │
+                │                           │
+                │                  ┌────────▼──────────────┐
+                │                  │ printer_motion_       │
+                │                  │ detector              │
+                │                  │                       │
+                │                  │ Image FIFO buffer     │
+                │                  │ ArUco / pixel motion  │
+                │                  └────────▲──────────────┘
+                │                           │
+                │                           │ Response
+                │                           │
+                │                  check_printer_motion
+                │                           │
+                │                  ┌────────┴────────┐
+                │                  │                 │
+                │                  │ Request         │
+                │                  │                 │
+                │                  ▼                 │
+                │           filament_monitor ───────┘
+                │
+                │
+                └───────────────┐
+                                │
+                                ▼
+                       ┌─────────────────┐
+                       │  fault_manager  │
+                       │                 │
+                       │ System-level    │
+                       │ fault decision  │
+                       └────────┬────────┘
+                                │
+                                │ fault/event
+                    ┌───────────┴───────────┐
+                    │                       │
+                    ▼                       ▼
+             ┌──────────────┐       ┌──────────────────┐
+             │ alarm_manager│       │printer_controller│
+             │              │       │                  │
+             │ Notifications│       │ Printer control  │
+             └──────────────┘       └────────┬─────────┘
+                                             │
+                                             ▼
+                                      Klipper / Moonraker
+                                             │
+                                             ▼
+                                          Printer
+                                                                                   
+## data flow
+ Client
+  │
+  │ HTTP
+  ▼
+http_receiver
+  │
+  ├────────── image/compressed ──────────► vision_detector
+  │                                             │
+  │                                             ▼
+  │                                      vision/result
+  │                                             │
+  │                                             │
+  │                                             ▼
+  │                                      fault_manager
+  │
+  └──────── filament/telemetry ─────────► filament_monitor
+                                              │
+                                              │
+                         ┌────────────────────┘
+                         │
+                         │ check_printer_motion
+                         ▼
+                  printer_motion_detector
+                         │
+                         │ printer_is_printing
+                         ▼
+                  filament_monitor
+                         │
+                         ▼
+                   filament/result
+                         │
+                         ▼
+                   fault_manager
+                         │
+                         ▼
+                     fault/event
+                         │
+                 ┌───────┴────────┐
+                 ▼                ▼
+           alarm_manager    printer_controller
+           
+
+## project structure
+software/
+│
+├── server/
+│   │
+│   ├── vision_module/
+│   ├── receiver/
+│   └── filament_module/
+│
+└── server_ros/
+    │
+    └── src/
+        ├── fault_detector_interfaces/
+        ├── http_receiver/
+        ├── vision_detector/
+        ├── filament_monitor/
+        ├── printer_motion_detector/
+        ├── fault_manager/
+        ├── alarm_manager/
+        └── printer_controller/
+
+## conceptually
+                    SERVER SOFTWARE
+                         │
+              ┌──────────┴──────────┐
+              │                     │
+              ▼                     ▼
+          server/               server_ros/
+              │                     │
+       Core functionality      ROS 2 integration
+              │                     │
+              │              ┌──────┴──────┐
+              │              │             │
+              │            Nodes       Interfaces
+              │              │             │
+              └──────────────┴─────────────┘
+                             │
+                            ROS 2
+                            
+## QoS
+
+| Topic                | History   | Depth | Reliability     | Durability | Lifespan     |
+| -------------------- | --------- | ----: | --------------- | ---------- | ------------ |
+| `image/compressed`   | Keep Last |  5–10 | **Best Effort** | Volatile   | **3 s**      |
+| `filament/telemetry` | Keep Last |    10 | **Reliable**    | Volatile   |  none |
+| `vision/result`      | Keep Last |  5–10 | **Best Effort** | Volatile   |  3 s  |
+| `filament/result`    | Keep Last |    10 | **Reliable**    | Volatile   |  none |
+| `fault/event`        | Keep Last |    10 | **Reliable**    | Volatile*  |  none |
+
+* We should revisit durability once we define fault/event semantics.
