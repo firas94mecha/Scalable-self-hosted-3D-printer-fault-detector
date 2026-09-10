@@ -1,0 +1,229 @@
+from flask import Flask, request
+import re
+from dataclasses import dataclass
+
+
+@dataclass
+class ReceivedFrame:
+    device_id: str
+    boot_id: str
+    frame_id: int
+    capture_uptime_ms: int
+    runout_state: str
+    motion_state: str
+    tangle_state: str
+    image_bytes: bytes
+
+class HTTPReceiver:
+
+    # according to communication contract
+    FRAME_ENDPOINT = "/api/v1/frames"
+    MAX_IMAGE_BYTES = 1_048_576
+    ALLOWED_RUNOUT_STATES = {
+        "unknown",
+        "present",
+        "absent",
+    }
+    ALLOWED_MOTION_STATES = {
+        "unknown",
+        "moving",
+        "stall"
+    }
+    ALLOWED_TANGLE_STATES = {
+        "unknown",
+        "normal",
+        "tangle"
+    }
+    REQUIRED_HEADERS = (
+        "X-Device-ID",
+        "X-Boot-ID",
+        "X-Frame-ID",
+        "X-Capture-Uptime-Ms",
+        "X-Runout-State",
+        "X-Motion-State",
+        "X-Tangle-State",
+    )
+    # Basic JPEG validation
+    JPEG_START = b"\xFF\xD8"
+    JPEG_END = b"\xFF\xD9"
+    IDENTIFIER_PATTERN = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
+
+    def __init__(self, callback):
+        self.callback = callback
+        self.app = Flask(__name__) # app represents the HTTP application.
+
+        self.app.config["MAX_CONTENT_LENGTH"] = self.MAX_IMAGE_BYTES # Flask provides MAX_CONTENT_LENGTH to limit how much request data it will read;
+        # oversized requests can be rejected as 413 Payload Too Large.
+
+
+        @self.app.post(self.FRAME_ENDPOINT) # The decorator means: When the server receives POST /api/v1/frames, call receive_frame().
+        def receive_frame():
+            # check for missing headers
+            missing_headers = [name for name in self.REQUIRED_HEADERS if request.headers.get(name) is None]
+            if missing_headers:
+                return {
+                    "status": "error",
+                    "error": "missing_required_headers",
+                    "missing": missing_headers,
+                }, 400
+
+            # validate Content-Type
+            # Prefer request.mimetype over comparing the complete Content-Type string because it represents the parsed media type.
+            if request.mimetype != "image/jpeg":
+                return {
+                    "status": "error",
+                    "error": "unsupported_media_type",
+                }, 415
+
+            # read header values
+            device_id = request.headers.get("X-Device-ID")
+            boot_id = request.headers.get("X-Boot-ID")
+            frame_id_text = request.headers.get("X-Frame-ID")
+            uptime_text = request.headers.get("X-Capture-Uptime-Ms")
+            runout_state = request.headers.get("X-Runout-State")
+            motion_state = request.headers.get("X-Motion-State")
+            tangle_state = request.headers.get("X-Tangle-State")
+
+            # parse numeric values
+            try:
+                frame_id = int(frame_id_text)
+                capture_uptime_ms = int(uptime_text)
+            except ValueError:
+                return {
+                    "status": "error",
+                    "error": "invalid_numeric_header",
+                }, 400
+
+            # reject negative values
+            if frame_id < 0 or capture_uptime_ms < 0:
+                return {
+                    "status": "error",
+                    "error": "negative_numeric_header",
+                }, 422
+
+            # validate filament sensor values
+            if runout_state not in self.ALLOWED_RUNOUT_STATES:
+                return {
+                    "status": "error",
+                    "error": "invalid_runout_state",
+                }, 422
+            if motion_state not in self.ALLOWED_MOTION_STATES:
+                return {
+                    "status": "error",
+                    "error": "invalid_motion_state",
+                }, 422
+            if tangle_state not in self.ALLOWED_TANGLE_STATES:
+                return {
+                    "status": "error",
+                    "error": "invalid_tangle_state",
+                }, 422
+            # Your filenames may contain the device and boot identifiers, so validate them before using them.
+            
+            if not self.IDENTIFIER_PATTERN.fullmatch(device_id):
+                return {
+                    "status": "error",
+                    "error": "invalid_device_id",
+                }, 422
+
+            if not self.IDENTIFIER_PATTERN.fullmatch(boot_id):
+                return {
+                    "status": "error",
+                    "error": "invalid_boot_id",
+                }, 422
+
+            # Check Content-Length before reading the body
+            declared_length = request.content_length
+            if declared_length is None:
+                return {
+                    "status": "error",
+                    "error": "missing_content_length",
+                }, 400
+
+            if declared_length == 0:
+                return {
+                    "status": "error",
+                    "error": "empty_image",
+                }, 400
+
+            if declared_length > self.MAX_IMAGE_BYTES:
+                return {
+                    "status": "error",
+                    "error": "image_too_large",
+                }, 413
+
+            # Read the JPEG bytes
+            image_bytes = request.get_data(cache=False, as_text=False)
+
+            # validate the actual size
+            if len(image_bytes) != declared_length:
+                return {
+                    "status": "error",
+                    "error": "content_length_mismatch",
+                }, 400
+
+            
+
+            if not image_bytes.startswith(self.JPEG_START):
+                return {
+                    "status": "error",
+                    "error": "invalid_jpeg_start",
+                }, 422
+
+            if not image_bytes.endswith(self.JPEG_END):
+                return {
+                    "status": "error",
+                    "error": "invalid_jpeg_end",
+                }, 422
+
+            # Log the received sample
+            self.app.logger.info(
+                "frame received device=%s boot=%s frame=%d "
+                "bytes=%d runout=%s motion=%s tangle=%s uptime_ms=%d",
+                device_id,
+                boot_id,
+                frame_id,
+                len(image_bytes),
+                runout_state,
+                motion_state,
+                tangle_state,
+                capture_uptime_ms,
+            )
+            # Expected console output:
+            # frame received device=printer-client-01 boot=a14f92c7
+            # frame=127 bytes=42731 runout=present motion=moving tangle=normal
+            # uptime_ms=583400
+            
+            received_frame = ReceivedFrame(device_id=device_id, boot_id=boot_id, frame_id=frame_id, capture_uptime_ms=capture_uptime_ms, runout_state=runout_state, motion_state=motion_state,
+            tangle_state=tangle_state, image_bytes=image_bytes)
+
+            self.callback(received_frame)
+            
+
+            return {
+                "status": "accepted",
+                "device_id": device_id,
+                "boot_id": boot_id,
+                "frame_id": frame_id,
+                "duplicate": False,
+            }, 200
+
+        # This ensures the ESP32 receives JSON rather than Flask’s default HTML error page.
+        @self.app.errorhandler(413)
+        def handle_payload_too_large(error):
+            return {
+                "status": "error",
+                "error": "image_too_large",
+            }, 413
+
+    def error_response(self,error_name: str, status_code: int):
+            """Return one consistent JSON error format."""
+            # TODO
+
+
+if __name__ == "__main__":
+
+    def callback(x):
+        pass
+
+    http_receiver = HTTPReceiver(callback)
+    http_receiver.app.run()

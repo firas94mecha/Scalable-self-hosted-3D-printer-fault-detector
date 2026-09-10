@@ -24,6 +24,7 @@ setup(
     },
     entry_points={
         'console_scripts': [
+            'talker = fault_detector_nodes.http_receiver:main',
         ],
     },
 )

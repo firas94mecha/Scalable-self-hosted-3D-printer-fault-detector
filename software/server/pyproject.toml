@@ -1,0 +1,12 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "fault-detector-server"
+version = "0.1.0"
+description = "Reusable server-side components for the 3D printer fault detector"
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["server*"]

@@ -28,12 +28,12 @@ Wrapping the server in ros 2.
 ### `msg/CompressedImage`
 
 frame_id
-capture_time_ms
+capture_uptime_ms
 frame_body
 
 ### `msg/FilamentTelemetry`
 frame_id
-capture_time_ms
+capture_uptime_ms
 runout_state
 motion_state
 tangle_state
@@ -45,7 +45,7 @@ detection_valid
 
 ### `msg/FilamentResult`
 frame_id
-capture_time_ms
+capture_uptime_ms
 filament_runout_detected
 filament_stuck_detected
 filament_tangle_detected
