@@ -1,15 +1,19 @@
-import sys
-import os
-import time
-from pathlib import Path
 from flask import Flask, request
 import re
+from dataclasses import dataclass
+from server_ros.src.fault_detector_nodes.fault_detector_nodes.http_receiver import on_frame_received
 
-sys.path.insert(0, str(Path(__file__).parent.parent))
-
-from vision_module.ai_detector import spaghetti_detector
-from filament_module.filament_detector import filament_detector
-
+@dataclass
+class ReceivedFrame:
+    device_id: str
+    boot_id: str
+    frame_id: int
+    capture_uptime_ms: int
+    runout_state: str
+    motion_state: str
+    tangle_state: str
+    image_bytes: bytes
+    
 app = Flask(__name__) # app represents the HTTP application.
 
 # according to communication contract
@@ -40,12 +44,6 @@ REQUIRED_HEADERS = (
     "X-Tangle-State",
 )
 
-CAPTURE_DIRECTORY = Path(__file__).parent / "captures"
-CAPTURE_DIRECTORY.mkdir(parents=True, exist_ok=True)
-
-spaghetti_det = spaghetti_detector(CAPTURE_DIRECTORY)
-filament_det = filament_detector(CAPTURE_DIRECTORY)
-
 app.config["MAX_CONTENT_LENGTH"] = MAX_IMAGE_BYTES # Flask provides MAX_CONTENT_LENGTH to limit how much request data it will read;
 # oversized requests can be rejected as 413 Payload Too Large.
 
@@ -54,7 +52,7 @@ def error_response(error_name: str, status_code: int):
     # TODO
 
 @app.post(FRAME_ENDPOINT) # The decorator means: When the server receives POST /api/v1/frames, call receive_frame().
-def receive_frame():
+def receive_frame(on_frame_received):
     # check for missing headers
     missing_headers = [name for name in REQUIRED_HEADERS if request.headers.get(name) is None]
     if missing_headers:
@@ -112,7 +110,7 @@ def receive_frame():
     if tangle_state not in ALLOWED_TANGLE_STATES:
         return {
             "status": "error",
-            "error": "invalid_motion_state",
+            "error": "invalid_tangle_state",
         }, 422
     # Your filenames may contain the device and boot identifiers, so validate them before using them.
     IDENTIFIER_PATTERN = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
@@ -191,16 +189,10 @@ def receive_frame():
     # frame received device=printer-client-01 boot=a14f92c7
     # frame=127 bytes=42731 runout=present motion=moving tangle=normal
     # uptime_ms=583400
-
-    # Save the image for verification
-    filename = (
-        f"{device_id}_{boot_id}_{frame_id:03}.jpg"
-    )
-
-    image_path = CAPTURE_DIRECTORY / filename
-    image_path.write_bytes(image_bytes)
-    spaghetti_det.predict(image_path, device_id, boot_id, frame_id)
-    filament_det.get_filament_status(runout_state, motion_state, tangle_state, frame_id)
+    
+    received_frame = ReceivedFrame(device_id=device_id, boot_id=boot_id, frame_id=frame_id, capture_uptime_ms=capture_uptime_ms, runout_state=runout_state, motion_state=motion_state,
+    tangle_state=tangle_state, image_bytes=image_bytes)
+    
 
     return {
         "status": "accepted",

@@ -1,0 +1,5 @@
+uint64 frame_id
+uint64 capture_time_ms
+bool filament_runout_detected
+bool filament_stuck_detected
+bool filament_tangle_detected

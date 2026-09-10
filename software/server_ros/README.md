@@ -25,43 +25,43 @@ Wrapping the server in ros 2.
 
 ## Messages
 
-### `msg/Compressed_image`
+### `msg/CompressedImage`
 
 frame_id
 capture_time_ms
 frame_body
 
-### `msg/Filament_telemetry`
+### `msg/FilamentTelemetry`
 frame_id
 capture_time_ms
 runout_state
 motion_state
 tangle_state
 
-### `msg/Vision_result`
+### `msg/VisionResult`
 frame_id
 spaghetti_confidence
 detection_valid
 
-### `msg/Filament_result`
+### `msg/FilamentResult`
 frame_id
 capture_time_ms
 filament_runout_detected
 filament_stuck_detected
 filament_tangle_detected
 
-### `srv/Printer_motion`
+### `srv/PrinterMotion`
 request:
 start_time
 responce:
 printer_is_printing (true/false)
 
-### `msg/Fault_event`
+### `msg/FaultEvent`
 device_id
 spaghetti_detected
 runout_detected
 tangle_detected
-stall_detected
+stuck_detected
 
 ## Node Responsibilities
 
@@ -331,3 +331,10 @@ software/
 | `fault/event`        | Keep Last |    10 | **Reliable**    | Volatile*  |  none |
 
 * We should revisit durability once we define fault/event semantics.
+
+## run
+### creating ros workspace
+cd ~/Scalable-self-hosted-3D-printer-fault-detector/software/server_ros
+colcon build
+
+

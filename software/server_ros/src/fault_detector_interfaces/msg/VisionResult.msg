@@ -1,0 +1,3 @@
+uint64 frame_id
+float32 spaghetti_confidence
+bool detection_valid
