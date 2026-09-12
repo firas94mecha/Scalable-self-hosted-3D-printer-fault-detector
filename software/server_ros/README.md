@@ -1,6 +1,14 @@
 ## ros server
 Wrapping the server in ros 2.
 
+## run
+
+cd ~/software/server_ros
+source .venv/bin/activate
+colcon build
+source install/setup.bash
+ros2 run fault_detector_nodes talker
+
 ## Nodes
 
 - `http_receiver`
@@ -332,7 +340,31 @@ software/
 
 * We should revisit durability once we define fault/event semantics.
 
-## run
+## pre-requirements
+
+### Create and activate project's virtual environment
+#### Windows (needs verifying)
+cd ~/Scalable-self-hosted-3D-printer-fault-detector/software/server_ros
+py -m venv --system-site-packages .venv
+.venv\Scripts\activate
+
+#### Ubuntu
+cd ~/Scalable-self-hosted-3D-printer-fault-detector/software/server_ros
+python3 -m venv --system-site-packages .venv
+source .venv/bin/activate
+
+### installing requirements 
+cd ~/Scalable-self-hosted-3D-printer-fault-detector/software/server_ros
+
+### windows
+.venv\Scripts\activate
+py -m pip install -r ~/Scalable-self-hosted-3D-printer-fault-detector/software/server_ros/src/fault_detector_nodes/fault_detector_nodes/receiver/requirements.txt
+
+### Ubuntu
+source .venv/bin/activate
+python3 -m pip install -r ~/Scalable-self-hosted-3D-printer-fault-detector/software/server_ros/src/fault_detector_nodes/fault_detector_nodes/receiver/requirements.txt
+
+
 ### creating ros workspace
 cd ~/Scalable-self-hosted-3D-printer-fault-detector/software/server_ros
 colcon build

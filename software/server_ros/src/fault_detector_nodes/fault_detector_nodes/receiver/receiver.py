@@ -48,7 +48,7 @@ class HTTPReceiver:
     JPEG_END = b"\xFF\xD9"
     IDENTIFIER_PATTERN = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
 
-    def __init__(self, callback):
+    def __init__(self, callback=None):
         self.callback = callback
         self.app = Flask(__name__) # app represents the HTTP application.
 
@@ -195,8 +195,8 @@ class HTTPReceiver:
             
             received_frame = ReceivedFrame(device_id=device_id, boot_id=boot_id, frame_id=frame_id, capture_uptime_ms=capture_uptime_ms, runout_state=runout_state, motion_state=motion_state,
             tangle_state=tangle_state, image_bytes=image_bytes)
-
-            self.callback(received_frame)
+            if self.callback is not None:
+                self.callback(received_frame)
             
 
             return {
@@ -221,9 +221,5 @@ class HTTPReceiver:
 
 
 if __name__ == "__main__":
-
-    def callback(x):
-        pass
-
-    http_receiver = HTTPReceiver(callback)
-    http_receiver.app.run()
+    http_receiver = HTTPReceiver()
+    http_receiver.app.run(host="0.0.0.0", port=8080)
