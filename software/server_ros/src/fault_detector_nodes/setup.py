@@ -6,6 +6,9 @@ setup(
     name=package_name,
     version='0.0.0',
     packages=find_packages(exclude=['test']),
+    package_data={
+        'fault_detector_nodes.vision': ['best.pt'],
+    },
     data_files=[
         ('share/ament_index/resource_index/packages',
             ['resource/' + package_name]),
@@ -24,7 +27,8 @@ setup(
     },
     entry_points={
         'console_scripts': [
-            'talker = fault_detector_nodes.http_receiver:main',
+            'http_receiver = fault_detector_nodes.http_receiver:main',
+            'vision_detector = fault_detector_nodes.vision_detector:main',
         ],
     },
 )

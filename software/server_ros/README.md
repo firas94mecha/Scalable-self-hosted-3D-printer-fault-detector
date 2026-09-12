@@ -288,27 +288,23 @@ http_receiver
                  ▼                ▼
            alarm_manager    printer_controller
            
-
+           
 ## project structure
 software/
-│
 ├── server/
-│   │
-│   ├── vision_module/
-│   ├── receiver/
 │   └── filament_module/
-│
 └── server_ros/
     │
     └── src/
         ├── fault_detector_interfaces/
-        ├── http_receiver/
-        ├── vision_detector/
-        ├── filament_monitor/
-        ├── printer_motion_detector/
-        ├── fault_manager/
-        ├── alarm_manager/
-        └── printer_controller/
+        └── fault_detector_nodes/
+            ├── http_receiver.py
+            ├── receiver/
+            ├── vision_detector.py
+            ├── vision/
+            ├── filament_monitor.py
+            ├── filament/
+            └── __init__.py
 
 ## conceptually
                     SERVER SOFTWARE
@@ -342,15 +338,28 @@ software/
 
 ## pre-requirements
 
-### Create and activate project's virtual environment
+### Create project's virtual environment
 #### Windows (needs verifying)
 cd ~/Scalable-self-hosted-3D-printer-fault-detector/software/server_ros
 py -m venv --system-site-packages .venv
-.venv\Scripts\activate
+
+nano .venv/bin/activate 
+at the end add:
+export PYTHONPATH="/usr/lib/python3/dist-packages${PYTHONPATH:+:$PYTHONPATH}"
 
 #### Ubuntu
 cd ~/Scalable-self-hosted-3D-printer-fault-detector/software/server_ros
 python3 -m venv --system-site-packages .venv
+
+nano .venv/bin/activate 
+at the end add:
+export PYTHONPATH="/usr/lib/python3/dist-packages${PYTHONPATH:+:$PYTHONPATH}"
+
+### Activate project's virtual environment
+#### Windows
+.venv\Scripts\activate
+
+#### Ubuntu
 source .venv/bin/activate
 
 ### installing requirements 
@@ -363,10 +372,15 @@ py -m pip install -r ~/Scalable-self-hosted-3D-printer-fault-detector/software/s
 ### Ubuntu
 source .venv/bin/activate
 python3 -m pip install -r ~/Scalable-self-hosted-3D-printer-fault-detector/software/server_ros/src/fault_detector_nodes/fault_detector_nodes/receiver/requirements.txt
+python3 -m pip install -r ~/Scalable-self-hosted-3D-printer-fault-detector/software/server_ros/src/fault_detector_nodes/fault_detector_nodes/vision/requirements.txt
 
 
 ### creating ros workspace
 cd ~/Scalable-self-hosted-3D-printer-fault-detector/software/server_ros
-colcon build
+PYTHONPATH=/usr/lib/python3/dist-packages python3 -m colcon build
+
+## Run 
+cd ~/Scalable-self-hosted-3D-printer-fault-detector/software/server_ros
+source setup_project_env.sh
 
 
