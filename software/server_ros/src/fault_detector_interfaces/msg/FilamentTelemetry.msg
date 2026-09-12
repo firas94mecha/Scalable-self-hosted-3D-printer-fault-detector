@@ -1,0 +1,5 @@
+uint64 frame_id
+uint64 capture_uptime_ms
+string runout_state
+string motion_state
+string tangle_state

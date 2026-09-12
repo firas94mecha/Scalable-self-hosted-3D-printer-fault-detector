@@ -1,6 +1,14 @@
 ## ros server
 Wrapping the server in ros 2.
 
+## run
+
+cd ~/software/server_ros
+source .venv/bin/activate
+colcon build
+source install/setup.bash
+ros2 run fault_detector_nodes talker
+
 ## Nodes
 
 - `http_receiver`
@@ -25,43 +33,43 @@ Wrapping the server in ros 2.
 
 ## Messages
 
-### `msg/Compressed_image`
+### `msg/CompressedImage`
 
 frame_id
-capture_time_ms
+capture_uptime_ms
 frame_body
 
-### `msg/Filament_telemetry`
+### `msg/FilamentTelemetry`
 frame_id
-capture_time_ms
+capture_uptime_ms
 runout_state
 motion_state
 tangle_state
 
-### `msg/Vision_result`
+### `msg/VisionResult`
 frame_id
 spaghetti_confidence
 detection_valid
 
-### `msg/Filament_result`
+### `msg/FilamentResult`
 frame_id
-capture_time_ms
+capture_uptime_ms
 filament_runout_detected
 filament_stuck_detected
 filament_tangle_detected
 
-### `srv/Printer_motion`
+### `srv/PrinterMotion`
 request:
 start_time
 responce:
 printer_is_printing (true/false)
 
-### `msg/Fault_event`
+### `msg/FaultEvent`
 device_id
 spaghetti_detected
 runout_detected
 tangle_detected
-stall_detected
+stuck_detected
 
 ## Node Responsibilities
 
@@ -331,3 +339,34 @@ software/
 | `fault/event`        | Keep Last |    10 | **Reliable**    | Volatile*  |  none |
 
 * We should revisit durability once we define fault/event semantics.
+
+## pre-requirements
+
+### Create and activate project's virtual environment
+#### Windows (needs verifying)
+cd ~/Scalable-self-hosted-3D-printer-fault-detector/software/server_ros
+py -m venv --system-site-packages .venv
+.venv\Scripts\activate
+
+#### Ubuntu
+cd ~/Scalable-self-hosted-3D-printer-fault-detector/software/server_ros
+python3 -m venv --system-site-packages .venv
+source .venv/bin/activate
+
+### installing requirements 
+cd ~/Scalable-self-hosted-3D-printer-fault-detector/software/server_ros
+
+### windows
+.venv\Scripts\activate
+py -m pip install -r ~/Scalable-self-hosted-3D-printer-fault-detector/software/server_ros/src/fault_detector_nodes/fault_detector_nodes/receiver/requirements.txt
+
+### Ubuntu
+source .venv/bin/activate
+python3 -m pip install -r ~/Scalable-self-hosted-3D-printer-fault-detector/software/server_ros/src/fault_detector_nodes/fault_detector_nodes/receiver/requirements.txt
+
+
+### creating ros workspace
+cd ~/Scalable-self-hosted-3D-printer-fault-detector/software/server_ros
+colcon build
+
+

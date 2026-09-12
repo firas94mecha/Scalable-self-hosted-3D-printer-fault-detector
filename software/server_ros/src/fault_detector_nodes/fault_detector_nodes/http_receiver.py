@@ -1,0 +1,54 @@
+import rclpy
+from rclpy.node import Node
+from fault_detector_interfaces.msg import CompressedImage, FilamentTelemetry
+from fault_detector_nodes.receiver import HTTPReceiver
+import threading
+
+class HTTPReceiverNode(Node):
+    def __init__(self):
+        super().__init__('http_receiver_node')
+        self.image_publisher = self.create_publisher(CompressedImage, 'image/compressed', 10)
+        self.filament_publisher = self.create_publisher(FilamentTelemetry, 'filament/telemetry', 10)
+
+        self.receiver = HTTPReceiver(self.on_frame_received)
+        
+        
+    def on_frame_received(self, received_frame):
+        image = CompressedImage()
+        image.frame_id = received_frame.frame_id
+        image.capture_uptime_ms = received_frame.capture_uptime_ms
+        image.frame_body = received_frame.image_bytes
+        self.image_publisher.publish(image)
+        
+        filament_telemetry = FilamentTelemetry()
+        filament_telemetry.frame_id = received_frame.frame_id
+        filament_telemetry.capture_uptime_ms = received_frame.capture_uptime_ms
+        filament_telemetry.runout_state = received_frame.runout_state
+        filament_telemetry.motion_state = received_frame.motion_state
+        filament_telemetry.tangle_state = received_frame.tangle_state
+        self.filament_publisher.publish(filament_telemetry)
+        
+def main(args=None):
+    rclpy.init(args=args)
+
+    http_receiver_node = HTTPReceiverNode()
+
+    thread = threading.Thread(target=http_receiver_node.receiver.app.run, 
+                              kwargs={"host": "0.0.0.0", "port": 8080},
+                              daemon=True)
+    thread.start()
+
+    rclpy.spin(http_receiver_node)
+
+    # Destroy the node explicitly
+    # (optional - otherwise it will be done automatically
+    # when the garbage collector destroys the node object)
+    http_receiver_node.destroy_node()
+    rclpy.shutdown()
+
+
+if __name__ == '__main__':
+    main()
+
+
+

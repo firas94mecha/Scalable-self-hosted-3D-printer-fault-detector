@@ -1,0 +1,5 @@
+string device_id
+bool spaghetti_detected
+bool runout_detected
+bool tangle_detected
+bool stuck_detected

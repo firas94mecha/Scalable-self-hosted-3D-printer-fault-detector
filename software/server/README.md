@@ -1,5 +1,8 @@
-# Basic spaghetti detector
-Server part of the Fault-Detector.
+# Server-Side Components
+
+This directory contains the reusable Python components of the 3D printer fault detector server.
+
+The server-side software is organized as a single Python package called `server`. Individual components are grouped into subpackages according to their responsibility.
 
 ## YOLO model
 model: yolov26 
@@ -11,14 +14,41 @@ classes: OK, Spaghetti.
 - Pass filament status to filamet_module.
 - Pass detection results and sensor state to decision making module.
 
-## Project structure
-software/ 
----└── server/ 
-------├── vision_module/ 
-------├── receiver/
-------├── filament_module/
-------├── README.md 
-------└── requirements.txt 
+## Directory Structure
+
+software/server/
+├── server/
+│   ├── __init__.py
+│   ├── receiver/
+│   │   ├── __init__.py
+│   │   └── receiver.py
+│   ├── vision_module/
+│   │   ├── __init__.py
+│   │   └── ai_detector.py
+│   └── filament_module/
+│       ├── __init__.py
+│       └── filament_detector.py
+├── pyproject.toml
+├── requirements.txt
+└── README.md
+
+## Python Package
+
+The server components are packaged using pyproject.toml and setuptools.
+
+The package metadata is defined in:
+
+pyproject.toml
+
+The package name is:
+
+fault-detector-server
+
+The package is installed in editable mode during development:
+
+python -m pip install -e .
+
+Editable installation allows changes to the source code to be used immediately without reinstalling the package after every modification.
 
 ## Create and activate the virtual environment
 ### Windows 
@@ -30,6 +60,59 @@ py -m venv .venv
 cd software/server
 python3 -m venv .venv
 source .venv/bin/activate
+
+## Importing Server Components
+
+After installing the package in editable mode, server components can be imported normally.
+
+For example:
+
+from server.receiver import HTTPReceiver
+
+The receiver implementation is located internally at:
+
+server/receiver/receiver.py
+
+but the public import interface is:
+
+from server.receiver import HTTPReceiver
+
+The receiver/__init__.py file exposes the public classes of the receiver module.
+
+## Testing the Package Import
+
+From:
+
+software/server/
+
+with the virtual environment activated:
+
+python -c "from server.receiver import HTTPReceiver; print(HTTPReceiver)"
+
+Expected output:
+
+<class 'server.receiver.receiver.HTTPReceiver'>
+
+This verifies that:
+
+Python can locate the server package.
+The receiver subpackage is installed correctly.
+HTTPReceiver can be imported through the public package interface.
+
+## Why the Server Was Packaged
+
+Previously, the ROS 2 node used a sys.path modification to locate the server code.
+
+That approach was only a temporary development workaround because it depends on the location of the source files and becomes unreliable when ROS 2 installs the node into its own workspace.
+
+The server components are now a proper Python package.
+
+This allows other components, including ROS 2 nodes, to import them using normal Python imports:
+
+from server.receiver import HTTPReceiver
+
+without modifying sys.path.
+
 
 ## Install requirements
 need to have requirements.txt file with the following in it:
