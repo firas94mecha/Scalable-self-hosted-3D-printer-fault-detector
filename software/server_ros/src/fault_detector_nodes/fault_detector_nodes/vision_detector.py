@@ -19,16 +19,16 @@ class VisionDetectorNode(Node):
         
         if self.last_processed_frame == frame_id:
             return
-        else:
-            self.last_processed_frame = frame_id
-            self.detector.predict(frame_body)
-            
-            msg_to_send = VisionResult()
-            msg_to_send.frame_id = frame_id
-            msg_to_send.spaghetti_confidence = float(self.detector.result["spaghetti_confidence"])
-            msg_to_send.detection_valid = self.detector.result["detection_valid"]
-            
-            self.publisher.publish(msg_to_send)
+
+        self.last_processed_frame = frame_id
+        self.detector.predict(frame_body)
+        
+        msg_to_send = VisionResult()
+        msg_to_send.frame_id = frame_id
+        msg_to_send.spaghetti_confidence = float(self.detector.result["spaghetti_confidence"])
+        msg_to_send.detection_valid = self.detector.result["detection_valid"]
+        
+        self.publisher.publish(msg_to_send)
 
 def main(args=None):
     rclpy.init(args=args)

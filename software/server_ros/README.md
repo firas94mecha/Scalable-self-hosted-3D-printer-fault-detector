@@ -107,8 +107,6 @@ stuck_detected
 - Monitors runout, filament motion, and tangle sensor states.
 - Detects filament runout and tangle conditions.
 - Detects prolonged filament no-motion conditions.
-- When filament no-motion exceeds the configured timeout, requests printer-motion verification from `printer_motion_detector`.
-- Uses the motion verification result to determine whether the filament is stuck.
 - Publishes the interpreted filament condition to `filament/result`.
 
 ---
@@ -136,6 +134,8 @@ stuck_detected
 - Subscribes to `filament/result`.
 - Applies configured decision thresholds and system-level logic.
 - Determines whether a spaghetti detection is sufficiently confident to be considered a fault.
+- When filament no-motion exceeds the configured timeout, requests printer-motion verification from `printer_motion_detector`.
+- Uses the motion verification result to determine whether the filament is stuck.
 - Combines vision and filament conditions into system fault events.
 - Publishes detected faults to `fault/event`.
 - Does not perform image processing or directly process raw filament sensor signals.
@@ -187,106 +187,121 @@ stuck_detected
                                │
                  ┌─────────────┴─────────────┐
                  │                           │
-                 │ image/compressed          │ filament/telemetry
+                 │ /image/compressed         │ /filament/telemetry
                  │                           │
                  ▼                           ▼
        ┌──────────────────┐        ┌──────────────────┐
        │ vision_detector  │        │ filament_monitor │
        │                  │        │                  │
-       │ YOLO inference   │        │ Sensor logic     │
+       │ YOLO inference   │        │ Filament sensor  │
+       │                  │        │ state evaluation │
        └────────┬─────────┘        └────────┬─────────┘
                 │                           │
-                │ vision/result             │ filament/result
+                │ /vision/result            │ /filament/result
                 │                           │
-                │                           │
-                │                           │
-                │                  ┌────────▼──────────────┐
-                │                  │ printer_motion_       │
-                │                  │ detector              │
-                │                  │                       │
-                │                  │ Image FIFO buffer     │
-                │                  │ ArUco / pixel motion  │
-                │                  └────────▲──────────────┘
-                │                           │
-                │                           │ Response
-                │                           │
-                │                  check_printer_motion
-                │                           │
-                │                  ┌────────┴────────┐
-                │                  │                 │
-                │                  │ Request         │
-                │                  │                 │
-                │                  ▼                 │
-                │           filament_monitor ───────┘
-                │
-                │
-                └───────────────┐
-                                │
-                                ▼
-                       ┌─────────────────┐
-                       │  fault_manager  │
-                       │                 │
-                       │ System-level    │
-                       │ fault decision  │
-                       └────────┬────────┘
-                                │
-                                │ fault/event
-                    ┌───────────┴───────────┐
-                    │                       │
-                    ▼                       ▼
-             ┌──────────────┐       ┌──────────────────┐
-             │ alarm_manager│       │printer_controller│
-             │              │       │                  │
-             │ Notifications│       │ Printer control  │
-             └──────────────┘       └────────┬─────────┘
-                                             │
-                                             ▼
-                                      Klipper / Moonraker
-                                             │
-                                             ▼
-                                          Printer
+                └─────────────┬─────────────┘
+                              │
+                              ▼
+                     ┌─────────────────┐
+                     │  fault_manager  │
+                     │                 │
+                     │ System-level    │
+                     │ fault decision  │
+                     └────────┬────────┘
+                              │
+                              │ check_printer_motion
+                              │ service request
+                              ▼
+                 ┌──────────────────────────┐
+                 │ printer_motion_detector  │
+                 │                          │
+                 │ Image FIFO buffer        │
+                 │ ArUco / pixel motion     │
+                 └────────────┬─────────────┘
+                              │
+                              │ printer_is_moving
+                              │ service response
+                              ▼
+                     ┌─────────────────┐
+                     │  fault_manager  │
+                     │                 │
+                     │ Final fault     │
+                     │ classification  │
+                     └────────┬────────┘
+                              │
+                              │ /fault/event
+                              │
+                     ┌────────┴────────┐
+                     │                 │
+                     ▼                 ▼
+              ┌──────────────┐  ┌──────────────────┐
+              │ alarm_manager│  │printer_controller│
+              │              │  │                  │
+              │ Notifications│  │ Printer control  │
+              └──────────────┘  └────────┬─────────┘
+                                         │
+                                         ▼
+                                  Klipper / Moonraker
+                                         │
+                                         ▼
+                                      Printer
                                                                                    
 ## data flow
  Client
   │
-  │ HTTP
+  │ HTTP POST
   ▼
 http_receiver
   │
-  ├────────── image/compressed ──────────► vision_detector
-  │                                             │
-  │                                             ▼
-  │                                      vision/result
-  │                                             │
-  │                                             │
-  │                                             ▼
-  │                                      fault_manager
+  ├──────────── /image/compressed ─────────────► vision_detector
+  │                                                   │
+  │                                                   │
+  │                                                   ▼
+  │                                            /vision/result
+  │                                                   │
+  │                                                   │
+  │                                                   ▼
+  │                                            fault_manager
   │
-  └──────── filament/telemetry ─────────► filament_monitor
-                                              │
-                                              │
-                         ┌────────────────────┘
-                         │
-                         │ check_printer_motion
-                         ▼
-                  printer_motion_detector
-                         │
-                         │ printer_is_printing
-                         ▼
-                  filament_monitor
-                         │
-                         ▼
-                   filament/result
-                         │
-                         ▼
-                   fault_manager
-                         │
-                         ▼
-                     fault/event
-                         │
-                 ┌───────┴────────┐
-                 ▼                ▼
-           alarm_manager    printer_controller
+  └──────────── /filament/telemetry ──────────► filament_monitor
+                                                      │
+                                                      │
+                                                      ▼
+                                              /filament/result
+                                                      │
+                                                      │
+                                                      ▼
+                                               fault_manager
+                                                      │
+                                                      │
+                              ┌───────────────────────┤
+                              │                       │
+                              │ Need printer-motion   │
+                              │ evidence              │
+                              ▼                       │
+                    check_printer_motion              │
+                              │                       │
+                              ▼                       │
+                 printer_motion_detector              │
+                              │                       │
+                              │ printer_is_moving     │
+                              ▼                       │
+                        fault_manager ◄───────────────┘
+                              │
+                              │
+                              ▼
+                         /fault/event
+                              │
+                    ┌─────────┴─────────┐
+                    │                   │
+                    ▼                   ▼
+              alarm_manager      printer_controller
+                                          │
+                                          ▼
+                                   Klipper / Moonraker
+                                          │
+                                          ▼
+                                       Printer
            
            
 ## project structure

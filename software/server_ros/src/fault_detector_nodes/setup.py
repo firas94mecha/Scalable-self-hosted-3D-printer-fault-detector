@@ -29,6 +29,7 @@ setup(
         'console_scripts': [
             'http_receiver = fault_detector_nodes.http_receiver:main',
             'vision_detector = fault_detector_nodes.vision_detector:main',
+            'filament_monitor = fault_detector_nodes.filament_monitor:main',
         ],
     },
 )
