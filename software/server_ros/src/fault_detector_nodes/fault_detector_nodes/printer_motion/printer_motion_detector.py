@@ -28,8 +28,8 @@ class PrinterMotionDetector(Node):
         
         if self.last_processed_frame == frame_id:
             return
-        else:
-            self.last_processed_frame = frame_id
+        
+        self.last_processed_frame = frame_id
             
         self.images_buffer.insert(0, frame_body)
         
