@@ -3,7 +3,6 @@ import cv2
 
 class PrinterMotionDetector():
     def __init__(self):
-        super().__init__("printer_motion_detector")
         self.images_buffer = []
         self.buffer_size = 10
         self.printer_is_moving = False
@@ -23,9 +22,7 @@ class PrinterMotionDetector():
                 self.images_buffer.pop()
             
     def check_jpg(self, image: bytes):
-        if not (image.startswith(self.JPEG_START) or image.endswith(self.JPEG_END)):
-            return False
-        return = True
+        return image.startswith(self.JPEG_START) and image.endswith(self.JPEG_END)
             
     def check_printer_motion(self):
         if cv2 is None or np is None:
@@ -57,14 +54,14 @@ class PrinterMotionDetector():
             # print("ArUco moved for:", distance)
             if distance >= self.min_motion_distance:
                 return True
-
+            
         for i in range(4, len(image_pixels_list)):
             diff = np.abs(image_pixels_list[3] - image_pixels_list[i]).astype(np.uint8)
             changed_pixels = diff > self.pixel_difference_threshold
             changed_fraction = float(changed_pixels.mean())
             if changed_fraction > self.changed_fraction_threshold:
                 return True
-
+            
         return False
         
         

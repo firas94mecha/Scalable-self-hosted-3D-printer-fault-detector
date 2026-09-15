@@ -10,7 +10,7 @@ class VisionResultInterpreter():
             spaghetti_detected = True
         else:
             spaghetti_detected = False
-        self.images_buffer.insert(0, spaghetti_detected)
+        self.spaghetti_frame_buffer.insert(0, spaghetti_detected)
         
         if len(self.spaghetti_frame_buffer) > self.spaghetti_frame_buffer_size:
             self.spaghetti_frame_buffer.pop()

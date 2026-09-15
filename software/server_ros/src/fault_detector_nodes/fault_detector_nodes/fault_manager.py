@@ -9,28 +9,28 @@ class FaultManagerNode(Node):
     def __init__(self):
         super().__init__("fault_manager")
         
-            self.device_id = "1" # for now
-            
-            self.publisher = self.create_publisher(FilamentResult, 'fault/event', 10)
-            self.vision_subscribtion = self.create_subscription(VisionResult, 'vision/result', self.vision_fault_callback, 10)
-            self.vision_subscribtion
-            self.filament_subscribtion = self.create_subscription(FilamentResult, 'filament/result', self.filament_fault_callback, 10)
-            self.filament_subscribtion
-            self.printer_motion_client = self.create_client(PrinterMotion, 'printer_motion')
-            self.printer_motion_check_request = PrinterMotion.Request()
-            
-            self.last_processed_vision_frame = None
-            self.last_processed_filament_frame = None
-            
-            self.vision_result_interpreter = VisionResultInterpreter()
-            self.filament_result_interpreter = FilamentResultInterpreter()
-            
-            self.fault_state = {
-                'spaghetti_detected': False,
-                'runout_detected': False,
-                'tangle_detected': False,
-                'stuck_detected': False,
-            }
+        self.device_id = "1" # for now
+        
+        self.publisher = self.create_publisher(FaultEvent, 'fault/event', 10)
+        self.vision_subscribtion = self.create_subscription(VisionResult, 'vision/result', self.vision_fault_callback, 10)
+        self.vision_subscribtion
+        self.filament_subscribtion = self.create_subscription(FilamentResult, 'filament/result', self.filament_fault_callback, 10)
+        self.filament_subscribtion
+        self.printer_motion_client = self.create_client(PrinterMotion, 'printer_motion')
+        self.printer_motion_check_request = PrinterMotion.Request()
+        
+        self.last_processed_vision_frame = None
+        self.last_processed_filament_frame = None
+        
+        self.vision_result_interpreter = VisionResultInterpreter()
+        self.filament_result_interpreter = FilamentResultInterpreter()
+        
+        self.fault_state = {
+            'spaghetti_detected': False,
+            'runout_detected': False,
+            'tangle_detected': False,
+            'stuck_detected': False,
+        }
         
     def vision_fault_callback(self, vision_result_msg):
         frame_id = vision_result_msg.frame_id
@@ -45,6 +45,7 @@ class FaultManagerNode(Node):
         self.evaluate_fault()    
         
     def filament_fault_callback(self, filament_result_msg):
+        print(filament_result_msg)
         frame_id = filament_result_msg.frame_id
         capture_uptime_ms = filament_result_msg.capture_uptime_ms
         if self.last_processed_filament_frame == frame_id:
@@ -55,10 +56,10 @@ class FaultManagerNode(Node):
         filament_tangle_detected = filament_result_msg.filament_tangle_detected
         self.last_processed_filament_frame = frame_id
         
-         r_detected, t_detected, s_detected = self.filament_result_interpreter.check_filament_results(filament_runout_detected,             
-                                                                                                        filament_tangle_detected, 
-                                                                                                        filament_stuck_detected, 
-                                                                                                        capture_uptime_ms)
+        r_detected, t_detected, s_detected = self.filament_result_interpreter.check_filament_results(filament_runout_detected, 
+                                                                                                     filament_tangle_detected, 
+                                                                                                     filament_stuck_detected, 
+                                                                                                     capture_uptime_ms)
         self.fault_state['runout_detected'] = r_detected
         self.fault_state['tangle_detected'] = t_detected
         self.fault_state['stuck_detected'] = s_detected

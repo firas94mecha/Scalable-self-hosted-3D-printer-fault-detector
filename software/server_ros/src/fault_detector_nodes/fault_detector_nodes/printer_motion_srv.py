@@ -12,6 +12,7 @@ class PrinterMotionService(Node):
         self.subscribtion
         self.srv = self.create_service(PrinterMotion, 'is_printer_moving', self.check_printer_motion_callback)
         self.printer_motion_detector = PrinterMotionDetector()
+        self.last_processed_frame = None
     
     def listener_callback(self, msg):
         frame_id = msg.frame_id
