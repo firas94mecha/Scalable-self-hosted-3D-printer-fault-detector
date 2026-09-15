@@ -62,7 +62,7 @@ filament_tangle_detected
 request:
 start_time
 responce:
-printer_is_printing (true/false)
+printer_is_moving (true/false)
 
 ### `msg/FaultEvent`
 device_id

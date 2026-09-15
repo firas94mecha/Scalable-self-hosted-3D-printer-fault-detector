@@ -1,47 +1,75 @@
-import rclpy
-from rclpy.node import Node
-from fault_detector_interfaces.msg import CompressedImage
-from fault_detector_interfaces.msg import PrinterMotion
 import numpy as np
 import cv2
 
-class PrinterMotionDetector(Node):
+class PrinterMotionDetector():
     def __init__(self):
         super().__init__("printer_motion_detector")
         self.images_buffer = []
         self.buffer_size = 10
-        self.printer_is_printing = False
+        self.printer_is_moving = False
         self.min_motion_distance = 3
         self.last_processed_frame = None
+        self.JPEG_START = b"\xFF\xD8"
+        self.JPEG_END = b"\xFF\xD9"
 
         self.pixel_difference_threshold = 12 # How much must one pixel change before I consider it changed?
         self.changed_fraction_threshold = 0.1 # What fraction of the image must change before I call it motion?
-        
-        self.subscribtion = self.create_subscription(CompressedImage, 'image/compressed', self.listener_callback, 10)
-        self.subscribtion
-        self.srv = self.create_service(PrinterMotion, 'is_printer_printing', self.check_printer_motion_callback)
-    
-    def listener_callback(self, msg):
-        frame_id = msg.frame_id
-        capture_uptime_ms = msg.capture_uptime_ms
-        frame_body = bytes(msg.frame_body)
-        
-        if self.last_processed_frame == frame_id:
-            return
-        
-        self.last_processed_frame = frame_id
+           
+    def update_buffer(self, frame_body):
+        if self.check_jpg(frame_body):
+            self.images_buffer.insert(0, frame_body)
             
-        self.images_buffer.insert(0, frame_body)
-        
-        if len(self.images_buffer) > self.buffer_size:
-            self.images_buffer.pop()
+            if len(self.images_buffer) > self.buffer_size:
+                self.images_buffer.pop()
             
-    def check_printer_motion_callback(self):
+    def check_jpg(self, image: bytes):
+        if not (image.startswith(self.JPEG_START) or image.endswith(self.JPEG_END)):
+            return False
+        return = True
+            
+    def check_printer_motion(self):
+        if cv2 is None or np is None:
+            raise RuntimeError("Missing deps: opencv/numpy")
+
+        dictionary = self._get_aruco_dict()
+        if dictionary is None:
+            raise RuntimeError("OpenCV ArUco not available (cv2.aruco missing or dictionary invalid).")
+
+        aruco_center_list = []
+        image_pixels_list = []
+        for image_bytes in self.images_buffer:
+            jpeg_array =  np.frombuffer(image_bytes, dtype=np.uint8)
+            image_to_check = cv2.imdecode(jpeg_array, cv2.IMREAD_COLOR)
+            try:
+                gray = cv2.cvtColor(image_to_check, cv2.COLOR_BGR2GRAY) if image_to_check.ndim == 3 else image_to_check
+            except Exception: 
+                gray = image_to_check
+
+            corners, ids = self._detect_aruco(gray, dictionary)
+            detected, info = self._marker_info(corners, ids)
+            if detected:
+                aruco_center_list.append(info["center_px"])
+            else:
+                image_pixels_list.append(gray.astype(np.int16))
+
+        for i in range(1, len(aruco_center_list)):
+            distance = self._calculate_distance(aruco_center_list[0], aruco_center_list[i])
+            # print("ArUco moved for:", distance)
+            if distance >= self.min_motion_distance:
+                return True
+
+        for i in range(4, len(image_pixels_list)):
+            diff = np.abs(image_pixels_list[3] - image_pixels_list[i]).astype(np.uint8)
+            changed_pixels = diff > self.pixel_difference_threshold
+            changed_fraction = float(changed_pixels.mean())
+            if changed_fraction > self.changed_fraction_threshold:
+                return True
+
+        return False
+        
         
 
-
-
-def _get_aruco_dict(self):
+    def _get_aruco_dict(self):
         if cv2 is None:
             return None
         aruco = getattr(cv2, "aruco", None)
@@ -129,51 +157,5 @@ def _get_aruco_dict(self):
     def _calculate_distance(self, a, b):
         return np.sqrt(np.square(a[0] - b[0]) + np.square(a[1] - b[1]))
 
-    def check_head_motion(self):
-        if cv2 is None or np is None:
-            raise RuntimeError("Missing deps: opencv/numpy")
 
-        dictionary = self._get_aruco_dict()
-        if dictionary is None:
-            raise RuntimeError("OpenCV ArUco not available (cv2.aruco missing or dictionary invalid).")
 
-        aruco_center_list = []
-        image_pixels_list = []
-        for frame in os.listdir(self.images_path):
-            input_path = os.path.join(self.images_path, frame)
-            image_to_check = cv2.imread(input_path)
-            try:
-                gray = cv2.cvtColor(image_to_check, cv2.COLOR_BGR2GRAY) if image_to_check.ndim == 3 else image_to_check
-            except Exception:  # noqa: BLE001
-                gray = image_to_check
-
-            corners, ids = self._detect_aruco(gray, dictionary)
-            detected, info = self._marker_info(corners, ids)
-            if detected:
-                aruco_center_list.append(info["center_px"])
-                # print("aruco center = ", info["center_px"])
-            else:
-                image_pixels_list.append(gray.astype(np.int16))
-
-        for i in range(1, len(aruco_center_list)):
-            distance = self._calculate_distance(aruco_center_list[0], aruco_center_list[i])
-            # print("ArUco moved for:", distance)
-            if distance >= self.min_motion_distance:
-                return True
-
-        for i in range(4, len(image_pixels_list)):
-            diff = np.abs(image_pixels_list[3] - image_pixels_list[i]).astype(np.uint8)
-            changed_pixels = diff > self.pixel_difference_threshold
-            changed_fraction = float(changed_pixels.mean())
-            if changed_fraction > self.changed_fraction_threshold:
-                return True
-
-        return False
-
-    def sound_filament_alarm(self):
-        if self.runout_detected:
-            print("ATTENTION, the filament is about to run out, you have a short time to pause the printer")
-        if self.stall_detected and self.printer_is_printing:
-            print("ATTENTION, the filament is not moving, you have a short time to pause the printer")
-        if self.tangle_detected:
-            print("ATTENTION, the filament is tangeled, you have a short time to pause the printer")

@@ -30,6 +30,8 @@ setup(
             'http_receiver = fault_detector_nodes.http_receiver:main',
             'vision_detector = fault_detector_nodes.vision_detector:main',
             'filament_monitor = fault_detector_nodes.filament_monitor:main',
+            'fault_manager = fault_detector_nodes.fault_manager:main',
+            'printer_motion_detector = fault_detector_nodes.printer_motion_srv:main',
         ],
     },
 )
