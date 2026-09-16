@@ -1,0 +1,45 @@
+import rclpy
+from rclpy.node import Node
+from fault_detector_interfaces.msg import CompressedImage
+from fault_detector_interfaces.srv import PrinterMotion
+from fault_detector_nodes.vision import PrinterMotionDetector
+
+class PrinterMotionService(Node):
+    def __init__(self):
+        super().__init__("printer_motion_service")
+        
+        self.subscribtion = self.create_subscription(CompressedImage, 'image/compressed', self.listener_callback, 10)
+        self.subscribtion
+        self.srv = self.create_service(PrinterMotion, 'is_printer_moving', self.check_printer_motion_callback)
+        self.printer_motion_detector = PrinterMotionDetector()
+        self.last_processed_frame = None
+    
+    def listener_callback(self, msg):
+        frame_id = msg.frame_id
+        capture_uptime_ms = msg.capture_uptime_ms
+        frame_body = bytes(msg.frame_body)
+        
+        if self.last_processed_frame == frame_id:
+            return
+        
+        self.last_processed_frame = frame_id
+        self.printer_motion_detector.update_buffer(frame_body)
+        
+            
+    def check_printer_motion_callback(self, request, response):
+        response = self.printer_motion_detector.check_printer_motion()
+        return response
+        
+def main():
+    rclpy.init()
+
+    printer_motion_service = PrinterMotionService()
+
+    rclpy.spin(printer_motion_service)
+
+    rclpy.shutdown()
+
+
+if __name__ == '__main__':
+    main()
+

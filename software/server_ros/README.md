@@ -62,7 +62,7 @@ filament_tangle_detected
 request:
 start_time
 responce:
-printer_is_printing (true/false)
+printer_is_moving (true/false)
 
 ### `msg/FaultEvent`
 device_id
@@ -107,8 +107,6 @@ stuck_detected
 - Monitors runout, filament motion, and tangle sensor states.
 - Detects filament runout and tangle conditions.
 - Detects prolonged filament no-motion conditions.
-- When filament no-motion exceeds the configured timeout, requests printer-motion verification from `printer_motion_detector`.
-- Uses the motion verification result to determine whether the filament is stuck.
 - Publishes the interpreted filament condition to `filament/result`.
 
 ---
@@ -136,6 +134,8 @@ stuck_detected
 - Subscribes to `filament/result`.
 - Applies configured decision thresholds and system-level logic.
 - Determines whether a spaghetti detection is sufficiently confident to be considered a fault.
+- When filament no-motion exceeds the configured timeout, requests printer-motion verification from `printer_motion_detector`.
+- Uses the motion verification result to determine whether the filament is stuck.
 - Combines vision and filament conditions into system fault events.
 - Publishes detected faults to `fault/event`.
 - Does not perform image processing or directly process raw filament sensor signals.
@@ -187,128 +187,139 @@ stuck_detected
                                │
                  ┌─────────────┴─────────────┐
                  │                           │
-                 │ image/compressed          │ filament/telemetry
+                 │ /image/compressed         │ /filament/telemetry
                  │                           │
                  ▼                           ▼
        ┌──────────────────┐        ┌──────────────────┐
        │ vision_detector  │        │ filament_monitor │
        │                  │        │                  │
-       │ YOLO inference   │        │ Sensor logic     │
+       │ YOLO inference   │        │ Filament sensor  │
+       │                  │        │ state evaluation │
        └────────┬─────────┘        └────────┬─────────┘
                 │                           │
-                │ vision/result             │ filament/result
+                │ /vision/result            │ /filament/result
                 │                           │
-                │                           │
-                │                           │
-                │                  ┌────────▼──────────────┐
-                │                  │ printer_motion_       │
-                │                  │ detector              │
-                │                  │                       │
-                │                  │ Image FIFO buffer     │
-                │                  │ ArUco / pixel motion  │
-                │                  └────────▲──────────────┘
-                │                           │
-                │                           │ Response
-                │                           │
-                │                  check_printer_motion
-                │                           │
-                │                  ┌────────┴────────┐
-                │                  │                 │
-                │                  │ Request         │
-                │                  │                 │
-                │                  ▼                 │
-                │           filament_monitor ───────┘
-                │
-                │
-                └───────────────┐
-                                │
-                                ▼
-                       ┌─────────────────┐
-                       │  fault_manager  │
-                       │                 │
-                       │ System-level    │
-                       │ fault decision  │
-                       └────────┬────────┘
-                                │
-                                │ fault/event
-                    ┌───────────┴───────────┐
-                    │                       │
-                    ▼                       ▼
-             ┌──────────────┐       ┌──────────────────┐
-             │ alarm_manager│       │printer_controller│
-             │              │       │                  │
-             │ Notifications│       │ Printer control  │
-             └──────────────┘       └────────┬─────────┘
-                                             │
-                                             ▼
-                                      Klipper / Moonraker
-                                             │
-                                             ▼
-                                          Printer
+                └─────────────┬─────────────┘
+                              │
+                              ▼
+                     ┌─────────────────┐
+                     │  fault_manager  │
+                     │                 │
+                     │ System-level    │
+                     │ fault decision  │
+                     └────────┬────────┘
+                              │
+                              │ check_printer_motion
+                              │ service request
+                              ▼
+                 ┌──────────────────────────┐
+                 │ printer_motion_detector  │
+                 │                          │
+                 │ Image FIFO buffer        │
+                 │ ArUco / pixel motion     │
+                 └────────────┬─────────────┘
+                              │
+                              │ printer_is_moving
+                              │ service response
+                              ▼
+                     ┌─────────────────┐
+                     │  fault_manager  │
+                     │                 │
+                     │ Final fault     │
+                     │ classification  │
+                     └────────┬────────┘
+                              │
+                              │ /fault/event
+                              │
+                     ┌────────┴────────┐
+                     │                 │
+                     ▼                 ▼
+              ┌──────────────┐  ┌──────────────────┐
+              │ alarm_manager│  │printer_controller│
+              │              │  │                  │
+              │ Notifications│  │ Printer control  │
+              └──────────────┘  └────────┬─────────┘
+                                         │
+                                         ▼
+                                  Klipper / Moonraker
+                                         │
+                                         ▼
+                                      Printer
                                                                                    
 ## data flow
  Client
   │
-  │ HTTP
+  │ HTTP POST
   ▼
 http_receiver
   │
-  ├────────── image/compressed ──────────► vision_detector
-  │                                             │
-  │                                             ▼
-  │                                      vision/result
-  │                                             │
-  │                                             │
-  │                                             ▼
-  │                                      fault_manager
+  ├──────────── /image/compressed ─────────────► vision_detector
+  │                                                   │
+  │                                                   │
+  │                                                   ▼
+  │                                            /vision/result
+  │                                                   │
+  │                                                   │
+  │                                                   ▼
+  │                                            fault_manager
   │
-  └──────── filament/telemetry ─────────► filament_monitor
-                                              │
-                                              │
-                         ┌────────────────────┘
-                         │
-                         │ check_printer_motion
-                         ▼
-                  printer_motion_detector
-                         │
-                         │ printer_is_printing
-                         ▼
-                  filament_monitor
-                         │
-                         ▼
-                   filament/result
-                         │
-                         ▼
-                   fault_manager
-                         │
-                         ▼
-                     fault/event
-                         │
-                 ┌───────┴────────┐
-                 ▼                ▼
-           alarm_manager    printer_controller
+  └──────────── /filament/telemetry ──────────► filament_monitor
+                                                      │
+                                                      │
+                                                      ▼
+                                              /filament/result
+                                                      │
+                                                      │
+                                                      ▼
+                                               fault_manager
+                                                      │
+                                                      │
+                              ┌───────────────────────┤
+                              │                       │
+                              │ Need printer-motion   │
+                              │ evidence              │
+                              ▼                       │
+                    check_printer_motion              │
+                              │                       │
+                              ▼                       │
+                 printer_motion_detector              │
+                              │                       │
+                              │ printer_is_moving     │
+                              ▼                       │
+                        fault_manager ◄───────────────┘
+                              │
+                              │
+                              ▼
+                         /fault/event
+                              │
+                    ┌─────────┴─────────┐
+                    │                   │
+                    ▼                   ▼
+              alarm_manager      printer_controller
+                                          │
+                                          ▼
+                                   Klipper / Moonraker
+                                          │
+                                          ▼
+                                       Printer
            
-
+           
 ## project structure
 software/
-│
 ├── server/
-│   │
-│   ├── vision_module/
-│   ├── receiver/
 │   └── filament_module/
-│
 └── server_ros/
     │
     └── src/
         ├── fault_detector_interfaces/
-        ├── http_receiver/
-        ├── vision_detector/
-        ├── filament_monitor/
-        ├── printer_motion_detector/
-        ├── fault_manager/
-        ├── alarm_manager/
-        └── printer_controller/
+        └── fault_detector_nodes/
+            ├── http_receiver.py
+            ├── receiver/
+            ├── vision_detector.py
+            ├── vision/
+            ├── filament_monitor.py
+            ├── filament/
+            └── __init__.py
 
 ## conceptually
                     SERVER SOFTWARE
@@ -342,15 +353,28 @@ software/
 
 ## pre-requirements
 
-### Create and activate project's virtual environment
+### Create project's virtual environment
 #### Windows (needs verifying)
 cd ~/Scalable-self-hosted-3D-printer-fault-detector/software/server_ros
 py -m venv --system-site-packages .venv
-.venv\Scripts\activate
+
+nano .venv/bin/activate 
+at the end add:
+export PYTHONPATH="/usr/lib/python3/dist-packages${PYTHONPATH:+:$PYTHONPATH}"
 
 #### Ubuntu
 cd ~/Scalable-self-hosted-3D-printer-fault-detector/software/server_ros
 python3 -m venv --system-site-packages .venv
+
+nano .venv/bin/activate 
+at the end add:
+export PYTHONPATH="/usr/lib/python3/dist-packages${PYTHONPATH:+:$PYTHONPATH}"
+
+### Activate project's virtual environment
+#### Windows
+.venv\Scripts\activate
+
+#### Ubuntu
 source .venv/bin/activate
 
 ### installing requirements 
@@ -363,10 +387,21 @@ py -m pip install -r ~/Scalable-self-hosted-3D-printer-fault-detector/software/s
 ### Ubuntu
 source .venv/bin/activate
 python3 -m pip install -r ~/Scalable-self-hosted-3D-printer-fault-detector/software/server_ros/src/fault_detector_nodes/fault_detector_nodes/receiver/requirements.txt
+python3 -m pip install -r ~/Scalable-self-hosted-3D-printer-fault-detector/software/server_ros/src/fault_detector_nodes/fault_detector_nodes/vision/requirements.txt
 
 
 ### creating ros workspace
 cd ~/Scalable-self-hosted-3D-printer-fault-detector/software/server_ros
-colcon build
+PYTHONPATH=/usr/lib/python3/dist-packages python3 -m colcon build
+
+## Run 
+cd ~/Scalable-self-hosted-3D-printer-fault-detector/software/server_ros
+source setup.sh
+ros2 run fault_detector_nodes http_receiver
+ros2 run fault_detector_nodes vision_detector
+ros2 run fault_detector_nodes filament_monitor
+ros2 run fault_detector_nodes printer_motion_detector
+ros2 run fault_detector_nodes fault_manager
+
 
 

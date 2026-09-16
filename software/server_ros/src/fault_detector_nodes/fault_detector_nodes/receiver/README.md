@@ -60,8 +60,6 @@ Content-Length
 ## Required HTTP Body
 image.jpg
 
-
-
 ## Create and activate the virtual environment
 refer to ~/server_ros/README.md
 ## Install requirements
