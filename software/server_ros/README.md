@@ -396,7 +396,7 @@ PYTHONPATH=/usr/lib/python3/dist-packages python3 -m colcon build
 
 ## Run 
 cd ~/Scalable-self-hosted-3D-printer-fault-detector/software/server_ros
-source setup.sh
+source software/server_ros/setup.sh
 ros2 run fault_detector_nodes http_receiver
 ros2 run fault_detector_nodes vision_detector
 ros2 run fault_detector_nodes filament_monitor
