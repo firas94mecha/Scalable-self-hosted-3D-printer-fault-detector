@@ -102,7 +102,7 @@ void loop() {
 
   static unsigned long lastSendMillis = 0;
   static u_int i = 1;
-  if (i > 20){
+  if (i > 10){
     return;
   }
   if (nowMillis - lastSendMillis < 3000){

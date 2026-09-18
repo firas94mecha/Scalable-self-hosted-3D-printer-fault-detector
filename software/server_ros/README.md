@@ -382,7 +382,8 @@ cd ~/Scalable-self-hosted-3D-printer-fault-detector/software/server_ros
 
 ### windows
 .venv\Scripts\activate
-py -m pip install -r ~/Scalable-self-hosted-3D-printer-fault-detector/software/server_ros/src/fault_detector_nodes/fault_detector_nodes/receiver/requirements.txt
+py -m pip install -r E:/Scalable-self-hosted-3D-printer-fault-detector/software/server_ros/src/fault_detector_nodes/fault_detector_nodes/receiver/requirements.txt
+py -m pip install -r E:/Scalable-self-hosted-3D-printer-fault-detector/software/server_ros/src/fault_detector_nodes/fault_detector_nodes/vision/requirements.txt
 
 ### Ubuntu
 source .venv/bin/activate
