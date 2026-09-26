@@ -24,7 +24,7 @@ volatile unsigned long pulsePeriodMicros = 0;
 String bootId;
 
 camera_fb_t* frame = nullptr;
-uint32_t currentFrameId = 0;
+uint32_t currentFrameId = 1;
 
 enum class RunoutSensorState {
   Unknown,
@@ -89,13 +89,12 @@ void setup() {
   delay(1000);
 
   setupCamera();
+  digitalWrite(LED_1_PIN, HIGH);
+  digitalWrite(LED_2_PIN, HIGH);
 
 }
 
 void loop() {
-
-  digitalWrite(LED_1_PIN, HIGH);
-  digitalWrite(LED_2_PIN, HIGH);
 
   if (WiFi.status() != WL_CONNECTED){
     Serial.print("WiFi status code: ");
@@ -106,35 +105,40 @@ void loop() {
   unsigned long nowMillis = millis();
 
   static unsigned long lastSendMillis = 0;
-  static u_int i = 1;
-  if (i > 20){
+  if (currentFrameId > 20){
     return;
   }
   if (nowMillis - lastSendMillis < 3000){
     return;
   }
-  ++i;
+  Serial.print("Frame: ");
+  Serial.println(currentFrameId);
 
   lastSendMillis = nowMillis;
+
   getRunoutSensorReading();
   getMotionSensorReading();
   getTangleSensorReading();
-  camera_fb_t* frame = esp_camera_fb_get(); 
+
+  camera_fb_t* frame = esp_camera_fb_get();
+
   unsigned long capture_up_time_Ms = millis();
   if (!frame) // check if the pointer to the buffer is empty
   {
-    
     Serial.println("Frame capture failed");
     return;
   }
-  ++currentFrameId;
-
+  
+  unsigned long now0 = micros();
   bool accepted = sendFullData(filamentStatus, frame, currentFrameId, capture_up_time_Ms);
+  Serial.print("HTTP post time: ");
+  Serial.print(micros()-now0);
+  Serial.println(" Micros"); 
   Serial.println(accepted ? "Request accepted" : "Request denied");
 
   esp_camera_fb_return(frame); // Tells the driver: I no longer need this buffer. You may reuse it for another image.
   frame = nullptr;
-  Serial.println("Frame returned");
+  ++currentFrameId;
 }
 
 String generateBootId()
@@ -550,23 +554,23 @@ bool sendFullData(const FilamentSensorStatus& status, const camera_fb_t* frame,u
   }
   // construct the URL
   String url = "http://" + String(SERVER_HOST) + ":" + String(SERVER_PORT) + String(FRAME_ENDPOINT);
-  Serial.print("Metadata URL: ");
-  Serial.println(url);
 
   WiFiClient networkClient;
   HTTPClient http;
+  
   if (!http.begin(networkClient, url)){
     Serial.println(
         "Metadata send failed: HTTP setup failed"
     );
-
     return false;
   }
+
   constexpr int32_t HTTP_CONNECT_TIMEOUT_MS = 3000;
   constexpr uint16_t HTTP_IO_TIMEOUT_MS = 5000;
   
   //ESP32 tries to establish TCP connection
   http.setConnectTimeout(HTTP_CONNECT_TIMEOUT_MS); 
+
   // → gives up after approximately 3 seconds
   // → POST returns a negative transport error
 
@@ -584,7 +588,12 @@ bool sendFullData(const FilamentSensorStatus& status, const camera_fb_t* frame,u
   http.addHeader("X-Motion-State",motionStateToProtocol(status.motion));
   http.addHeader("X-Tangle-State",tangleStateToProtocol(status.tangle));
 
+
+  unsigned long now0 = micros();
   int httpCode = http.POST(frame->buf, frame->len);
+  Serial.print("HTTP post time (http.POST(frame->buf, frame->len)): ");
+  Serial.print(micros() - now0);
+  Serial.println(" Micros");
 
   if (httpCode <= 0){
     Serial.print(
@@ -603,8 +612,6 @@ bool sendFullData(const FilamentSensorStatus& status, const camera_fb_t* frame,u
   String responseBody = http.getString();
   Serial.print("HTTP status code: ");
   Serial.println(httpCode);
-  Serial.print("Server response: ");
-  Serial.println(responseBody);
 
   bool accepted = httpCode == HTTP_CODE_OK;
 
