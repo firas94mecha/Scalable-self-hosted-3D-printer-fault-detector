@@ -5,6 +5,11 @@
 #include <WiFi.h>
 #include <HTTPClient.h>
 
+#include <lwip/sockets.h>
+#include <lwip/inet.h>
+#include <lwip/netdb.h>
+#include <errno.h>
+
 #define MOTION_POLL_INTERVAL_MS 100 // evaluates the tachometer state every 100 ms
 #define RUNOUT_POLL_INTERVAL_MS 50 // evaluates the run-out state every 50 ms
 #define TIMEOUT_MS 20000 // If no pulse has arrived for more than 20 seconds then there is no feed
@@ -17,6 +22,7 @@
 #define LED_2_PIN 12
 #define BUZZER_PIN 4
 
+
 // volatile tells the compiler: This variable can change unexpectedly, so always read it from memory.
 volatile unsigned long lastEdgeMicros = 0;
 volatile unsigned long lastValidPulseMicros = 0;
@@ -25,6 +31,11 @@ String bootId;
 
 camera_fb_t* frame = nullptr;
 uint32_t currentFrameId = 1;
+
+WiFiClient networkClient;
+HTTPClient http;
+constexpr int32_t HTTP_CONNECT_TIMEOUT_MS = 3000;
+constexpr uint16_t HTTP_IO_TIMEOUT_MS = 5000;
 
 enum class RunoutSensorState {
   Unknown,
@@ -65,15 +76,36 @@ const char* tangleStateToProtocol();
 bool sendFilamentMetadata(const FilamentSensorStatus& status, uint32_t frameId);
 bool sendFullData(const FilamentSensorStatus& status, const camera_fb_t* frame, uint32_t frameId);
 String generateBootId();
+String url;
 
 
 void setup() {
   Serial.begin(115200);
   delay(100);
+  Serial.println();
+  Serial.println("=== ESP32 SYSTEM INFO ===");
+
+  Serial.print("ESP-IDF SDK: ");
+  Serial.println(ESP.getSdkVersion());
+
+  Serial.print("Chip model: ");
+  Serial.println(ESP.getChipModel());
+
+  Serial.print("Chip revision: ");
+  Serial.println(ESP.getChipRevision());
+
+  Serial.print("Arduino ESP32 core: ");
+  Serial.println(ESP_ARDUINO_VERSION_STR);
+
+  Serial.println("=========================");
+
   Serial.println("STARTING SERIAL INITIALIZATION TEST");
   Serial.setDebugOutput(true);
   Serial.println();
   setupWiFi();
+
+  // construct the URL
+  url = "http://" + String(SERVER_HOST) + ":" + String(SERVER_PORT) + String(FRAME_ENDPOINT);
 
   bootId =  generateBootId();
   Serial.print("Boot ID: ");
@@ -85,13 +117,11 @@ void setup() {
   pinMode(LED_1_PIN, OUTPUT);
   pinMode(LED_2_PIN, OUTPUT);
   attachInterrupt(digitalPinToInterrupt(FILAMENT_MOTION_PIN), tachISR, RISING);
-  printFilamentStatus();
-  delay(1000);
 
   setupCamera();
   digitalWrite(LED_1_PIN, HIGH);
   digitalWrite(LED_2_PIN, HIGH);
-
+  delay(1000);
 }
 
 void loop() {
@@ -128,12 +158,8 @@ void loop() {
     Serial.println("Frame capture failed");
     return;
   }
-  
-  unsigned long now0 = micros();
+
   bool accepted = sendFullData(filamentStatus, frame, currentFrameId, capture_up_time_Ms);
-  Serial.print("HTTP post time: ");
-  Serial.print(micros()-now0);
-  Serial.println(" Micros"); 
   Serial.println(accepted ? "Request accepted" : "Request denied");
 
   esp_camera_fb_return(frame); // Tells the driver: I no longer need this buffer. You may reuse it for another image.
@@ -205,8 +231,9 @@ void setupCamera(){
   // because the board does not use a separately controlled reset line.
 
 
-  config.frame_size = FRAMESIZE_UXGA; //FRAMESIZE_UXGA; // For the OV2640, UXGA means: 1600 × 1200
+  config.frame_size = FRAMESIZE_QQVGA; //FRAMESIZE_UXGA; // For the OV2640, UXGA means: 1600 × 1200
   // FRAMESIZE_VGA is: 640 × 480
+  // FRAMESIZE_QQVGA 160x120 // FRAMESIZE_QVGA 320x240 // FRAMESIZE_HVGA 480x320
 
   config.pixel_format = PIXFORMAT_JPEG;  // for streaming
   //config.pixel_format = PIXFORMAT_RGB565; // for face detection/recognition
@@ -327,17 +354,12 @@ void getRunoutSensorReading(){
   else {
     filamentStatus.runout = RunoutSensorState::FilamentAbsent;
   }
-  // unsigned long later = micros() - now; // code for checking interrupt execution time
-  // Serial.print("getting runout reading function time: ");
-  // Serial.println(later);
 }
 
 void getTangleSensorReading(){
   int filamentSignal = digitalRead(FILAMENT_TANGLE_PIN);
-  Serial.println(filamentSignal);
   if (filamentSignal){
     filamentStatus.tangle = TangleSensorState::FilamentTangle;
-    
   } 
   else {
     filamentStatus.tangle = TangleSensorState::FilamentNormal;
@@ -355,9 +377,6 @@ void getMotionSensorReading(){
   } else  {
     filamentStatus.motion = MotionSensorState::FilamentMoving;
   }
-  // unsigned long later = micros() - nowMicros; // code for checking interrupt execution time
-  // Serial.print("getting motion reading time: ");
-  // Serial.println(later);
 }
 
 void printFilamentStatus(){
@@ -543,79 +562,219 @@ bool sendFilamentMetadata(const FilamentSensorStatus& status, uint32_t frameId){
   return accepted;
 }
 
-bool sendFullData(const FilamentSensorStatus& status, const camera_fb_t* frame,uint32_t frameId,unsigned long capture_up_time_Ms){
+bool sendFullData(
+    const FilamentSensorStatus& status,
+    const camera_fb_t* frame,
+    uint32_t frameId,
+    unsigned long capture_up_time_Ms)
+{
+    if (WiFi.status() != WL_CONNECTED) {
+        Serial.println("Metadata send failed: Wi-Fi disconnected");
+        return false;
+    }
 
-  if (WiFi.status() != WL_CONNECTED){
-    Serial.println(
-        "Metadata send failed: Wi-Fi disconnected"
-    );
+    // Establish the TCP/HTTP connection only if it is not already active.
+    if (!networkClient.connected()) {
 
-    return false;
-  }
-  // construct the URL
-  String url = "http://" + String(SERVER_HOST) + ":" + String(SERVER_PORT) + String(FRAME_ENDPOINT);
+        if (http.connected()) {
+            http.end();
+        }
 
-  WiFiClient networkClient;
-  HTTPClient http;
-  
-  if (!http.begin(networkClient, url)){
-    Serial.println(
-        "Metadata send failed: HTTP setup failed"
-    );
-    return false;
-  }
+        unsigned long beginStart = micros();
 
-  constexpr int32_t HTTP_CONNECT_TIMEOUT_MS = 3000;
-  constexpr uint16_t HTTP_IO_TIMEOUT_MS = 5000;
-  
-  //ESP32 tries to establish TCP connection
-  http.setConnectTimeout(HTTP_CONNECT_TIMEOUT_MS); 
+        if (!http.begin(networkClient, url)) {
+            Serial.println("Metadata send failed: HTTP setup failed");
+            return false;
+        }
 
-  // → gives up after approximately 3 seconds
-  // → POST returns a negative transport error
+        unsigned long beginTime = micros() - beginStart;
 
-  http.setTimeout(HTTP_IO_TIMEOUT_MS);
-  // → ESP32 sends data or waits for response data
-  // → no progress within the timeout
-  // → operation returns an error
+        Serial.print("HTTP begin time: ");
+        Serial.print(beginTime);
+        Serial.println(" us");
 
-  http.addHeader("Content-Type","image/jpeg");
-  http.addHeader("X-Device-ID",DEVICE_ID);
-  http.addHeader("X-Boot-ID",bootId);
-  http.addHeader("X-Frame-ID",String(frameId));
-  http.addHeader("X-Capture-Uptime-Ms",String(capture_up_time_Ms));
-  http.addHeader("X-Runout-State",runoutStateToProtocol(status.runout));
-  http.addHeader("X-Motion-State",motionStateToProtocol(status.motion));
-  http.addHeader("X-Tangle-State",tangleStateToProtocol(status.tangle));
+        http.setReuse(true);
+        http.setConnectTimeout(HTTP_CONNECT_TIMEOUT_MS);
+        http.setTimeout(HTTP_IO_TIMEOUT_MS);
+    }
 
+    http.addHeader("Content-Type", "image/jpeg");
+    http.addHeader("X-Device-ID", DEVICE_ID);
+    http.addHeader("X-Boot-ID", bootId);
+    http.addHeader("X-Frame-ID", String(frameId));
+    http.addHeader("X-Capture-Uptime-Ms", String(capture_up_time_Ms));
+    http.addHeader("X-Runout-State", runoutStateToProtocol(status.runout));
+    http.addHeader("X-Motion-State", motionStateToProtocol(status.motion));
+    http.addHeader("X-Tangle-State", tangleStateToProtocol(status.tangle));
 
-  unsigned long now0 = micros();
-  int httpCode = http.POST(frame->buf, frame->len);
-  Serial.print("HTTP post time (http.POST(frame->buf, frame->len)): ");
-  Serial.print(micros() - now0);
-  Serial.println(" Micros");
+    Serial.print("Before POST: ");
+    Serial.println(micros());
 
-  if (httpCode <= 0){
-    Serial.print(
-        "HTTP transport error: "
-    );
+    int httpCode = http.POST(frame->buf, frame->len);
 
-    Serial.println(
-        http.errorToString(httpCode)
-    );
+    Serial.print("After POST: ");
+    Serial.println(micros());
 
+    if (httpCode <= 0) {
+        Serial.print("HTTP transport error: ");
+        Serial.println(http.errorToString(httpCode));
 
-    http.end();
-    return false;
-  }
+        http.end();
+        return false;
+    }
 
-  String responseBody = http.getString();
-  Serial.print("HTTP status code: ");
-  Serial.println(httpCode);
+    Serial.print("HTTP status code: ");
+    Serial.println(httpCode);
 
-  bool accepted = httpCode == HTTP_CODE_OK;
-
-  http.end();
-
-  return accepted;
+    return httpCode == HTTP_CODE_OK;
 }
+
+// bool sendFullData(
+//     const FilamentSensorStatus& status,
+//     // const camera_fb_t* frame,
+//     uint32_t frameId,
+//     unsigned long capture_up_time_Ms
+// ) {
+
+//     if (WiFi.status() != WL_CONNECTED) {
+//         Serial.println("Wi-Fi disconnected");
+//         return false;
+//     }
+
+//     Serial.print("WiFi status before connect: ");
+//     Serial.println(WiFi.status());
+
+//     Serial.print("Local IP: ");
+//     Serial.println(WiFi.localIP());
+
+//     Serial.print("RSSI: ");
+//     Serial.println(WiFi.RSSI());
+
+//     Serial.print("Free heap: ");
+//     Serial.println(ESP.getFreeHeap());
+
+//     Serial.print("Free PSRAM: ");
+//     Serial.println(ESP.getFreePsram());
+
+//     Serial.print("Channel: ");
+//     Serial.println(WiFi.channel());
+
+//     Serial.print("BSSID: ");
+//     Serial.println(WiFi.BSSIDstr());
+
+//     unsigned long start = micros();
+
+    
+//     while(!client.connected()) {
+//         client.connect(SERVER_HOST, SERVER_PORT);
+//     }
+
+
+//     Serial.print("client.connected() = ");
+//     Serial.println(client.connected());
+
+//     unsigned long elapsed = micros() - start;
+
+//     Serial.print("TCP connect time: ");
+//     Serial.print(elapsed);
+//     Serial.println(" us");
+
+//     Serial.print("Local port: ");
+//     Serial.println(client.localPort());
+
+//     Serial.print("Client connected(): ");
+//     Serial.println(client.connected() ? "true" : "false");
+
+//     if (!client.connected()) {
+//         Serial.println("TCP connection failed");
+//         return false;
+//     }
+
+//     Serial.println("TCP connection successful");
+
+//     delay(1000);
+
+//     return true;
+// }
+
+// bool sendFullData(
+//     const FilamentSensorStatus& status,
+//     // const camera_fb_t* frame,
+//     uint32_t frameId,
+//     unsigned long capture_up_time_Ms
+// ) {
+//     if (WiFi.status() != WL_CONNECTED) {
+//         Serial.println("Wi-Fi disconnected");
+//         return false;
+//     }
+
+//     Serial.print("WiFi status: ");
+//     Serial.println(WiFi.status());
+
+//     Serial.print("IP: ");
+//     Serial.println(WiFi.localIP());
+
+//     Serial.print("RSSI: ");
+//     Serial.println(WiFi.RSSI());
+
+//     int sock = socket(AF_INET, SOCK_STREAM, IPPROTO_TCP);
+
+//     if (sock < 0) {
+//         Serial.println("socket() failed");
+//         Serial.print("errno: ");
+//         Serial.println(errno);
+//         return false;
+//     }
+
+//     struct sockaddr_in serverAddr;
+//     memset(&serverAddr, 0, sizeof(serverAddr));
+
+//     serverAddr.sin_family = AF_INET;
+//     serverAddr.sin_port = htons(SERVER_PORT);
+
+//     if (inet_pton(AF_INET, SERVER_HOST, &serverAddr.sin_addr) != 1) {
+//         Serial.println("Invalid server IP");
+
+//         close(sock);
+//         return false;
+//     }
+
+//     unsigned long start = micros();
+
+//     Serial.println("Before native connect()");
+
+//     int result = connect(
+//         sock,
+//         (struct sockaddr*)&serverAddr,
+//         sizeof(serverAddr)
+//     );
+
+//     unsigned long elapsed = micros() - start;
+
+//     Serial.println("After native connect()");
+
+//     Serial.print("connect result: ");
+//     Serial.println(result);
+
+//     Serial.print("TCP connect time: ");
+//     Serial.print(elapsed);
+//     Serial.println(" us");
+
+//     if (result < 0) {
+//         Serial.println("TCP connection failed");
+
+//         Serial.print("errno: ");
+//         Serial.println(errno);
+
+//         close(sock);
+//         return false;
+//     }
+
+//     Serial.println("TCP connection successful");
+
+//     delay(1000);
+
+//     close(sock);
+
+//     return true;
+// }
