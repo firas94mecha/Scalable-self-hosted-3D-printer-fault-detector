@@ -502,66 +502,6 @@ const char* tangleStateToProtocol(TangleSensorState state){
   return "unknown";
 }
 
-bool sendFilamentMetadata(const FilamentSensorStatus& status, uint32_t frameId){
-
-  if (WiFi.status() != WL_CONNECTED){
-    Serial.println(
-        "Metadata send failed: Wi-Fi disconnected"
-    );
-
-    return false;
-  }
-  // construct the URL
-  String url = "http://" + String(SERVER_HOST) + ":" + String(SERVER_PORT) + String(FRAME_ENDPOINT);
-  Serial.print("Metadata URL: ");
-  Serial.println(url);
-
-  WiFiClient networkClient;
-  HTTPClient http;
-  if (!http.begin(networkClient, url)){
-    Serial.println(
-        "Metadata send failed: HTTP setup failed"
-    );
-
-    return false;
-  }
-
-  http.addHeader("Content-Type","text/plain");
-  http.addHeader("X-Device-ID",DEVICE_ID);
-  http.addHeader("X-Boot-ID",bootId);
-  http.addHeader("X-Frame-ID",String(frameId));
-  http.addHeader("X-Capture-Uptime-Ms",String(millis()));
-  http.addHeader("X-Runout-State",runoutStateToProtocol(status.runout));
-  http.addHeader("X-Motion-State",motionStateToProtocol(status.motion));
-  http.addHeader("X-Tangle-State",tangleStateToProtocol(status.tangle));
-
-  constexpr char TEST_BODY[] = "metadata-test";
-  int httpCode = http.POST(TEST_BODY);
-
-  if (httpCode <= 0){
-    Serial.print(
-        "HTTP transport error: "
-    );
-
-    Serial.println(
-        http.errorToString(httpCode)
-    );
-
-    http.end();
-    return false;
-  }
-
-  String responseBody = http.getString();
-  Serial.print("Server response: ");
-  Serial.println(responseBody);
-
-  bool accepted = httpCode == HTTP_CODE_OK;
-
-  http.end();
-
-  return accepted;
-}
-
 bool sendFullData(
     const FilamentSensorStatus& status,
     const camera_fb_t* frame,
@@ -569,12 +509,14 @@ bool sendFullData(
     unsigned long capture_up_time_Ms)
 {
     if (WiFi.status() != WL_CONNECTED) {
-        Serial.println("Metadata send failed: Wi-Fi disconnected");
+        Serial.println("Wi-Fi disconnected");
         return false;
     }
 
-    // Establish the TCP/HTTP connection only if it is not already active.
+    // Establish HTTP/TCP connection only when there is no usable connection.
     if (!networkClient.connected()) {
+
+        Serial.println("No persistent TCP connection. Opening one...");
 
         if (http.connected()) {
             http.end();
@@ -583,7 +525,7 @@ bool sendFullData(
         unsigned long beginStart = micros();
 
         if (!http.begin(networkClient, url)) {
-            Serial.println("Metadata send failed: HTTP setup failed");
+            Serial.println("HTTP setup failed");
             return false;
         }
 
@@ -596,8 +538,14 @@ bool sendFullData(
         http.setReuse(true);
         http.setConnectTimeout(HTTP_CONNECT_TIMEOUT_MS);
         http.setTimeout(HTTP_IO_TIMEOUT_MS);
+
+        Serial.println("Persistent HTTP connection initialized");
+    }
+    else {
+        Serial.println("Reusing existing TCP connection");
     }
 
+    // Request-specific headers.
     http.addHeader("Content-Type", "image/jpeg");
     http.addHeader("X-Device-ID", DEVICE_ID);
     http.addHeader("X-Boot-ID", bootId);
@@ -616,10 +564,15 @@ bool sendFullData(
     Serial.println(micros());
 
     if (httpCode <= 0) {
+
         Serial.print("HTTP transport error: ");
         Serial.println(http.errorToString(httpCode));
 
+        Serial.println("Persistent connection is no longer usable.");
+
         http.end();
+        networkClient.stop();
+
         return false;
     }
 
@@ -628,153 +581,3 @@ bool sendFullData(
 
     return httpCode == HTTP_CODE_OK;
 }
-
-// bool sendFullData(
-//     const FilamentSensorStatus& status,
-//     // const camera_fb_t* frame,
-//     uint32_t frameId,
-//     unsigned long capture_up_time_Ms
-// ) {
-
-//     if (WiFi.status() != WL_CONNECTED) {
-//         Serial.println("Wi-Fi disconnected");
-//         return false;
-//     }
-
-//     Serial.print("WiFi status before connect: ");
-//     Serial.println(WiFi.status());
-
-//     Serial.print("Local IP: ");
-//     Serial.println(WiFi.localIP());
-
-//     Serial.print("RSSI: ");
-//     Serial.println(WiFi.RSSI());
-
-//     Serial.print("Free heap: ");
-//     Serial.println(ESP.getFreeHeap());
-
-//     Serial.print("Free PSRAM: ");
-//     Serial.println(ESP.getFreePsram());
-
-//     Serial.print("Channel: ");
-//     Serial.println(WiFi.channel());
-
-//     Serial.print("BSSID: ");
-//     Serial.println(WiFi.BSSIDstr());
-
-//     unsigned long start = micros();
-
-    
-//     while(!client.connected()) {
-//         client.connect(SERVER_HOST, SERVER_PORT);
-//     }
-
-
-//     Serial.print("client.connected() = ");
-//     Serial.println(client.connected());
-
-//     unsigned long elapsed = micros() - start;
-
-//     Serial.print("TCP connect time: ");
-//     Serial.print(elapsed);
-//     Serial.println(" us");
-
-//     Serial.print("Local port: ");
-//     Serial.println(client.localPort());
-
-//     Serial.print("Client connected(): ");
-//     Serial.println(client.connected() ? "true" : "false");
-
-//     if (!client.connected()) {
-//         Serial.println("TCP connection failed");
-//         return false;
-//     }
-
-//     Serial.println("TCP connection successful");
-
-//     delay(1000);
-
-//     return true;
-// }
-
-// bool sendFullData(
-//     const FilamentSensorStatus& status,
-//     // const camera_fb_t* frame,
-//     uint32_t frameId,
-//     unsigned long capture_up_time_Ms
-// ) {
-//     if (WiFi.status() != WL_CONNECTED) {
-//         Serial.println("Wi-Fi disconnected");
-//         return false;
-//     }
-
-//     Serial.print("WiFi status: ");
-//     Serial.println(WiFi.status());
-
-//     Serial.print("IP: ");
-//     Serial.println(WiFi.localIP());
-
-//     Serial.print("RSSI: ");
-//     Serial.println(WiFi.RSSI());
-
-//     int sock = socket(AF_INET, SOCK_STREAM, IPPROTO_TCP);
-
-//     if (sock < 0) {
-//         Serial.println("socket() failed");
-//         Serial.print("errno: ");
-//         Serial.println(errno);
-//         return false;
-//     }
-
-//     struct sockaddr_in serverAddr;
-//     memset(&serverAddr, 0, sizeof(serverAddr));
-
-//     serverAddr.sin_family = AF_INET;
-//     serverAddr.sin_port = htons(SERVER_PORT);
-
-//     if (inet_pton(AF_INET, SERVER_HOST, &serverAddr.sin_addr) != 1) {
-//         Serial.println("Invalid server IP");
-
-//         close(sock);
-//         return false;
-//     }
-
-//     unsigned long start = micros();
-
-//     Serial.println("Before native connect()");
-
-//     int result = connect(
-//         sock,
-//         (struct sockaddr*)&serverAddr,
-//         sizeof(serverAddr)
-//     );
-
-//     unsigned long elapsed = micros() - start;
-
-//     Serial.println("After native connect()");
-
-//     Serial.print("connect result: ");
-//     Serial.println(result);
-
-//     Serial.print("TCP connect time: ");
-//     Serial.print(elapsed);
-//     Serial.println(" us");
-
-//     if (result < 0) {
-//         Serial.println("TCP connection failed");
-
-//         Serial.print("errno: ");
-//         Serial.println(errno);
-
-//         close(sock);
-//         return false;
-//     }
-
-//     Serial.println("TCP connection successful");
-
-//     delay(1000);
-
-//     close(sock);
-
-//     return true;
-// }
