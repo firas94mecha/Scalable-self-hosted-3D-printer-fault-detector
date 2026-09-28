@@ -1,16 +1,13 @@
-# Test1: Filament faults (filament not moving and no aruco motion) 
-## System details
-### Report details
-- **Date generated:**                              2026-09-24 14:56:18
+# System details
 
-### Hardware Information:
+## Hardware Information:
 - **Hardware Model:**                              LTD Delovoy Office EVE 14 C414
 - **Memory:**                                      4.0 GiB
 - **Processor:**                                   Intel® Celeron® N4000 × 2
 - **Graphics:**                                    Intel® UHD Graphics 600 (GLK 2)
 - **Disk Capacity:**                               125.1 GB
 
-### Software Information:
+## Software Information:
 - **Firmware Version:**                            NSD-BI-14-Y116GRX500-G56B-078-C
 - **OS Name:**                                     Ubuntu 24.04.4 LTS
 - **OS Build:**                                    (null)
@@ -22,6 +19,7 @@
 ## tested software commit
 a3450f9
 
+# Test1: Filament faults (filament not moving and no aruco motion) 
 ## run test: 
 source setup.sh
 ros2 launch fault_detector_nodes launch.py
@@ -268,27 +266,6 @@ noted the next:
 need to redo the test on stronger PC.
 
 # Test 2: Filament faults (filament tangle) 
-## System details
-
-## Hardware Information:
-- **Hardware Model:**                              Gigabyte Technology Co., Ltd. X399 AORUS PRO
-- **Memory:**                                      64.0 GiB
-- **Processor:**                                   AMD Ryzen™ Threadripper™ 1920X × 24
-- **Graphics:**                                    NVIDIA GeForce RTX™ 2060
-- **Disk Capacity:**                               3.0 TB
-
-## Software Information:
-- **Firmware Version:**                            F2
-- **OS Name:**                                     Ubuntu 24.04.4 LTS
-- **OS Build:**                                    (null)
-- **OS Type:**                                     64-bit
-- **GNOME Version:**                               46
-- **Windowing System:**                            X11
-- **Kernel Version:**                              Linux 7.0.0-34-generic
-
-## tested software commit
-a3450f9
-
 ## run test: 
 source setup.sh
 ros2 launch fault_detector_nodes launch.py
@@ -564,26 +541,6 @@ filament_tangle_detected: false
 no output
 
 # Test 3: checking ESP processing time
-
-## Hardware Information:
-- **Hardware Model:**                              Gigabyte Technology Co., Ltd. X399 AORUS PRO
-- **Memory:**                                      64.0 GiB
-- **Processor:**                                   AMD Ryzen™ Threadripper™ 1920X × 24
-- **Graphics:**                                    NVIDIA GeForce RTX™ 2060
-- **Disk Capacity:**                               3.0 TB
-
-## Software Information:
-- **Firmware Version:**                            F2
-- **OS Name:**                                     Ubuntu 24.04.4 LTS
-- **OS Build:**                                    (null)
-- **OS Type:**                                     64-bit
-- **GNOME Version:**                               46
-- **Windowing System:**                            X11
-- **Kernel Version:**                              Linux 7.0.0-34-generic
-
-## tested software commit
-a3450f9
-
 ## configuration
 connecting to ubuntu hotspot "TEST_NETWORK", distance between client and server 30 cm.
 
@@ -814,26 +771,6 @@ Request accepted
 Sensor acquisition is not a significant contributor to frame-processing latency. HTTP transmission currently dominates total frame cycle time and exhibits substantial variability, including failures and delays of approximately 20–30 seconds. Camera acquisition is also variable, but its measured duration is generally much smaller than the HTTP operation.
 
 # Test 4: more detailed HTTP request timing
-
-## Hardware Information:
-- **Hardware Model:**                              Gigabyte Technology Co., Ltd. X399 AORUS PRO
-- **Memory:**                                      64.0 GiB
-- **Processor:**                                   AMD Ryzen™ Threadripper™ 1920X × 24
-- **Graphics:**                                    NVIDIA GeForce RTX™ 2060
-- **Disk Capacity:**                               3.0 TB
-
-## Software Information:
-- **Firmware Version:**                            F2
-- **OS Name:**                                     Ubuntu 24.04.4 LTS
-- **OS Build:**                                    (null)
-- **OS Type:**                                     64-bit
-- **GNOME Version:**                               46
-- **Windowing System:**                            X11
-- **Kernel Version:**                              Linux 7.0.0-34-generic
-
-## tested software commit
-a3450f9
-
 ## configuration
 connecting to ubuntu hotspot "TEST_NETWORK", distance between client and server 30 cm.
 
@@ -1067,26 +1004,6 @@ HTTP POST: 36,702,864 µs
 send payload failed
 
 # Test 5: more detailed HTTP request timing
-
-## Hardware Information:
-- **Hardware Model:**                              Gigabyte Technology Co., Ltd. X399 AORUS PRO
-- **Memory:**                                      64.0 GiB
-- **Processor:**                                   AMD Ryzen™ Threadripper™ 1920X × 24
-- **Graphics:**                                    NVIDIA GeForce RTX™ 2060
-- **Disk Capacity:**                               3.0 TB
-
-## Software Information:
-- **Firmware Version:**                            F2
-- **OS Name:**                                     Ubuntu 24.04.4 LTS
-- **OS Build:**                                    (null)
-- **OS Type:**                                     64-bit
-- **GNOME Version:**                               46
-- **Windowing System:**                            X11
-- **Kernel Version:**                              Linux 7.0.0-34-generic
-
-## tested software commit
-a3450f9
-
 ## configuration
 connecting to ubuntu hotspot "TEST_NETWORK", distance between client and server 30 cm.
 
@@ -1264,26 +1181,6 @@ HTTP POST ≈ 30–33 s
 
 
 # Test 6: TCP
-
-## Hardware Information:
-- **Hardware Model:**                              Gigabyte Technology Co., Ltd. X399 AORUS PRO
-- **Memory:**                                      64.0 GiB
-- **Processor:**                                   AMD Ryzen™ Threadripper™ 1920X × 24
-- **Graphics:**                                    NVIDIA GeForce RTX™ 2060
-- **Disk Capacity:**                               3.0 TB
-
-## Software Information:
-- **Firmware Version:**                            F2
-- **OS Name:**                                     Ubuntu 24.04.4 LTS
-- **OS Build:**                                    (null)
-- **OS Type:**                                     64-bit
-- **GNOME Version:**                               46
-- **Windowing System:**                            X11
-- **Kernel Version:**                              Linux 7.0.0-34-generic
-
-## tested software commit
-a3450f9
-
 ## configuration
 connecting to ubuntu hotspot "TEST_NETWORK", distance between client and server 30 cm.
 
@@ -1313,26 +1210,6 @@ TCP-level analysis showed packet reordering and retransmission during HTTP paylo
 
 
 # Test 7: TCP through router
-
-## Hardware Information:
-- **Hardware Model:**                              Gigabyte Technology Co., Ltd. X399 AORUS PRO
-- **Memory:**                                      64.0 GiB
-- **Processor:**                                   AMD Ryzen™ Threadripper™ 1920X × 24
-- **Graphics:**                                    NVIDIA GeForce RTX™ 2060
-- **Disk Capacity:**                               3.0 TB
-
-## Software Information:
-- **Firmware Version:**                            F2
-- **OS Name:**                                     Ubuntu 24.04.4 LTS
-- **OS Build:**                                    (null)
-- **OS Type:**                                     64-bit
-- **GNOME Version:**                               46
-- **Windowing System:**                            X11
-- **Kernel Version:**                              Linux 7.0.0-34-generic
-
-## tested software commit
-a3450f9
-
 ## configuration
 client and server are connected via router, distance between client and router is 1.5 m. server is connected to router via Ethernet cable. disconnected ESP32 external antenna.
 
@@ -1364,25 +1241,6 @@ The server timestamps are:
 The conventional router path is capable of completing 20/20 JPEG uploads successfully, even with the ESP32 antenna disconnected. However, tcpdump still shows occasional TCP out-of-order delivery and retransmission/recovery delays, so the underlying transmission remains inefficient. The ESP32 being merely warm makes severe thermal overheating less likely, but does not establish the cause. The next controlled experiment should use a very small HTTP payload to determine whether the abnormal behavior is specific to sustained JPEG transmission.
 
 # Test 8: Tiny jpeg image
-## Hardware Information:
-- **Hardware Model:**                              Gigabyte Technology Co., Ltd. X399 AORUS PRO
-- **Memory:**                                      64.0 GiB
-- **Processor:**                                   AMD Ryzen™ Threadripper™ 1920X × 24
-- **Graphics:**                                    NVIDIA GeForce RTX™ 2060
-- **Disk Capacity:**                               3.0 TB
-
-## Software Information:
-- **Firmware Version:**                            F2
-- **OS Name:**                                     Ubuntu 24.04.4 LTS
-- **OS Build:**                                    (null)
-- **OS Type:**                                     64-bit
-- **GNOME Version:**                               46
-- **Windowing System:**                            X11
-- **Kernel Version:**                              Linux 7.0.0-34-generic
-
-## tested software commit
-a3450f9
-
 ## configuration
 client and server are connected via router, distance between client and router is 1.5 m. server is connected to router via Ethernet cable. 
 disconnected ESP32 external antenna.
@@ -1431,25 +1289,6 @@ The question now becomes:
 Why does the ESP32 sometimes wait ~2–2.5 seconds before sending the JPEG after it has already sent the HTTP headers?
 
 # Test 8: Tiny jpeg image but back to ubuntu hotspot
-## Hardware Information:
-- **Hardware Model:**                              Gigabyte Technology Co., Ltd. X399 AORUS PRO
-- **Memory:**                                      64.0 GiB
-- **Processor:**                                   AMD Ryzen™ Threadripper™ 1920X × 24
-- **Graphics:**                                    NVIDIA GeForce RTX™ 2060
-- **Disk Capacity:**                               3.0 TB
-
-## Software Information:
-- **Firmware Version:**                            F2
-- **OS Name:**                                     Ubuntu 24.04.4 LTS
-- **OS Build:**                                    (null)
-- **OS Type:**                                     64-bit
-- **GNOME Version:**                               46
-- **Windowing System:**                            X11
-- **Kernel Version:**                              Linux 7.0.0-34-generic
-
-## tested software commit
-a3450f9
-
 ## configuration
 connecting to ubuntu hotspot "TEST_NETWORK", distance between client and server 30 cm.
 disconnected ESP32 external antenna.
@@ -1492,25 +1331,6 @@ And we have an important clue: at least two failed connection attempts are follo
 I would now investigate why the ESP32 is creating/abandoning these TCP connections, rather than changing the server.
 
 # Test 9: Tiny jpeg image but back to ubuntu hotspot
-## Hardware Information:
-- **Hardware Model:**                              Gigabyte Technology Co., Ltd. X399 AORUS PRO
-- **Memory:**                                      64.0 GiB
-- **Processor:**                                   AMD Ryzen™ Threadripper™ 1920X × 24
-- **Graphics:**                                    NVIDIA GeForce RTX™ 2060
-- **Disk Capacity:**                               3.0 TB
-
-## Software Information:
-- **Firmware Version:**                            F2
-- **OS Name:**                                     Ubuntu 24.04.4 LTS
-- **OS Build:**                                    (null)
-- **OS Type:**                                     64-bit
-- **GNOME Version:**                               46
-- **Windowing System:**                            X11
-- **Kernel Version:**                              Linux 7.0.0-34-generic
-
-## tested software commit
-a3450f9
-
 ## configuration
 redid the same test twice!
 connecting to ubuntu hotspot "TEST_NETWORK", distance between client and server 30 cm.
@@ -1523,25 +1343,6 @@ no TCP reset!
 The evidence currently points to an intermittent connection-establishment problem somewhere between the ESP32 Wi-Fi/TCP stack and the Ubuntu hotspot, rather than an application-layer problem.
 
 # Test 10: Isolating HTTP request from TCP connetion processes 
-## Hardware Information:
-- **Hardware Model:**                              Gigabyte Technology Co., Ltd. X399 AORUS PRO
-- **Memory:**                                      64.0 GiB
-- **Processor:**                                   AMD Ryzen™ Threadripper™ 1920X × 24
-- **Graphics:**                                    NVIDIA GeForce RTX™ 2060
-- **Disk Capacity:**                               3.0 TB
-
-## Software Information:
-- **Firmware Version:**                            F2
-- **OS Name:**                                     Ubuntu 24.04.4 LTS
-- **OS Build:**                                    (null)
-- **OS Type:**                                     64-bit
-- **GNOME Version:**                               46
-- **Windowing System:**                            X11
-- **Kernel Version:**                              Linux 7.0.0-34-generic
-
-## tested software commit
-a3450f9
-
 ## configuration
 connecting to ubuntu hotspot "TEST_NETWORK", distance between client and server 30 cm.
 disconnected ESP32 external antenna.
@@ -1738,25 +1539,6 @@ HTTP
 Flask
 
 # Test 11: Isolating HTTP request from TCP connetion processes (more detailed serial output)
-## Hardware Information:
-- **Hardware Model:**                              Gigabyte Technology Co., Ltd. X399 AORUS PRO
-- **Memory:**                                      64.0 GiB
-- **Processor:**                                   AMD Ryzen™ Threadripper™ 1920X × 24
-- **Graphics:**                                    NVIDIA GeForce RTX™ 2060
-- **Disk Capacity:**                               3.0 TB
-
-## Software Information:
-- **Firmware Version:**                            F2
-- **OS Name:**                                     Ubuntu 24.04.4 LTS
-- **OS Build:**                                    (null)
-- **OS Type:**                                     64-bit
-- **GNOME Version:**                               46
-- **Windowing System:**                            X11
-- **Kernel Version:**                              Linux 7.0.0-34-generic
-
-## tested software commit
-a3450f9
-
 ## configuration
 connecting to ubuntu hotspot "TEST_NETWORK", distance between client and server 30 cm.
 disconnected ESP32 external antenna.
@@ -1821,8 +1603,6 @@ bool sendFullData(
 }
 
 ## ESP output
-□�x����������x����□�����x□�xx□�x��x�x�x��□�□x□�□�□x□x��xxxxx�x��ets Jul 29 2019 12:21:46
-
 rst:0x1 (POWERON_RESET),boot:0x13 (SPI_FAST_FLASH_BOOT)
 configsip: 0, SPIWP:0xee
 clk_drv:0x00,q_drv:0x00,d_drv:0x00,cs0_drv:0x00,hd_drv:0x00,wp_drv:0x00
@@ -2156,25 +1936,6 @@ And this is consistent with what we saw in your previous capture too.
 This is much more interesting than the earlier “maybe Wi-Fi is weak” hypothesis.
 
 # Test 12: Isolating HTTP request from TCP connetion processes (more detailed serial output)
-## Hardware Information:
-- **Hardware Model:**                              Gigabyte Technology Co., Ltd. X399 AORUS PRO
-- **Memory:**                                      64.0 GiB
-- **Processor:**                                   AMD Ryzen™ Threadripper™ 1920X × 24
-- **Graphics:**                                    NVIDIA GeForce RTX™ 2060
-- **Disk Capacity:**                               3.0 TB
-
-## Software Information:
-- **Firmware Version:**                            F2
-- **OS Name:**                                     Ubuntu 24.04.4 LTS
-- **OS Build:**                                    (null)
-- **OS Type:**                                     64-bit
-- **GNOME Version:**                               46
-- **Windowing System:**                            X11
-- **Kernel Version:**                              Linux 7.0.0-34-generic
-
-## tested software commit
-a3450f9
-
 ## configuration
 connecting to ubuntu hotspot "TEST_NETWORK", distance between client and server 30 cm.
 disconnected ESP32 external antenna.
@@ -2186,25 +1947,6 @@ Instead of constructing the WiFiClient inside sendFullData(), create one persist
 The persistent WiFiClient did not solve the problem
 
 # Test 13: detailed investigating wifi.connect() 
-## Hardware Information:
-- **Hardware Model:**                              Gigabyte Technology Co., Ltd. X399 AORUS PRO
-- **Memory:**                                      64.0 GiB
-- **Processor:**                                   AMD Ryzen™ Threadripper™ 1920X × 24
-- **Graphics:**                                    NVIDIA GeForce RTX™ 2060
-- **Disk Capacity:**                               3.0 TB
-
-## Software Information:
-- **Firmware Version:**                            F2
-- **OS Name:**                                     Ubuntu 24.04.4 LTS
-- **OS Build:**                                    (null)
-- **OS Type:**                                     64-bit
-- **GNOME Version:**                               46
-- **Windowing System:**                            X11
-- **Kernel Version:**                              Linux 7.0.0-34-generic
-
-## tested software commit
-a3450f9
-
 ## configuration
 connecting to ubuntu hotspot "TEST_NETWORK", distance between client and server 30 cm.
 disconnected ESP32 external antenna.
@@ -2628,25 +2370,6 @@ WiFiClient.connect()      → sometimes blocks ~3 s despite network activity
 Flask/HTTP                 → not implicated
 
 # Test 14: detailed investigating wifi.connect() 
-## Hardware Information:
-- **Hardware Model:**                              Gigabyte Technology Co., Ltd. X399 AORUS PRO
-- **Memory:**                                      64.0 GiB
-- **Processor:**                                   AMD Ryzen™ Threadripper™ 1920X × 24
-- **Graphics:**                                    NVIDIA GeForce RTX™ 2060
-- **Disk Capacity:**                               3.0 TB
-
-## Software Information:
-- **Firmware Version:**                            F2
-- **OS Name:**                                     Ubuntu 24.04.4 LTS
-- **OS Build:**                                    (null)
-- **OS Type:**                                     64-bit
-- **GNOME Version:**                               46
-- **Windowing System:**                            X11
-- **Kernel Version:**                              Linux 7.0.0-34-generic
-
-## tested software commit
-a3450f9
-
 ## configuration
 connecting to ubuntu hotspot "TEST_NETWORK", distance between client and server 30 cm.
 disconnected ESP32 external antenna.
@@ -2984,25 +2707,6 @@ ESP-IDF Wi-Fi stack/driver
 And the problem still exists.
 
 # Test 15: downgrade the Arduino core
-## Hardware Information:
-- **Hardware Model:**                              Gigabyte Technology Co., Ltd. X399 AORUS PRO
-- **Memory:**                                      64.0 GiB
-- **Processor:**                                   AMD Ryzen™ Threadripper™ 1920X × 24
-- **Graphics:**                                    NVIDIA GeForce RTX™ 2060
-- **Disk Capacity:**                               3.0 TB
-
-## Software Information:
-- **Firmware Version:**                            F2
-- **OS Name:**                                     Ubuntu 24.04.4 LTS
-- **OS Build:**                                    (null)
-- **OS Type:**                                     64-bit
-- **GNOME Version:**                               46
-- **Windowing System:**                            X11
-- **Kernel Version:**                              Linux 7.0.0-34-generic
-
-## tested software commit
-a3450f9
-
 ## configuration
 Previouse
 Arduino 3.3.8
@@ -3267,25 +2971,6 @@ Request accepted
 downgrading from Arduino-ESP32 3.3.8 / IDF 5.5.4 to 3.2.0 / IDF 5.4.1 did not solve it.
 
 # Test 16: USing another ESP32-CAM
-## Hardware Information:
-- **Hardware Model:**                              Gigabyte Technology Co., Ltd. X399 AORUS PRO
-- **Memory:**                                      64.0 GiB
-- **Processor:**                                   AMD Ryzen™ Threadripper™ 1920X × 24
-- **Graphics:**                                    NVIDIA GeForce RTX™ 2060
-- **Disk Capacity:**                               3.0 TB
-
-## Software Information:
-- **Firmware Version:**                            F2
-- **OS Name:**                                     Ubuntu 24.04.4 LTS
-- **OS Build:**                                    (null)
-- **OS Type:**                                     64-bit
-- **GNOME Version:**                               46
-- **Windowing System:**                            X11
-- **Kernel Version:**                              Linux 7.0.0-34-generic
-
-## tested software commit
-a3450f9
-
 ## configuration
 Used another ESP32-CAM (a one with malfunctioning ESPRAM, so the camera saved the buffer in DRAM)
 tested saving frame in DRAM on the current ESP32-CAM, too.
@@ -3308,25 +2993,6 @@ Therefore:
 Camera framebuffer location alone is not the root cause.
 
 # Test 17: removing camera and sensor reading processes  
-## Hardware Information:
-- **Hardware Model:**                              Gigabyte Technology Co., Ltd. X399 AORUS PRO
-- **Memory:**                                      64.0 GiB
-- **Processor:**                                   AMD Ryzen™ Threadripper™ 1920X × 24
-- **Graphics:**                                    NVIDIA GeForce RTX™ 2060
-- **Disk Capacity:**                               3.0 TB
-
-## Software Information:
-- **Firmware Version:**                            F2
-- **OS Name:**                                     Ubuntu 24.04.4 LTS
-- **OS Build:**                                    (null)
-- **OS Type:**                                     64-bit
-- **GNOME Version:**                               46
-- **Windowing System:**                            X11
-- **Kernel Version:**                              Linux 7.0.0-34-generic
-
-## tested software commit
-a3450f9
-
 ## configuration
 using the working ESP32-CAM, commented code that responsible for camera capture and sensor reading.
 
@@ -3367,25 +3033,6 @@ Even with essentially nothing running, the ESP32 sometimes takes tens or hundred
 2. The camera/sensor workload appears to make the problem substantially worse
 
 # Test 18: removing camera and sensor reading processes (comparing the 2 ESP32)
-## Hardware Information:
-- **Hardware Model:**                              Gigabyte Technology Co., Ltd. X399 AORUS PRO
-- **Memory:**                                      64.0 GiB
-- **Processor:**                                   AMD Ryzen™ Threadripper™ 1920X × 24
-- **Graphics:**                                    NVIDIA GeForce RTX™ 2060
-- **Disk Capacity:**                               3.0 TB
-
-## Software Information:
-- **Firmware Version:**                            F2
-- **OS Name:**                                     Ubuntu 24.04.4 LTS
-- **OS Build:**                                    (null)
-- **OS Type:**                                     64-bit
-- **GNOME Version:**                               46
-- **Windowing System:**                            X11
-- **Kernel Version:**                              Linux 7.0.0-34-generic
-
-## tested software commit
-a3450f9
-
 ## configuration
 using the working ESP32-CAM and the broken SPRAM ESP, commented code that responsible for camera capture and sensor reading.
 
@@ -3421,24 +3068,6 @@ Even with essentially nothing running, the ESP32 sometimes takes tens or hundred
 2. The camera/sensor workload appears to make the problem substantially worse
 
 # Test 19: using 1 TCP connection
-## Hardware Information:
-- **Hardware Model:**                              Gigabyte Technology Co., Ltd. X399 AORUS PRO
-- **Memory:**                                      64.0 GiB
-- **Processor:**                                   AMD Ryzen™ Threadripper™ 1920X × 24
-- **Graphics:**                                    NVIDIA GeForce RTX™ 2060
-- **Disk Capacity:**                               3.0 TB
-
-## Software Information:
-- **Firmware Version:**                            F2
-- **OS Name:**                                     Ubuntu 24.04.4 LTS
-- **OS Build:**                                    (null)
-- **OS Type:**                                     64-bit
-- **GNOME Version:**                               46
-- **Windowing System:**                            X11
-- **Kernel Version:**                              Linux 7.0.0-34-generic
-
-## tested software commit
-a3450f9
 
 ## configuration
 using the working ESP32-CAM, commented code that responsible for camera capture and sensor reading.
@@ -3447,4 +3076,37 @@ removed bool connected = client.connect(SERVER_HOST, SERVER_PORT); outside of se
 ## caonclusion
 solved the issue, needs further testing with the whole system turned on.
 
+# Test 20: testing 1 TCP connection end to end
+## Hardware Information:
+- **Hardware Model:**                              LTD Delovoy Office EVE 14 C414
+- **Memory:**                                      4.0 GiB
+- **Processor:**                                   Intel® Celeron® N4000 × 2
+- **Graphics:**                                    Intel® UHD Graphics 600 (GLK 2)
+- **Disk Capacity:**                               125.1 GB
 
+## Software Information:
+- **Firmware Version:**                            NSD-BI-14-Y116GRX500-G56B-078-C
+- **OS Name:**                                     Ubuntu 24.04.4 LTS
+- **OS Build:**                                    (null)
+- **OS Type:**                                     64-bit
+- **GNOME Version:**                               46
+- **Windowing System:**                            Wayland
+- **Kernel Version:**                              Linux 7.0.0-31-generic
+
+## configuration
+using the working ESP32-CAM. turned on all client's functionalities. 
+removed bool connected = client.connect(SERVER_HOST, SERVER_PORT); outside of sendFullData() function.
+added waitress library to the server to support 1 TCP connection.
+
+## observation
+1. The handshake occurs only once:
+13:38:57.568383  SYN
+13:38:57.568471  SYN-ACK
+13:38:57.681442  ACK
+
+2. Every request appears to complete successfully
+3. The ~3-second interval is now very clean
+
+
+## caonclusion
+solved the issue, needs further testing with high quality images.
