@@ -5,11 +5,6 @@
 #include <WiFi.h>
 #include <HTTPClient.h>
 
-#include <lwip/sockets.h>
-#include <lwip/inet.h>
-#include <lwip/netdb.h>
-#include <errno.h>
-
 #define MOTION_POLL_INTERVAL_MS 100 // evaluates the tachometer state every 100 ms
 #define RUNOUT_POLL_INTERVAL_MS 50 // evaluates the run-out state every 50 ms
 #define TIMEOUT_MS 20000 // If no pulse has arrived for more than 20 seconds then there is no feed
@@ -82,22 +77,6 @@ String url;
 void setup() {
   Serial.begin(115200);
   delay(100);
-  Serial.println();
-  Serial.println("=== ESP32 SYSTEM INFO ===");
-
-  Serial.print("ESP-IDF SDK: ");
-  Serial.println(ESP.getSdkVersion());
-
-  Serial.print("Chip model: ");
-  Serial.println(ESP.getChipModel());
-
-  Serial.print("Chip revision: ");
-  Serial.println(ESP.getChipRevision());
-
-  Serial.print("Arduino ESP32 core: ");
-  Serial.println(ESP_ARDUINO_VERSION_STR);
-
-  Serial.println("=========================");
 
   Serial.println("STARTING SERIAL INITIALIZATION TEST");
   Serial.setDebugOutput(true);
@@ -107,13 +86,18 @@ void setup() {
   // construct the URL
   url = "http://" + String(SERVER_HOST) + ":" + String(SERVER_PORT) + String(FRAME_ENDPOINT);
 
+  http.begin(networkClient, url);
+  http.setReuse(true);
+  http.setConnectTimeout(HTTP_CONNECT_TIMEOUT_MS);
+  http.setTimeout(HTTP_IO_TIMEOUT_MS);
+
   bootId =  generateBootId();
   Serial.print("Boot ID: ");
   Serial.println(bootId);
 
-  pinMode(FILAMENT_RUNOUT_PIN, INPUT);
+  pinMode(FILAMENT_RUNOUT_PIN, INPUT_PULLUP);
   pinMode(FILAMENT_MOTION_PIN, INPUT);
-  pinMode(FILAMENT_TANGLE_PIN, INPUT_PULLDOWN);
+  pinMode(FILAMENT_TANGLE_PIN, INPUT_PULLUP);
   pinMode(LED_1_PIN, OUTPUT);
   pinMode(LED_2_PIN, OUTPUT);
   attachInterrupt(digitalPinToInterrupt(FILAMENT_MOTION_PIN), tachISR, RISING);
@@ -135,7 +119,7 @@ void loop() {
   unsigned long nowMillis = millis();
 
   static unsigned long lastSendMillis = 0;
-  if (currentFrameId > 20){
+  if (currentFrameId > 50){
     return;
   }
   if (nowMillis - lastSendMillis < 3000){
@@ -160,7 +144,6 @@ void loop() {
   }
 
   bool accepted = sendFullData(filamentStatus, frame, currentFrameId, capture_up_time_Ms);
-  Serial.println(accepted ? "Request accepted" : "Request denied");
 
   esp_camera_fb_return(frame); // Tells the driver: I no longer need this buffer. You may reuse it for another image.
   frame = nullptr;
@@ -231,7 +214,7 @@ void setupCamera(){
   // because the board does not use a separately controlled reset line.
 
 
-  config.frame_size = FRAMESIZE_QQVGA; //FRAMESIZE_UXGA; // For the OV2640, UXGA means: 1600 × 1200
+  config.frame_size = FRAMESIZE_VGA; //FRAMESIZE_UXGA; // For the OV2640, UXGA means: 1600 × 1200
   // FRAMESIZE_VGA is: 640 × 480
   // FRAMESIZE_QQVGA 160x120 // FRAMESIZE_QVGA 320x240 // FRAMESIZE_HVGA 480x320
 
@@ -348,7 +331,7 @@ void runRepeatedCaptureTest(uint16_t captureCount){
 void getRunoutSensorReading(){
   // unsigned long now = micros();
   int filamentSignal = digitalRead(FILAMENT_RUNOUT_PIN);
-  if (filamentSignal){
+  if (!filamentSignal){
     filamentStatus.runout = RunoutSensorState::FilamentPresent;
   } 
   else {
@@ -358,7 +341,7 @@ void getRunoutSensorReading(){
 
 void getTangleSensorReading(){
   int filamentSignal = digitalRead(FILAMENT_TANGLE_PIN);
-  if (filamentSignal){
+  if (!filamentSignal){
     filamentStatus.tangle = TangleSensorState::FilamentTangle;
   } 
   else {
@@ -514,36 +497,36 @@ bool sendFullData(
     }
 
     // Establish HTTP/TCP connection only when there is no usable connection.
-    if (!networkClient.connected()) {
+    // if (!networkClient.connected()) {
 
-        Serial.println("No persistent TCP connection. Opening one...");
+    //     Serial.println("No persistent TCP connection. Opening one...");
 
-        if (http.connected()) {
-            http.end();
-        }
+    //     if (http.connected()) {
+    //         http.end();
+    //     }
 
-        unsigned long beginStart = micros();
+    //     unsigned long beginStart = micros();
 
-        if (!http.begin(networkClient, url)) {
-            Serial.println("HTTP setup failed");
-            return false;
-        }
+    //     if (!http.begin(networkClient, url)) {
+    //         Serial.println("HTTP setup failed");
+    //         return false;
+    //     }
 
-        unsigned long beginTime = micros() - beginStart;
+    //     unsigned long beginTime = micros() - beginStart;
 
-        Serial.print("HTTP begin time: ");
-        Serial.print(beginTime);
-        Serial.println(" us");
+    //     Serial.print("HTTP begin time: ");
+    //     Serial.print(beginTime);
+    //     Serial.println(" us");
 
-        http.setReuse(true);
-        http.setConnectTimeout(HTTP_CONNECT_TIMEOUT_MS);
-        http.setTimeout(HTTP_IO_TIMEOUT_MS);
+    //     http.setReuse(true);
+    //     http.setConnectTimeout(HTTP_CONNECT_TIMEOUT_MS);
+    //     http.setTimeout(HTTP_IO_TIMEOUT_MS);
 
-        Serial.println("Persistent HTTP connection initialized");
-    }
-    else {
-        Serial.println("Reusing existing TCP connection");
-    }
+    //     Serial.println("Persistent HTTP connection initialized");
+    // }
+    // else {
+    //     Serial.println("Reusing existing TCP connection");
+    // }
 
     // Request-specific headers.
     http.addHeader("Content-Type", "image/jpeg");
@@ -555,23 +538,22 @@ bool sendFullData(
     http.addHeader("X-Motion-State", motionStateToProtocol(status.motion));
     http.addHeader("X-Tangle-State", tangleStateToProtocol(status.tangle));
 
-    Serial.print("Before POST: ");
-    Serial.println(micros());
+    unsigned long now0 = micros();
 
     int httpCode = http.POST(frame->buf, frame->len);
 
-    Serial.print("After POST: ");
-    Serial.println(micros());
+    Serial.print("POST time: ");
+    Serial.println(micros() - now0);
 
     if (httpCode <= 0) {
 
         Serial.print("HTTP transport error: ");
         Serial.println(http.errorToString(httpCode));
 
-        Serial.println("Persistent connection is no longer usable.");
+        // Serial.println("Persistent connection is no longer usable.");
 
         http.end();
-        networkClient.stop();
+        // networkClient.stop();
 
         return false;
     }
