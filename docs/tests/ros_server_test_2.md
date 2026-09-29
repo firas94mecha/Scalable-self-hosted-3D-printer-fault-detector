@@ -3110,3 +3110,40 @@ added waitress library to the server to support 1 TCP connection.
 
 ## caonclusion
 solved the issue, needs further testing with high quality images.
+
+
+# Test 21: changing sensor input from 5v to GND
+## Hardware Information:
+- **Hardware Model:**                              LTD Delovoy Office EVE 14 C414
+- **Memory:**                                      4.0 GiB
+- **Processor:**                                   Intel® Celeron® N4000 × 2
+- **Graphics:**                                    Intel® UHD Graphics 600 (GLK 2)
+- **Disk Capacity:**                               125.1 GB
+
+## Software Information:
+- **Firmware Version:**                            NSD-BI-14-Y116GRX500-G56B-078-C
+- **OS Name:**                                     Ubuntu 24.04.4 LTS
+- **OS Build:**                                    (null)
+- **OS Type:**                                     64-bit
+- **GNOME Version:**                               46
+- **Windowing System:**                            Wayland
+- **Kernel Version:**                              Linux 7.0.0-31-generic
+
+## configuration
+using the working ESP32-CAM. turned on all client's functionalities. 
+noticed that when runout sensor is active the client experiences difficulties related to maintaining a TCP connection, that's because the pushbuttons connects 5 V to the ESP GPIO. 
+So I switched the logic to activate on low and edited the electrical wiring.
+
+## observation
+1. The handshake occurs only once:
+13:38:57.568383  SYN
+13:38:57.568471  SYN-ACK
+13:38:57.681442  ACK
+
+2. Every request appears to complete successfully
+3. The ~3-second interval is now very clean
+4. some anomalies regarding transfering order and time.
+
+
+## caonclusion
+solved the issue, needs further testing on another PC and with high quality images.
