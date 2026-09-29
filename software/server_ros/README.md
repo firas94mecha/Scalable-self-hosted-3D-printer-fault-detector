@@ -382,7 +382,8 @@ cd ~/Scalable-self-hosted-3D-printer-fault-detector/software/server_ros
 
 ### windows
 .venv\Scripts\activate
-py -m pip install -r ~/Scalable-self-hosted-3D-printer-fault-detector/software/server_ros/src/fault_detector_nodes/fault_detector_nodes/receiver/requirements.txt
+py -m pip install -r E:/Scalable-self-hosted-3D-printer-fault-detector/software/server_ros/src/fault_detector_nodes/fault_detector_nodes/receiver/requirements.txt
+py -m pip install -r E:/Scalable-self-hosted-3D-printer-fault-detector/software/server_ros/src/fault_detector_nodes/fault_detector_nodes/vision/requirements.txt
 
 ### Ubuntu
 source .venv/bin/activate
@@ -396,12 +397,26 @@ PYTHONPATH=/usr/lib/python3/dist-packages python3 -m colcon build
 
 ## Run 
 cd ~/Scalable-self-hosted-3D-printer-fault-detector/software/server_ros
-source setup.sh
+source software/server_ros/setup.sh
 ros2 run fault_detector_nodes http_receiver
 ros2 run fault_detector_nodes vision_detector
 ros2 run fault_detector_nodes filament_monitor
 ros2 run fault_detector_nodes printer_motion_detector
 ros2 run fault_detector_nodes fault_manager
+
+## make wifi hotspot 
+### ubuntu
+nmcli device status
+sudo nmcli connection modify ESP32-Hotspot connection.interface-name wlan_test0
+sudo nmcli connection modify ESP32-Hotspot \
+    802-11-wireless.mode ap \
+    802-11-wireless.band bg \
+    802-11-wireless.channel 6 \
+    wifi-sec.key-mgmt wpa-psk \
+    wifi-sec.psk "REDACTED"
+
+sudo nmcli radio wifi on
+sudo nmcli connection up ESP32-Hotspot
 
 
 

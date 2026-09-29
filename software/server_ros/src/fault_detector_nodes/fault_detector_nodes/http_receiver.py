@@ -2,6 +2,7 @@ import rclpy
 from rclpy.node import Node
 from fault_detector_interfaces.msg import CompressedImage, FilamentTelemetry
 from fault_detector_nodes.receiver import HTTPReceiver
+from waitress import serve
 import threading
 
 class HTTPReceiverNode(Node):
@@ -33,9 +34,10 @@ def main(args=None):
 
     http_receiver_node = HTTPReceiverNode()
 
-    thread = threading.Thread(target=http_receiver_node.receiver.app.run, 
-                              kwargs={"host": "0.0.0.0", "port": 8080},
-                              daemon=True)
+    thread = threading.Thread(target=serve,
+        args=(http_receiver_node.receiver.app,),
+        kwargs={"host": "0.0.0.0", "port": 8080},
+        daemon=True)
     thread.start()
 
     rclpy.spin(http_receiver_node)
