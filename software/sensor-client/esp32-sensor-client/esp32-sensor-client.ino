@@ -214,7 +214,7 @@ void setupCamera(){
   // because the board does not use a separately controlled reset line.
 
 
-  config.frame_size = FRAMESIZE_VGA; //FRAMESIZE_UXGA; // For the OV2640, UXGA means: 1600 × 1200
+  config.frame_size = FRAMESIZE_UXGA; //FRAMESIZE_UXGA; // For the OV2640, UXGA means: 1600 × 1200
   // FRAMESIZE_VGA is: 640 × 480
   // FRAMESIZE_QQVGA 160x120 // FRAMESIZE_QVGA 320x240 // FRAMESIZE_HVGA 480x320
 
