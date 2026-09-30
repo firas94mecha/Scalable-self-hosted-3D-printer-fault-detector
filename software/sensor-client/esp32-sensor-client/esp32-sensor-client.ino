@@ -31,6 +31,8 @@ WiFiClient networkClient;
 HTTPClient http;
 constexpr int32_t HTTP_CONNECT_TIMEOUT_MS = 3000;
 constexpr uint16_t HTTP_IO_TIMEOUT_MS = 5000;
+uint32_t tcpConnectionId = 0;
+String url;
 
 enum class RunoutSensorState {
   Unknown,
@@ -71,7 +73,7 @@ const char* tangleStateToProtocol();
 bool sendFilamentMetadata(const FilamentSensorStatus& status, uint32_t frameId);
 bool sendFullData(const FilamentSensorStatus& status, const camera_fb_t* frame, uint32_t frameId);
 String generateBootId();
-String url;
+void setupHTTP(const String& url);
 
 
 void setup() {
@@ -86,10 +88,7 @@ void setup() {
   // construct the URL
   url = "http://" + String(SERVER_HOST) + ":" + String(SERVER_PORT) + String(FRAME_ENDPOINT);
 
-  http.begin(networkClient, url);
-  http.setReuse(true);
-  http.setConnectTimeout(HTTP_CONNECT_TIMEOUT_MS);
-  http.setTimeout(HTTP_IO_TIMEOUT_MS);
+  setupHTTP(url);
 
   bootId =  generateBootId();
   Serial.print("Boot ID: ");
@@ -258,6 +257,14 @@ void setupCamera(){
   Serial.println("Camera initialized successfully!");
   sensor_t *s = esp_camera_sensor_get(); // This returns a pointer to a sensor-control structure.
   // initial sensors are flipped vertically and colors are a bit saturated
+}
+
+void setupHTTP(const String& url){
+  http.begin(networkClient, url);
+  http.setReuse(true);
+  http.setConnectTimeout(HTTP_CONNECT_TIMEOUT_MS);
+  http.setTimeout(HTTP_IO_TIMEOUT_MS);
+  ++tcpConnectionId;
 }
 void captureAndReportFrame(){
   // capturing a frame
@@ -542,8 +549,12 @@ bool sendFullData(
 
     int httpCode = http.POST(frame->buf, frame->len);
 
+
     Serial.print("POST time: ");
     Serial.println(micros() - now0);
+
+    Serial.print("Frame size: ");
+    Serial.println(frame->len);
 
     if (httpCode <= 0) {
 
@@ -553,11 +564,14 @@ bool sendFullData(
         // Serial.println("Persistent connection is no longer usable.");
 
         http.end();
+        delay(100);
+        setupHTTP(url);
         // networkClient.stop();
 
         return false;
     }
-
+    Serial.print("TCP connection ID: ");
+    Serial.println(tcpConnectionId); 
     Serial.print("HTTP status code: ");
     Serial.println(httpCode);
 
