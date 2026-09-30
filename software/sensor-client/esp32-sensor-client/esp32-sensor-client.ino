@@ -18,6 +18,7 @@
 #define BUZZER_PIN 4
 
 
+uint32_t maxFrameNumber = 20;
 // volatile tells the compiler: This variable can change unexpectedly, so always read it from memory.
 volatile unsigned long lastEdgeMicros = 0;
 volatile unsigned long lastValidPulseMicros = 0;
@@ -31,6 +32,7 @@ WiFiClient networkClient;
 HTTPClient http;
 constexpr int32_t HTTP_CONNECT_TIMEOUT_MS = 3000;
 constexpr uint16_t HTTP_IO_TIMEOUT_MS = 5000;
+String url;
 
 enum class RunoutSensorState {
   Unknown,
@@ -71,7 +73,7 @@ const char* tangleStateToProtocol();
 bool sendFilamentMetadata(const FilamentSensorStatus& status, uint32_t frameId);
 bool sendFullData(const FilamentSensorStatus& status, const camera_fb_t* frame, uint32_t frameId);
 String generateBootId();
-String url;
+void setupHTTP(const String& url);
 
 
 void setup() {
@@ -86,10 +88,7 @@ void setup() {
   // construct the URL
   url = "http://" + String(SERVER_HOST) + ":" + String(SERVER_PORT) + String(FRAME_ENDPOINT);
 
-  http.begin(networkClient, url);
-  http.setReuse(true);
-  http.setConnectTimeout(HTTP_CONNECT_TIMEOUT_MS);
-  http.setTimeout(HTTP_IO_TIMEOUT_MS);
+  setupHTTP(url);
 
   bootId =  generateBootId();
   Serial.print("Boot ID: ");
@@ -119,7 +118,7 @@ void loop() {
   unsigned long nowMillis = millis();
 
   static unsigned long lastSendMillis = 0;
-  if (currentFrameId > 50){
+  if (currentFrameId > maxFrameNumber){
     return;
   }
   if (nowMillis - lastSendMillis < 3000){
@@ -258,6 +257,13 @@ void setupCamera(){
   Serial.println("Camera initialized successfully!");
   sensor_t *s = esp_camera_sensor_get(); // This returns a pointer to a sensor-control structure.
   // initial sensors are flipped vertically and colors are a bit saturated
+}
+
+void setupHTTP(const String& url){
+  http.begin(networkClient, url);
+  http.setReuse(true);
+  http.setConnectTimeout(HTTP_CONNECT_TIMEOUT_MS);
+  http.setTimeout(HTTP_IO_TIMEOUT_MS);
 }
 void captureAndReportFrame(){
   // capturing a frame
@@ -426,6 +432,8 @@ void setupWiFi()
     Serial.print(".");
   }
 
+  WiFi.setSleep(false); // very important! otherwise HTTP requests will be late
+
   if (WiFi.status() == WL_CONNECTED)
   {
     Serial.println();
@@ -496,38 +504,6 @@ bool sendFullData(
         return false;
     }
 
-    // Establish HTTP/TCP connection only when there is no usable connection.
-    // if (!networkClient.connected()) {
-
-    //     Serial.println("No persistent TCP connection. Opening one...");
-
-    //     if (http.connected()) {
-    //         http.end();
-    //     }
-
-    //     unsigned long beginStart = micros();
-
-    //     if (!http.begin(networkClient, url)) {
-    //         Serial.println("HTTP setup failed");
-    //         return false;
-    //     }
-
-    //     unsigned long beginTime = micros() - beginStart;
-
-    //     Serial.print("HTTP begin time: ");
-    //     Serial.print(beginTime);
-    //     Serial.println(" us");
-
-    //     http.setReuse(true);
-    //     http.setConnectTimeout(HTTP_CONNECT_TIMEOUT_MS);
-    //     http.setTimeout(HTTP_IO_TIMEOUT_MS);
-
-    //     Serial.println("Persistent HTTP connection initialized");
-    // }
-    // else {
-    //     Serial.println("Reusing existing TCP connection");
-    // }
-
     // Request-specific headers.
     http.addHeader("Content-Type", "image/jpeg");
     http.addHeader("X-Device-ID", DEVICE_ID);
@@ -538,28 +514,24 @@ bool sendFullData(
     http.addHeader("X-Motion-State", motionStateToProtocol(status.motion));
     http.addHeader("X-Tangle-State", tangleStateToProtocol(status.tangle));
 
-    unsigned long now0 = micros();
-
     int httpCode = http.POST(frame->buf, frame->len);
 
-    Serial.print("POST time: ");
-    Serial.println(micros() - now0);
 
     if (httpCode <= 0) {
 
         Serial.print("HTTP transport error: ");
         Serial.println(http.errorToString(httpCode));
 
-        // Serial.println("Persistent connection is no longer usable.");
-
         http.end();
-        // networkClient.stop();
+        delay(100);
+        setupHTTP(url);
 
         return false;
     }
-
     Serial.print("HTTP status code: ");
     Serial.println(httpCode);
 
     return httpCode == HTTP_CODE_OK;
 }
+
+
