@@ -38,7 +38,7 @@ X-Boot-ID
 X-Frame-ID
 X-Capture-Uptime-Ms
 X-Runout-State
-X-Motion-State
+X-Filament-Pulse-Age-Ms
 X-Tangle-State
 Content-Length
 
@@ -47,10 +47,6 @@ Content-Length
 `present`
 `absent`
 
-## Allowed motion states:
-`unknown`
-`moving`
-`stall`
 
 ## Allowed tangle states:
 `unknown`

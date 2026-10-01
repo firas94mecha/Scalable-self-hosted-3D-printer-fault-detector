@@ -5,9 +5,9 @@
 #include <WiFi.h>
 #include <HTTPClient.h>
 
-#define MOTION_POLL_INTERVAL_MS 100 // evaluates the tachometer state every 100 ms
-#define RUNOUT_POLL_INTERVAL_MS 50 // evaluates the run-out state every 50 ms
-#define TIMEOUT_MS 20000 // If no pulse has arrived for more than 20 seconds then there is no feed
+// #define MOTION_POLL_INTERVAL_MS 100 // evaluates the tachometer state every 100 ms
+// #define RUNOUT_POLL_INTERVAL_MS 50 // evaluates the run-out state every 50 ms
+// #define TIMEOUT_MS 20000 // If no pulse has arrived for more than 20 seconds then there is no feed
 #define MIN_PERIOD_US 3000 // A pules period below 3 ms is rejected. corresponds to a frequency above 333 p/s
 #define MAX_PERIOD_US 30000000 // A pulse period greater than 30 seconds is treated as no feed.
 #define FILAMENT_RUNOUT_PIN 14
@@ -22,7 +22,8 @@ uint32_t maxFrameNumber = 20;
 // volatile tells the compiler: This variable can change unexpectedly, so always read it from memory.
 volatile unsigned long lastEdgeMicros = 0;
 volatile unsigned long lastValidPulseMicros = 0;
-volatile unsigned long pulsePeriodMicros = 0;
+// volatile unsigned long pulsePeriodMicros = 0;
+
 String bootId;
 
 camera_fb_t* frame = nullptr;
@@ -39,11 +40,11 @@ enum class RunoutSensorState {
   FilamentPresent,
   FilamentAbsent
 };
-enum class MotionSensorState {
-  Unknown,
-  FilamentMoving,
-  FilamentStopped
-};
+// enum class MotionSensorState {
+//   Unknown,
+//   FilamentMoving,
+//   FilamentStopped
+// };
 enum class TangleSensorState {
   Unknown,
   FilamentNormal,
@@ -52,7 +53,7 @@ enum class TangleSensorState {
 
 struct FilamentSensorStatus{
   RunoutSensorState runout = RunoutSensorState::Unknown;
-  MotionSensorState motion = MotionSensorState::Unknown;
+  uint32_t filamentPulseAgeMs = 0;
   TangleSensorState tangle = TangleSensorState::Unknown;
 };
 
@@ -68,7 +69,7 @@ void getTangleSensorReading();
 void printFilamentStatus();
 void setupWiFi();
 const char* runoutStateToProtocol();
-const char* motionStateToProtocol();
+// const char* motionStateToProtocol();
 const char* tangleStateToProtocol();
 bool sendFilamentMetadata(const FilamentSensorStatus& status, uint32_t frameId);
 bool sendFullData(const FilamentSensorStatus& status, const camera_fb_t* frame, uint32_t frameId);
@@ -359,20 +360,15 @@ void getMotionSensorReading(){
   unsigned long nowMicros = micros();
 
   // If no pulse timestamp exists, treat the sensor as timed out. Otherwise, calculate the time since the latest pulse in milliseconds.
-  unsigned long ageMs = (nowMicros - lastValidPulseMicros) / 1000; //ageMs = lastValidPulseMicros == 0 ? TIMEOUT_MS + 1 : (nowMicros - lastValidPulseMicros) / 1000;
-
-  if (ageMs > TIMEOUT_MS) { // if no pulse arrived the last TIMEOUT_MS then the filament is not moving.
-    filamentStatus.motion = MotionSensorState::FilamentStopped;
-  } else  {
-    filamentStatus.motion = MotionSensorState::FilamentMoving;
-  }
+  filamentStatus.filamentPulseAgeMs =  (nowMicros - lastValidPulseMicros) / 1000;
 }
 
 void printFilamentStatus(){
   Serial.print("filamet run-out sensor reading: ");
   Serial.print(static_cast<int>(filamentStatus.runout));
   Serial.print(" filamet motion sensor reading: ");
-  Serial.println(static_cast<int>(filamentStatus.motion));
+  // Serial.println(static_cast<int>(filamentStatus.motion));
+  Serial.println(filamentStatus.filamentPulseAgeMs);
   Serial.print(" filamet tangle sensor reading: ");
   Serial.println(static_cast<int>(filamentStatus.tangle));
 }
@@ -390,7 +386,7 @@ void tachISR() {
     // Invalid edge: do not update the valid-pulse timestamp.
     return;
   }
-  pulsePeriodMicros = candidatePeriod; // this variable is not important and can be discarded
+  // pulsePeriodMicros = candidatePeriod; // this variable is not important and can be discarded
   lastValidPulseMicros  = now;
   // unsigned long later = micros() - now; // code for checking interrupt execution time
   // Serial.print("interrupt function time: ");
@@ -464,19 +460,19 @@ const char* runoutStateToProtocol(RunoutSensorState state){
   return "unknown";
 }
 
-const char* motionStateToProtocol(MotionSensorState state){
-  switch (state){
-    case MotionSensorState::Unknown:
-      return "unknown";
+// const char* motionStateToProtocol(MotionSensorState state){
+//   switch (state){
+//     case MotionSensorState::Unknown:
+//       return "unknown";
 
-    case MotionSensorState::FilamentMoving:
-      return "moving";
+//     case MotionSensorState::FilamentMoving:
+//       return "moving";
 
-    case MotionSensorState::FilamentStopped:
-      return "stall";
-  }
-  return "unknown";
-}
+//     case MotionSensorState::FilamentStopped:
+//       return "stall";
+//   }
+//   return "unknown";
+// }
 
 const char* tangleStateToProtocol(TangleSensorState state){
   switch (state){
@@ -511,7 +507,7 @@ bool sendFullData(
     http.addHeader("X-Frame-ID", String(frameId));
     http.addHeader("X-Capture-Uptime-Ms", String(capture_up_time_Ms));
     http.addHeader("X-Runout-State", runoutStateToProtocol(status.runout));
-    http.addHeader("X-Motion-State", motionStateToProtocol(status.motion));
+    http.addHeader("X-Filament-Pulse-Age-Ms", String(status.filamentPulseAgeMs));
     http.addHeader("X-Tangle-State", tangleStateToProtocol(status.tangle));
 
     int httpCode = http.POST(frame->buf, frame->len);

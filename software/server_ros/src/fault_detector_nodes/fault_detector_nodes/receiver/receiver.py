@@ -10,12 +10,12 @@ class ReceivedFrame:
     frame_id: int
     capture_uptime_ms: int
     runout_state: str
-    motion_state: str
+    filament_pulse_age_ms: int
     tangle_state: str
     image_bytes: bytes
 
-class HTTPReceiver:
 
+class HTTPReceiver:
     # according to communication contract
     FRAME_ENDPOINT = "/api/v1/frames"
     MAX_IMAGE_BYTES = 1_048_576
@@ -24,11 +24,11 @@ class HTTPReceiver:
         "present",
         "absent",
     }
-    ALLOWED_MOTION_STATES = {
-        "unknown",
-        "moving",
-        "stall"
-    }
+    # ALLOWED_MOTION_STATES = {
+    #     "unknown",
+    #     "moving",
+    #     "stall"
+    # }
     ALLOWED_TANGLE_STATES = {
         "unknown",
         "normal",
@@ -40,7 +40,7 @@ class HTTPReceiver:
         "X-Frame-ID",
         "X-Capture-Uptime-Ms",
         "X-Runout-State",
-        "X-Motion-State",
+        "X-Filament-Pulse-Age-Ms",
         "X-Tangle-State",
     )
     # Basic JPEG validation
@@ -50,13 +50,15 @@ class HTTPReceiver:
 
     def __init__(self, callback=None):
         self.callback = callback
-        self.app = Flask(__name__) # app represents the HTTP application.
+        self.app = Flask(__name__)  # app represents the HTTP application.
 
-        self.app.config["MAX_CONTENT_LENGTH"] = self.MAX_IMAGE_BYTES # Flask provides MAX_CONTENT_LENGTH to limit how much request data it will read;
+        self.app.config[
+            "MAX_CONTENT_LENGTH"] = self.MAX_IMAGE_BYTES  # Flask provides MAX_CONTENT_LENGTH to limit how much request data it will read;
+
         # oversized requests can be rejected as 413 Payload Too Large.
 
-
-        @self.app.post(self.FRAME_ENDPOINT) # The decorator means: When the server receives POST /api/v1/frames, call receive_frame().
+        @self.app.post(
+            self.FRAME_ENDPOINT)  # The decorator means: When the server receives POST /api/v1/frames, call receive_frame().
         def receive_frame():
             # check for missing headers
             missing_headers = [name for name in self.REQUIRED_HEADERS if request.headers.get(name) is None]
@@ -81,13 +83,14 @@ class HTTPReceiver:
             frame_id_text = request.headers.get("X-Frame-ID")
             uptime_text = request.headers.get("X-Capture-Uptime-Ms")
             runout_state = request.headers.get("X-Runout-State")
-            motion_state = request.headers.get("X-Motion-State")
+            filament_pulse_age_ms_text = request.headers.get("X-Filament-Pulse-Age-Ms")
             tangle_state = request.headers.get("X-Tangle-State")
 
             # parse numeric values
             try:
                 frame_id = int(frame_id_text)
                 capture_uptime_ms = int(uptime_text)
+                filament_pulse_age_ms = int(filament_pulse_age_ms_text)
             except ValueError:
                 return {
                     "status": "error",
@@ -107,10 +110,10 @@ class HTTPReceiver:
                     "status": "error",
                     "error": "invalid_runout_state",
                 }, 422
-            if motion_state not in self.ALLOWED_MOTION_STATES:
+            if filament_pulse_age_ms < 0:
                 return {
                     "status": "error",
-                    "error": "invalid_motion_state",
+                    "error": "negative_filament_pulse_age_ms",
                 }, 422
             if tangle_state not in self.ALLOWED_TANGLE_STATES:
                 return {
@@ -118,7 +121,7 @@ class HTTPReceiver:
                     "error": "invalid_tangle_state",
                 }, 422
             # Your filenames may contain the device and boot identifiers, so validate them before using them.
-            
+
             if not self.IDENTIFIER_PATTERN.fullmatch(device_id):
                 return {
                     "status": "error",
@@ -161,8 +164,6 @@ class HTTPReceiver:
                     "error": "content_length_mismatch",
                 }, 400
 
-            
-
             if not image_bytes.startswith(self.JPEG_START):
                 return {
                     "status": "error",
@@ -184,7 +185,7 @@ class HTTPReceiver:
                 frame_id,
                 len(image_bytes),
                 runout_state,
-                motion_state,
+                filament_pulse_age_ms,
                 tangle_state,
                 capture_uptime_ms,
             )
@@ -192,12 +193,13 @@ class HTTPReceiver:
             # frame received device=printer-client-01 boot=a14f92c7
             # frame=127 bytes=42731 runout=present motion=moving tangle=normal
             # uptime_ms=583400
-            
-            received_frame = ReceivedFrame(device_id=device_id, boot_id=boot_id, frame_id=frame_id, capture_uptime_ms=capture_uptime_ms, runout_state=runout_state, motion_state=motion_state,
-            tangle_state=tangle_state, image_bytes=image_bytes)
+
+            received_frame = ReceivedFrame(device_id=device_id, boot_id=boot_id, frame_id=frame_id,
+                                           capture_uptime_ms=capture_uptime_ms, runout_state=runout_state,
+                                           filament_pulse_age_ms=filament_pulse_age_ms,
+                                           tangle_state=tangle_state, image_bytes=image_bytes)
             if self.callback is not None:
                 self.callback(received_frame)
-            
 
             return {
                 "status": "accepted",
@@ -215,9 +217,9 @@ class HTTPReceiver:
                 "error": "image_too_large",
             }, 413
 
-    def error_response(self,error_name: str, status_code: int):
-            """Return one consistent JSON error format."""
-            # TODO
+    def error_response(self, error_name: str, status_code: int):
+        """Return one consistent JSON error format."""
+        # TODO
 
 
 if __name__ == "__main__":

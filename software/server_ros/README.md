@@ -43,7 +43,7 @@ frame_body
 frame_id
 capture_uptime_ms
 runout_state
-motion_state
+filament_pulse_age_ms
 tangle_state
 
 ### `msg/VisionResult`

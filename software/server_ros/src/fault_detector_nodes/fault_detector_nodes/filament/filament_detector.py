@@ -10,12 +10,10 @@ class FilamentDetector:
         self.detect_tangle_flag = True
 
         self.allowed_runout_states = ["unknown", "present", "absent"]
-        self.allowed_motion_states = ["unknown", "moving", "stall"]
         self.allowed_tangle_states = ["unknown", "normal", "tangle"]
+        self.filament_motion_timeout_ms = 15000
 
-
-
-    def get_filament_status(self, runout_state, motion_state, tangle_state):
+    def get_filament_status(self, runout_state, filament_pulse_age_ms, tangle_state):
 
         if self.is_runout_sensor_connected and self.detect_runout_flag:
             if runout_state in self.allowed_runout_states:
@@ -27,13 +25,10 @@ class FilamentDetector:
                 print("this runout state is unsupported!")
 
         if self.is_motion_sensor_connected and self.detect_motion_flag:
-            if motion_state in self.allowed_motion_states:
-                if motion_state == "stall":
-                    stall_detected = True
-                else:
-                    stall_detected = False
+            if filament_pulse_age_ms >= self.filament_motion_timeout_ms:
+                stall_detected = True
             else:
-                print("this motion state is unsupported!")
+                stall_detected = False
 
         if self.is_tangle_sensor_connected and self.detect_tangle_flag:
             if tangle_state in self.allowed_tangle_states:
@@ -43,14 +38,11 @@ class FilamentDetector:
                     tangle_detected = False
             else:
                 print("this tangle state is unsupported!")
-                
-        return runout_detected, stall_detected, tangle_detected
 
-    
+        return runout_detected, stall_detected, tangle_detected
 
 
 if __name__ == "__main__":
-    fill1 = filament_detector()
+    fill1 = FilamentDetector()
     # self.allowed_runout_states = ["unknown", "present", "absent"]
-    # self.allowed_motion_states = ["unknown", "moving", "stall"]
-    fill1.get_filament_status("unknown", "unknown", "unknown")
+    fill1.get_filament_status("unknown", 0, "unknown")
