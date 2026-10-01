@@ -21,10 +21,10 @@ class FilamentMonitorNode(Node):
             return
         self.last_processed_frame = frame_id
         runout_state = msg.runout_state
-        motion_state = msg.motion_state
+        filament_pulse_age_ms = msg.filament_pulse_age_ms
         tangle_state = msg.tangle_state
         
-        runout_detected, stuck_detected, tangle_detected = self.filament_detector.get_filament_status(runout_state, motion_state, tangle_state)
+        runout_detected, stuck_detected, tangle_detected = self.filament_detector.get_filament_status(runout_state, filament_pulse_age_ms, tangle_state)
         
         filament_result = FilamentResult()
         filament_result.frame_id = frame_id

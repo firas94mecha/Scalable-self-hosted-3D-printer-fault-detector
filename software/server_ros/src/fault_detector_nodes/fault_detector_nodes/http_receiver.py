@@ -25,7 +25,7 @@ class HTTPReceiverNode(Node):
         filament_telemetry.frame_id = received_frame.frame_id
         filament_telemetry.capture_uptime_ms = received_frame.capture_uptime_ms
         filament_telemetry.runout_state = received_frame.runout_state
-        filament_telemetry.motion_state = received_frame.motion_state
+        filament_telemetry.filament_pulse_age_ms = received_frame.filament_pulse_age_ms
         filament_telemetry.tangle_state = received_frame.tangle_state
         self.filament_publisher.publish(filament_telemetry)
         
