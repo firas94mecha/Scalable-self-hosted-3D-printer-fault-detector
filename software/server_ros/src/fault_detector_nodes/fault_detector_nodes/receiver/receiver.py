@@ -57,8 +57,7 @@ class HTTPReceiver:
 
         # oversized requests can be rejected as 413 Payload Too Large.
 
-        @self.app.post(
-            self.FRAME_ENDPOINT)  # The decorator means: When the server receives POST /api/v1/frames, call receive_frame().
+        @self.app.post(self.FRAME_ENDPOINT)  # The decorator means: When the server receives POST /api/v1/frames, call receive_frame().
         def receive_frame():
             # check for missing headers
             missing_headers = [name for name in self.REQUIRED_HEADERS if request.headers.get(name) is None]
