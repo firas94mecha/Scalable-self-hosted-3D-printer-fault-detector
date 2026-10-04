@@ -13,6 +13,12 @@ class PrinterMotionDetector():
 
         self.pixel_difference_threshold = 12 # How much must one pixel change before I consider it changed?
         self.changed_fraction_threshold = 0.1 # What fraction of the image must change before I call it motion?
+
+        # self.aruco_dictionary = self._get_aruco_dict()
+        self.aruco_dictionary = cv2.aruco.getPredefinedDictionary(cv2.aruco.DICT_4X4_50)
+        if self.aruco_dictionary is None:
+                    raise RuntimeError("OpenCV ArUco not available (cv2.aruco missing or dictionary invalid).")
+        
            
     def update_buffer(self, frame_body):
         if self.check_jpg(frame_body):
@@ -28,10 +34,6 @@ class PrinterMotionDetector():
         if cv2 is None or np is None:
             raise RuntimeError("Missing deps: opencv/numpy")
 
-        dictionary = self._get_aruco_dict()
-        if dictionary is None:
-            raise RuntimeError("OpenCV ArUco not available (cv2.aruco missing or dictionary invalid).")
-
         aruco_center_list = []
         image_pixels_list = []
         for image_bytes in self.images_buffer:
@@ -42,7 +44,7 @@ class PrinterMotionDetector():
             except Exception: 
                 gray = image_to_check
 
-            corners, ids = self._detect_aruco(gray, dictionary)
+            corners, ids = self._detect_aruco(gray)
             detected, info = self._marker_info(corners, ids)
             if detected:
                 aruco_center_list.append(info["center_px"])
@@ -84,7 +86,7 @@ class PrinterMotionDetector():
         except Exception:  # noqa: BLE001
             return None
 
-    def _detect_aruco(self, gray, dictionary):
+    def _detect_aruco(self, gray):
         """
         Returns (corners, ids) where ids is a python list[int].
         """
@@ -102,9 +104,9 @@ class PrinterMotionDetector():
         # Newer API: ArucoDetector.
         detector = None
         try:
-            if hasattr(aruco, "ArucoDetector") and dictionary is not None:
-                detector = aruco.ArucoDetector(dictionary, params) if params is not None else aruco.ArucoDetector(
-                    dictionary)
+            if hasattr(aruco, "ArucoDetector") and self.aruco_dictionary is not None:
+                detector = aruco.ArucoDetector(self.aruco_dictionary, params) if params is not None else aruco.ArucoDetector(
+                    self.aruco_dictionary)
         except Exception:  # noqa: BLE001
             detector = None
 
@@ -112,7 +114,7 @@ class PrinterMotionDetector():
             if detector is not None:
                 corners, ids, _rejected = detector.detectMarkers(gray)
             else:
-                corners, ids, _rejected = aruco.detectMarkers(gray, dictionary, parameters=params)
+                corners, ids, _rejected = aruco.detectMarkers(gray, self.aruco_dictionary, parameters=params)
         except Exception:  # noqa: BLE001
             return [], []
 

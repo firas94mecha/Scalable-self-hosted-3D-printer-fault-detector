@@ -17,8 +17,16 @@
 #define LED_2_PIN 12
 #define BUZZER_PIN 4
 
+// experiment variables
+inline constexpr char RESULT_ENDPOINT[] = "/api/v1/exp_data"; // "/api/v1/frames";
+constexpr uint32_t maxFrameNumber = 100;
+uint32_t framesIDs[maxFrameNumber]; 
+unsigned long framesAcquiringTimes[maxFrameNumber];
+unsigned long httpPostingTimes[maxFrameNumber]; 
+bool sendResultData(const uint32_t* framesIDs, const unsigned long* framesAcquiringTimes, 
+                    const unsigned long* httpPostingTimes, uint32_t frameCount);
 
-uint32_t maxFrameNumber = 20;
+
 // volatile tells the compiler: This variable can change unexpectedly, so always read it from memory.
 volatile unsigned long lastEdgeMicros = 0;
 volatile unsigned long lastValidPulseMicros = 0;
@@ -116,25 +124,33 @@ void loop() {
     Serial.println("Frame send skipped: Wi-Fi disconnected");
     return;
   }
-  unsigned long nowMillis = millis();
-
-  static unsigned long lastSendMillis = 0;
-  if (currentFrameId > maxFrameNumber){
+  // unsigned long nowMillis = millis();
+  static bool finished = false;
+  static uint32_t arrayIndex = 0;
+  // static unsigned long lastSendMillis = 0;
+  if (currentFrameId > maxFrameNumber && !finished){
+    finished = sendResultData(framesIDs, framesAcquiringTimes, httpPostingTimes, arrayIndex);
     return;
   }
-  if (nowMillis - lastSendMillis < 3000){
+  if (finished){
     return;
   }
+  
+  // if (nowMillis - lastSendMillis < 3000){
+  //   return;
+  // }
   Serial.print("Frame: ");
   Serial.println(currentFrameId);
 
-  lastSendMillis = nowMillis;
+  // lastSendMillis = nowMillis;
 
   getRunoutSensorReading();
   getMotionSensorReading();
   getTangleSensorReading();
 
+  unsigned long captureStart = micros();
   camera_fb_t* frame = esp_camera_fb_get();
+  unsigned long frameCapturingTime = micros() - captureStart;
 
   unsigned long capture_up_time_Ms = millis();
   if (!frame) // check if the pointer to the buffer is empty
@@ -143,8 +159,17 @@ void loop() {
     return;
   }
 
+  unsigned long postStart = micros();
   bool accepted = sendFullData(filamentStatus, frame, currentFrameId, capture_up_time_Ms);
-
+  unsigned long httpPostinTime = micros() - postStart;
+  Serial.print("httpPostinTime: ");
+  Serial.println(httpPostinTime);
+  if (accepted){
+    framesIDs[arrayIndex] = currentFrameId; 
+    framesAcquiringTimes[arrayIndex] = frameCapturingTime;
+    httpPostingTimes[arrayIndex] = httpPostinTime; 
+    ++arrayIndex;
+  }
   esp_camera_fb_return(frame); // Tells the driver: I no longer need this buffer. You may reuse it for another image.
   frame = nullptr;
   ++currentFrameId;
@@ -530,4 +555,55 @@ bool sendFullData(
     return httpCode == HTTP_CODE_OK;
 }
 
+bool sendResultData(const uint32_t* framesIDs, 
+const unsigned long* framesAcquiringTimes, 
+const unsigned long* httpPostingTimes,
+uint32_t frameCount){
+    if (WiFi.status() != WL_CONNECTED) {
+        Serial.println("Wi-Fi disconnected");
+        return false;
+    }
+    String result_url = "http://" + String(SERVER_HOST) + ":" + String(SERVER_PORT) + String(RESULT_ENDPOINT);
+    setupHTTP(result_url);
 
+    String frameIDsText;
+    String frameAcquiringTimesText;
+    String httpPostingTimesText;
+
+    for (uint32_t i = 0; i < frameCount; i++) {
+        if (i > 0) {
+            frameIDsText += " ";
+            frameAcquiringTimesText += " ";
+            httpPostingTimesText += " ";
+        }
+
+        frameIDsText += String(framesIDs[i]);
+        frameAcquiringTimesText += String(framesAcquiringTimes[i]);
+        httpPostingTimesText += String(httpPostingTimes[i]);
+    }
+
+    // Request-specific headers.
+    http.addHeader("X-Frame-IDs", frameIDsText);
+    http.addHeader("X-Experiment-Frame-Times", frameAcquiringTimesText);
+    http.addHeader("X-Experiment-Post-Times", httpPostingTimesText);
+
+
+    int httpCode = http.POST(" ");
+
+
+    if (httpCode <= 0) {
+
+        Serial.print("HTTP transport error: ");
+        Serial.println(http.errorToString(httpCode));
+
+        http.end();
+        delay(100);
+        setupHTTP(url);
+
+        return false;
+    }
+    Serial.print("HTTP status code: ");
+    Serial.println(httpCode);
+
+    return httpCode == HTTP_CODE_OK;
+}
