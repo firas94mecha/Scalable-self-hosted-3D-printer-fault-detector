@@ -273,7 +273,7 @@ void setupCamera(){
   // The AI-Thinker module normally has external PSRAM, 
   //which provides substantially more storage for images than internal ESP32 RAM.
 
-  config.jpeg_quality = 1; // The camera library uses values from 0 to 63, 
+  config.jpeg_quality = 12; // The camera library uses values from 0 to 63, 
   // where: A lower number means higher JPEG quality.
   // The camera library supports: CAMERA_FB_IN_PSRAM, CAMERA_FB_IN_DRAM
 
