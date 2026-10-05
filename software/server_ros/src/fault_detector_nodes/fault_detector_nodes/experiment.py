@@ -11,9 +11,9 @@ from waitress import serve
 from fault_detector_nodes.receiver import HTTPReceiver
 from fault_detector_nodes.vision import spaghetti_detector, PrinterMotionDetector
 
+EXPERIMENT_NAME = '640x480px'
+CAPTURE_DIR = EXPERIMENT_NAME
 
-CAPTURE_DIR = "captures"
-EXPERIMENT_NAME = '120_fov'
 
 # Create detectors once.
 sp_detector = spaghetti_detector()
@@ -131,6 +131,7 @@ class HTTPReceiverExperiment(HTTPReceiver):
             # 5. ArUco detection
             # ---------------------------------------------------------
             start_time = time.perf_counter()
+
             corners, ids = motion_detector._detect_aruco(gray)
         
             detected, info = motion_detector._marker_info(corners, ids)

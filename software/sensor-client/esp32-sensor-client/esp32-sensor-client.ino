@@ -239,9 +239,15 @@ void setupCamera(){
   // because the board does not use a separately controlled reset line.
 
 
-  config.frame_size = FRAMESIZE_UXGA; //FRAMESIZE_UXGA; // For the OV2640, UXGA means: 1600 × 1200
-  // FRAMESIZE_VGA is: 640 × 480
-  // FRAMESIZE_QQVGA 160x120 // FRAMESIZE_QVGA 320x240 // FRAMESIZE_HVGA 480x320
+  config.frame_size = FRAMESIZE_XGA; 
+  //FRAMESIZE_UXGA 1600×1200
+  // FRAMESIZE_SXGA 1280×1024 
+  // FRAMESIZE_XGA 1024×768
+  // FRAMESIZE_SVGA 800×600
+  // FRAMESIZE_VGA 640× 480
+  // FRAMESIZE_HVGA 480×320 
+  // FRAMESIZE_QVGA 320×240 
+  // FRAMESIZE_QQVGA 160×120 
 
   config.pixel_format = PIXFORMAT_JPEG;  // for streaming
   //config.pixel_format = PIXFORMAT_RGB565; // for face detection/recognition
@@ -267,7 +273,7 @@ void setupCamera(){
   // The AI-Thinker module normally has external PSRAM, 
   //which provides substantially more storage for images than internal ESP32 RAM.
 
-  config.jpeg_quality = 12; // The camera library uses values from 0 to 63, 
+  config.jpeg_quality = 1; // The camera library uses values from 0 to 63, 
   // where: A lower number means higher JPEG quality.
   // The camera library supports: CAMERA_FB_IN_PSRAM, CAMERA_FB_IN_DRAM
 
