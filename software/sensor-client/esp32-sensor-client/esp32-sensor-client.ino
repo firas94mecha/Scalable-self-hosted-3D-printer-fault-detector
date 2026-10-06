@@ -25,12 +25,15 @@ unsigned long framesAcquiringTimes[maxFrameNumber];
 unsigned long httpPostingTimes[maxFrameNumber]; 
 bool sendResultData(const uint32_t* framesIDs, const unsigned long* framesAcquiringTimes, 
                     const unsigned long* httpPostingTimes, uint32_t frameCount);
+const uint32_t ET[] = {400, 300, 200, 100};
+const uint32_t gain[] = {1, 2, 3, 4};
+uint32_t ET_counter = 0;
+uint32_t gain_counter = 0;
 
 
 // volatile tells the compiler: This variable can change unexpectedly, so always read it from memory.
 volatile unsigned long lastEdgeMicros = 0;
 volatile unsigned long lastValidPulseMicros = 0;
-// volatile unsigned long pulsePeriodMicros = 0;
 
 String bootId;
 
@@ -48,11 +51,7 @@ enum class RunoutSensorState {
   FilamentPresent,
   FilamentAbsent
 };
-// enum class MotionSensorState {
-//   Unknown,
-//   FilamentMoving,
-//   FilamentStopped
-// };
+
 enum class TangleSensorState {
   Unknown,
   FilamentNormal,
@@ -77,7 +76,6 @@ void getTangleSensorReading();
 void printFilamentStatus();
 void setupWiFi();
 const char* runoutStateToProtocol();
-// const char* motionStateToProtocol();
 const char* tangleStateToProtocol();
 bool sendFilamentMetadata(const FilamentSensorStatus& status, uint32_t frameId);
 bool sendFullData(const FilamentSensorStatus& status, const camera_fb_t* frame, uint32_t frameId);
@@ -124,7 +122,7 @@ void loop() {
     Serial.println("Frame send skipped: Wi-Fi disconnected");
     return;
   }
-  // unsigned long nowMillis = millis();
+  unsigned long nowMillis = millis();
   static bool finished = false;
   static uint32_t arrayIndex = 0;
   // static unsigned long lastSendMillis = 0;
@@ -134,6 +132,16 @@ void loop() {
   }
   if (finished){
     return;
+  }
+
+  for (int warmup = 0; warmup < 5; ++warmup) {
+    camera_fb_t *frame = esp_camera_fb_get();
+
+    if (frame) {
+        esp_camera_fb_return(frame);
+    }
+
+    delay(200);
   }
   
   // if (nowMillis - lastSendMillis < 3000){
@@ -170,21 +178,21 @@ void loop() {
     httpPostingTimes[arrayIndex] = httpPostinTime; 
     ++arrayIndex;
   }
+  
+  
   esp_camera_fb_return(frame); // Tells the driver: I no longer need this buffer. You may reuse it for another image.
   frame = nullptr;
   ++currentFrameId;
 }
 
-String generateBootId()
-{
-    uint32_t a = esp_random();
-    uint32_t b = esp_random();
+String generateBootId(){
+  uint32_t a = esp_random();
+  uint32_t b = esp_random();
 
-    char id[17];
-    snprintf(id, sizeof(id), "%08X%08X", a, b);
-
-    
-    return String(id);
+  char id[17];
+  snprintf(id, sizeof(id), "%08X%08X", a, b);
+  
+  return String(id);
 }
 
 void setupCamera(){
