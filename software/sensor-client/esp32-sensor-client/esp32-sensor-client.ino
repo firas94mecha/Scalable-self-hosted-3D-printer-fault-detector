@@ -112,12 +112,11 @@ void setup() {
   delay(1000);
 
   sensor_t *s = esp_camera_sensor_get();
-  s->set_exposure_ctrl(s, 0);
-  s->set_gain_ctrl(s, 0);
+  s->set_exposure_ctrl(s, 1);
+  s->set_gain_ctrl(s, 1);
   s->set_aec_value(s, et); 
-  s->set_agc_gain(s, gain); 
-  Serial.print("ET: ");
-  Serial.println(et); 
+  // s->set_agc_gain(s, gain); 
+ 
   for (int warmup = 0; warmup < 5; ++warmup) {
     camera_fb_t *frame = esp_camera_fb_get();
 
