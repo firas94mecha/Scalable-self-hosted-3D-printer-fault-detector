@@ -11,7 +11,7 @@ from waitress import serve
 from fault_detector_nodes.receiver import HTTPReceiver
 from fault_detector_nodes.vision import spaghetti_detector, PrinterMotionDetector
 
-EXPERIMENT_NAME = 'et_50_gain_8'
+EXPERIMENT_NAME = 'et_600_top_view_white_spaghetti'
 CAPTURE_DIR = EXPERIMENT_NAME
 
 

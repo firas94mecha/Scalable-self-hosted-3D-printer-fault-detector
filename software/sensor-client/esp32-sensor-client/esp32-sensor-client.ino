@@ -25,7 +25,7 @@ unsigned long framesAcquiringTimes[maxFrameNumber];
 unsigned long httpPostingTimes[maxFrameNumber]; 
 bool sendResultData(const uint32_t* framesIDs, const unsigned long* framesAcquiringTimes, 
                     const unsigned long* httpPostingTimes, uint32_t frameCount);
-const uint32_t et = 50; //{400, 300, 200, 100};
+const uint32_t et = 600; //{400, 300, 200, 100};
 const uint32_t gain = 8; //{1, 2, 3, 4};
 
 
@@ -107,13 +107,13 @@ void setup() {
   attachInterrupt(digitalPinToInterrupt(FILAMENT_MOTION_PIN), tachISR, RISING);
 
   setupCamera();
-  digitalWrite(LED_1_PIN, HIGH);
-  digitalWrite(LED_2_PIN, HIGH);
+  digitalWrite(LED_1_PIN, LOW);
+  digitalWrite(LED_2_PIN, LOW);
   delay(1000);
 
   sensor_t *s = esp_camera_sensor_get();
-  s->set_exposure_ctrl(s, 1);
-  s->set_gain_ctrl(s, 1);
+  s->set_exposure_ctrl(s, 0);
+  // s->set_gain_ctrl(s, 1);
   s->set_aec_value(s, et); 
   // s->set_agc_gain(s, gain); 
  
