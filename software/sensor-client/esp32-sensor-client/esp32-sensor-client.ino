@@ -25,8 +25,8 @@ unsigned long framesAcquiringTimes[maxFrameNumber];
 unsigned long httpPostingTimes[maxFrameNumber]; 
 bool sendResultData(const uint32_t* framesIDs, const unsigned long* framesAcquiringTimes, 
                     const unsigned long* httpPostingTimes, uint32_t frameCount);
-const uint32_t et = 600; //{400, 300, 200, 100};
-const uint32_t gain = 8; //{1, 2, 3, 4};
+const uint32_t et = 500; //{400, 300, 200, 100};
+const uint32_t gain = 0; //{1, 2, 3, 4};
 
 
 // volatile tells the compiler: This variable can change unexpectedly, so always read it from memory.
@@ -113,9 +113,9 @@ void setup() {
 
   sensor_t *s = esp_camera_sensor_get();
   s->set_exposure_ctrl(s, 0);
-  // s->set_gain_ctrl(s, 1);
+  s->set_gain_ctrl(s, 0);
   s->set_aec_value(s, et); 
-  // s->set_agc_gain(s, gain); 
+  s->set_agc_gain(s, gain); 
  
   for (int warmup = 0; warmup < 5; ++warmup) {
     camera_fb_t *frame = esp_camera_fb_get();
