@@ -19,14 +19,14 @@
 
 // experiment variables
 inline constexpr char RESULT_ENDPOINT[] = "/api/v1/exp_data"; // "/api/v1/frames";
-constexpr uint32_t maxFrameNumber = 100;
+constexpr uint32_t maxFrameNumber = 500;
 uint32_t framesIDs[maxFrameNumber]; 
 unsigned long framesAcquiringTimes[maxFrameNumber];
 unsigned long httpPostingTimes[maxFrameNumber]; 
 bool sendResultData(const uint32_t* framesIDs, const unsigned long* framesAcquiringTimes, 
                     const unsigned long* httpPostingTimes, uint32_t frameCount);
-const uint32_t et = 600; //{400, 300, 200, 100};
-const uint32_t gain = 0; //{1, 2, 3, 4};
+// const uint32_t et = 600; //{400, 300, 200, 100};
+// const uint32_t gain = 0; //{1, 2, 3, 4};
 
 
 // volatile tells the compiler: This variable can change unexpectedly, so always read it from memory.
@@ -79,6 +79,88 @@ bool sendFilamentMetadata(const FilamentSensorStatus& status, uint32_t frameId);
 bool sendFullData(const FilamentSensorStatus& status, const camera_fb_t* frame, uint32_t frameId);
 String generateBootId();
 void setupHTTP(const String& url);
+
+// struct CameraState {
+//     uint16_t aecValue;
+
+//     uint8_t gainReg;
+
+//     uint8_t wbCC;
+//     uint8_t wbCD;
+//     uint8_t wbCE;
+
+//     bool aecAuto;
+//     bool agcAuto;
+//     bool awbAuto;
+//     bool awbGainEnabled;
+// };
+
+// CameraState readCameraState()
+// {
+//     sensor_t *s = esp_camera_sensor_get();
+
+//     CameraState state{};
+
+//     // -------------------------
+//     // Exposure
+//     // -------------------------
+
+//     uint8_t reg45 =
+//         s->get_reg(s, 0x0145, 0xFF);
+
+//     uint8_t aec =
+//         s->get_reg(s, 0x0110, 0xFF);
+
+//     uint8_t reg04 =
+//         s->get_reg(s, 0x0104, 0xFF);
+
+//     state.aecValue =
+//         ((uint16_t)(reg45 & 0x3F) << 10) |
+//         ((uint16_t)aec << 2) |
+//         (reg04 & 0x03);
+
+//     // -------------------------
+//     // Gain
+//     // -------------------------
+
+//     state.gainReg =
+//         s->get_reg(s, 0x0100, 0xFF);
+
+//     // -------------------------
+//     // White balance registers
+//     // DSP bank
+//     // -------------------------
+
+//     state.wbCC =
+//         s->get_reg(s, 0x00CC, 0xFF);
+
+//     state.wbCD =
+//         s->get_reg(s, 0x00CD, 0xFF);
+
+//     state.wbCE =
+//         s->get_reg(s, 0x00CE, 0xFF);
+
+//     // -------------------------
+//     // Auto-control status
+//     // -------------------------
+
+//     uint8_t com8 =
+//         s->get_reg(s, 0x0113, 0xFF);
+
+//     uint8_t ctrl1 =
+//         s->get_reg(s, 0x00C3, 0xFF);
+
+//     state.aecAuto = (com8 & 0x01) != 0;
+//     state.agcAuto = (com8 & 0x04) != 0;
+
+//     state.awbAuto =
+//         (ctrl1 & 0x08) != 0;
+
+//     state.awbGainEnabled =
+//         (ctrl1 & 0x04) != 0;
+
+//     return state;
+// }
 
 
 void setup() {
@@ -176,14 +258,29 @@ void loop() {
   unsigned long postStart = micros();
   bool accepted = sendFullData(filamentStatus, frame, currentFrameId, capture_up_time_Ms);
   unsigned long httpPostinTime = micros() - postStart;
-  Serial.print("httpPostinTime: ");
-  Serial.println(httpPostinTime);
+  // Serial.print("httpPostinTime: ");
+  // Serial.println(httpPostinTime);
   if (accepted){
     framesIDs[arrayIndex] = currentFrameId; 
     framesAcquiringTimes[arrayIndex] = frameCapturingTime;
     httpPostingTimes[arrayIndex] = httpPostinTime; 
     ++arrayIndex;
   }
+  // CameraState cameraState = readCameraState();
+
+  // Serial.printf(
+  //     "AEC=%u, GAIN_REG=0x%02X, "
+  //     "WB_CC=0x%02X, WB_CD=0x%02X, WB_CE=0x%02X, "
+  //     "AEC_AUTO=%d, AGC_AUTO=%d, AWB_AUTO=%d\n",
+  //     cameraState.aecValue,
+  //     cameraState.gainReg,
+  //     cameraState.wbCC,
+  //     cameraState.wbCD,
+  //     cameraState.wbCE,
+  //     cameraState.aecAuto,
+  //     cameraState.agcAuto,
+  //     cameraState.awbAuto
+  // );
   
   
   esp_camera_fb_return(frame); // Tells the driver: I no longer need this buffer. You may reuse it for another image.
@@ -569,8 +666,8 @@ bool sendFullData(
 
         return false;
     }
-    Serial.print("HTTP status code: ");
-    Serial.println(httpCode);
+    // Serial.print("HTTP status code: ");
+    // Serial.println(httpCode);
 
     return httpCode == HTTP_CODE_OK;
 }
@@ -627,3 +724,4 @@ uint32_t frameCount){
 
     return httpCode == HTTP_CODE_OK;
 }
+
