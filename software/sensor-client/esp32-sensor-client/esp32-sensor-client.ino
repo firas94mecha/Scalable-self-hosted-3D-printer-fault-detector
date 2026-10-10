@@ -117,14 +117,14 @@ void setup() {
   // s->set_aec_value(s, et); 
   // s->set_agc_gain(s, gain); 
  
-  for (int warmup = 0; warmup < 5; ++warmup) {
+  for (int warmup = 0; warmup < 25; ++warmup) {
     camera_fb_t *frame = esp_camera_fb_get();
 
     if (frame) {
         esp_camera_fb_return(frame);
     }
 
-    delay(200);
+    delay(50);
   }  
 }
 
