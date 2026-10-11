@@ -16,8 +16,8 @@ class PrinterMotionDetector():
 
         # self.aruco_dictionary = self._get_aruco_dict()
         # self.aruco_dictionary = cv2.aruco.getPredefinedDictionary(cv2.aruco.DICT_4X4_50)
-        if self.aruco_dictionary is None:
-            raise RuntimeError("OpenCV ArUco not available (cv2.aruco missing or dictionary invalid).")
+        # if self.aruco_dictionary is None:
+        #     raise RuntimeError("OpenCV ArUco not available (cv2.aruco missing or dictionary invalid).")
         
            
     def update_buffer(self, frame_body):
