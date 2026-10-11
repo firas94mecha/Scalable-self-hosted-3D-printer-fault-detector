@@ -18,13 +18,13 @@
 #define BUZZER_PIN 4
 
 // experiment variables
-inline constexpr char RESULT_ENDPOINT[] = "/api/v1/exp_data"; // "/api/v1/frames";
-constexpr uint32_t maxFrameNumber = 500;
-uint32_t framesIDs[maxFrameNumber]; 
-unsigned long framesAcquiringTimes[maxFrameNumber];
-unsigned long httpPostingTimes[maxFrameNumber]; 
-bool sendResultData(const uint32_t* framesIDs, const unsigned long* framesAcquiringTimes, 
-                    const unsigned long* httpPostingTimes, uint32_t frameCount);
+// inline constexpr char RESULT_ENDPOINT[] = "/api/v1/exp_data"; // "/api/v1/frames";
+// constexpr uint32_t maxFrameNumber = 500;
+// uint32_t framesIDs[maxFrameNumber]; 
+// unsigned long framesAcquiringTimes[maxFrameNumber];
+// unsigned long httpPostingTimes[maxFrameNumber]; 
+// bool sendResultData(const uint32_t* framesIDs, const unsigned long* framesAcquiringTimes, 
+//                     const unsigned long* httpPostingTimes, uint32_t frameCount);
 // const uint32_t et = 600; //{400, 300, 200, 100};
 // const uint32_t gain = 0; //{1, 2, 3, 4};
 
@@ -32,6 +32,10 @@ bool sendResultData(const uint32_t* framesIDs, const unsigned long* framesAcquir
 // volatile tells the compiler: This variable can change unexpectedly, so always read it from memory.
 volatile unsigned long lastEdgeMicros = 0;
 volatile unsigned long lastValidPulseMicros = 0;
+
+unsigned long capture_up_time_Ms = 0;
+uint32_t lastSendMillis = 0;
+constexpr uint32_t POST_EVERY_MS = 3000;
 
 String bootId;
 
@@ -76,91 +80,9 @@ void setupWiFi();
 const char* runoutStateToProtocol();
 const char* tangleStateToProtocol();
 bool sendFilamentMetadata(const FilamentSensorStatus& status, uint32_t frameId);
-bool sendFullData(const FilamentSensorStatus& status, const camera_fb_t* frame, uint32_t frameId);
+bool sendFullData(const FilamentSensorStatus& status, const camera_fb_t* frame, uint32_t frameId, unsigned long capture_up_time_Ms);
 String generateBootId();
 void setupHTTP(const String& url);
-
-// struct CameraState {
-//     uint16_t aecValue;
-
-//     uint8_t gainReg;
-
-//     uint8_t wbCC;
-//     uint8_t wbCD;
-//     uint8_t wbCE;
-
-//     bool aecAuto;
-//     bool agcAuto;
-//     bool awbAuto;
-//     bool awbGainEnabled;
-// };
-
-// CameraState readCameraState()
-// {
-//     sensor_t *s = esp_camera_sensor_get();
-
-//     CameraState state{};
-
-//     // -------------------------
-//     // Exposure
-//     // -------------------------
-
-//     uint8_t reg45 =
-//         s->get_reg(s, 0x0145, 0xFF);
-
-//     uint8_t aec =
-//         s->get_reg(s, 0x0110, 0xFF);
-
-//     uint8_t reg04 =
-//         s->get_reg(s, 0x0104, 0xFF);
-
-//     state.aecValue =
-//         ((uint16_t)(reg45 & 0x3F) << 10) |
-//         ((uint16_t)aec << 2) |
-//         (reg04 & 0x03);
-
-//     // -------------------------
-//     // Gain
-//     // -------------------------
-
-//     state.gainReg =
-//         s->get_reg(s, 0x0100, 0xFF);
-
-//     // -------------------------
-//     // White balance registers
-//     // DSP bank
-//     // -------------------------
-
-//     state.wbCC =
-//         s->get_reg(s, 0x00CC, 0xFF);
-
-//     state.wbCD =
-//         s->get_reg(s, 0x00CD, 0xFF);
-
-//     state.wbCE =
-//         s->get_reg(s, 0x00CE, 0xFF);
-
-//     // -------------------------
-//     // Auto-control status
-//     // -------------------------
-
-//     uint8_t com8 =
-//         s->get_reg(s, 0x0113, 0xFF);
-
-//     uint8_t ctrl1 =
-//         s->get_reg(s, 0x00C3, 0xFF);
-
-//     state.aecAuto = (com8 & 0x01) != 0;
-//     state.agcAuto = (com8 & 0x04) != 0;
-
-//     state.awbAuto =
-//         (ctrl1 & 0x08) != 0;
-
-//     state.awbGainEnabled =
-//         (ctrl1 & 0x04) != 0;
-
-//     return state;
-// }
 
 
 void setup() {
@@ -193,21 +115,17 @@ void setup() {
   digitalWrite(LED_2_PIN, LOW);
   delay(1000);
 
-  // sensor_t *s = esp_camera_sensor_get();
-  // s->set_exposure_ctrl(s, 0);
-  // s->set_gain_ctrl(s, 0);
-  // s->set_aec_value(s, et); 
-  // s->set_agc_gain(s, gain); 
  
-  for (int warmup = 0; warmup < 25; ++warmup) {
-    camera_fb_t *frame = esp_camera_fb_get();
+  for (int warmup = 0; warmup < 30; ++warmup) {
+    frame = esp_camera_fb_get();
 
     if (frame) {
         esp_camera_fb_return(frame);
     }
 
-    delay(50);
+    delay(100);
   }  
+  lastSendMillis = millis();
 }
 
 
@@ -217,75 +135,37 @@ void loop() {
     Serial.print("WiFi status code: ");
     Serial.println(WiFi.status());
     Serial.println("Frame send skipped: Wi-Fi disconnected");
-    return;
-  }
-  unsigned long nowMillis = millis();
-  static bool finished = false;
-  static uint32_t arrayIndex = 0;
-  // static unsigned long lastSendMillis = 0;
-  if (currentFrameId > maxFrameNumber && !finished){
-    finished = sendResultData(framesIDs, framesAcquiringTimes, httpPostingTimes, arrayIndex);
-    return;
-  }
-  if (finished){
+    setupWiFi();
     return;
   }
 
-  
-  // if (nowMillis - lastSendMillis < 3000){
-  //   return;
-  // }
-  Serial.print("Frame: ");
-  Serial.println(currentFrameId);
+  if (millis() - lastSendMillis >= POST_EVERY_MS){
+    
+    lastSendMillis = millis();
 
-  // lastSendMillis = nowMillis;
+    getRunoutSensorReading();
+    getMotionSensorReading();
+    getTangleSensorReading();
 
-  getRunoutSensorReading();
-  getMotionSensorReading();
-  getTangleSensorReading();
+    // unsigned long captureStart = micros();
+    frame = esp_camera_fb_get();
+    // unsigned long frameCapturingTime = micros() - captureStart;
 
-  unsigned long captureStart = micros();
-  camera_fb_t* frame = esp_camera_fb_get();
-  unsigned long frameCapturingTime = micros() - captureStart;
+    capture_up_time_Ms = millis();
+    if (!frame) // check if the pointer to the buffer is empty
+    {
+      Serial.println("Frame capture failed");
+      return;
+    }
 
-  unsigned long capture_up_time_Ms = millis();
-  if (!frame) // check if the pointer to the buffer is empty
-  {
-    Serial.println("Frame capture failed");
-    return;
-  }
+    bool accepted = sendFullData(filamentStatus, frame, currentFrameId, capture_up_time_Ms);
 
-  unsigned long postStart = micros();
-  bool accepted = sendFullData(filamentStatus, frame, currentFrameId, capture_up_time_Ms);
-  unsigned long httpPostinTime = micros() - postStart;
-  // Serial.print("httpPostinTime: ");
-  // Serial.println(httpPostinTime);
-  if (accepted){
-    framesIDs[arrayIndex] = currentFrameId; 
-    framesAcquiringTimes[arrayIndex] = frameCapturingTime;
-    httpPostingTimes[arrayIndex] = httpPostinTime; 
-    ++arrayIndex;
-  }
-  // CameraState cameraState = readCameraState();
-
-  // Serial.printf(
-  //     "AEC=%u, GAIN_REG=0x%02X, "
-  //     "WB_CC=0x%02X, WB_CD=0x%02X, WB_CE=0x%02X, "
-  //     "AEC_AUTO=%d, AGC_AUTO=%d, AWB_AUTO=%d\n",
-  //     cameraState.aecValue,
-  //     cameraState.gainReg,
-  //     cameraState.wbCC,
-  //     cameraState.wbCD,
-  //     cameraState.wbCE,
-  //     cameraState.aecAuto,
-  //     cameraState.agcAuto,
-  //     cameraState.awbAuto
-  // );
-  
-  
-  esp_camera_fb_return(frame); // Tells the driver: I no longer need this buffer. You may reuse it for another image.
-  frame = nullptr;
-  ++currentFrameId;
+    esp_camera_fb_return(frame); // Tells the driver: I no longer need this buffer. You may reuse it for another image.
+    frame = nullptr;
+    Serial.print("Frame returned at: ");
+    Serial.println(millis());
+    ++currentFrameId;
+  } 
 }
 
 String generateBootId(){
@@ -602,19 +482,6 @@ const char* runoutStateToProtocol(RunoutSensorState state){
   return "unknown";
 }
 
-// const char* motionStateToProtocol(MotionSensorState state){
-//   switch (state){
-//     case MotionSensorState::Unknown:
-//       return "unknown";
-
-//     case MotionSensorState::FilamentMoving:
-//       return "moving";
-
-//     case MotionSensorState::FilamentStopped:
-//       return "stall";
-//   }
-//   return "unknown";
-// }
 
 const char* tangleStateToProtocol(TangleSensorState state){
   switch (state){
@@ -666,62 +533,8 @@ bool sendFullData(
 
         return false;
     }
-    // Serial.print("HTTP status code: ");
-    // Serial.println(httpCode);
 
     return httpCode == HTTP_CODE_OK;
 }
 
-bool sendResultData(const uint32_t* framesIDs, 
-const unsigned long* framesAcquiringTimes, 
-const unsigned long* httpPostingTimes,
-uint32_t frameCount){
-    if (WiFi.status() != WL_CONNECTED) {
-        Serial.println("Wi-Fi disconnected");
-        return false;
-    }
-    String result_url = "http://" + String(SERVER_HOST) + ":" + String(SERVER_PORT) + String(RESULT_ENDPOINT);
-    setupHTTP(result_url);
-
-    String frameIDsText;
-    String frameAcquiringTimesText;
-    String httpPostingTimesText;
-
-    for (uint32_t i = 0; i < frameCount; i++) {
-        if (i > 0) {
-            frameIDsText += " ";
-            frameAcquiringTimesText += " ";
-            httpPostingTimesText += " ";
-        }
-
-        frameIDsText += String(framesIDs[i]);
-        frameAcquiringTimesText += String(framesAcquiringTimes[i]);
-        httpPostingTimesText += String(httpPostingTimes[i]);
-    }
-
-    // Request-specific headers.
-    http.addHeader("X-Frame-IDs", frameIDsText);
-    http.addHeader("X-Experiment-Frame-Times", frameAcquiringTimesText);
-    http.addHeader("X-Experiment-Post-Times", httpPostingTimesText);
-
-
-    int httpCode = http.POST(" ");
-
-
-    if (httpCode <= 0) {
-
-        Serial.print("HTTP transport error: ");
-        Serial.println(http.errorToString(httpCode));
-
-        http.end();
-        delay(100);
-        setupHTTP(url);
-
-        return false;
-    }
-    Serial.print("HTTP status code: ");
-    Serial.println(httpCode);
-
-    return httpCode == HTTP_CODE_OK;
-}
 

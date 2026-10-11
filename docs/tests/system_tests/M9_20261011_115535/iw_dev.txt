@@ -1,0 +1,12 @@
+phy#0
+	Interface wlan_test0
+		ifindex 3
+		wdev 0x1
+		addr 02:00:00:00:00:01
+		ssid TEST_NETWORK
+		type AP
+		channel 6 (2437 MHz), width: 20 MHz, center1: 2437 MHz
+		txpower 20.00 dBm
+		multicast TXQ:
+			qsz-byt	qsz-pkt	flows	drops	marks	overlmt	hashcol	tx-bytes	tx-packets
+			0	0	1064	0	0	0	0	1232526		2072

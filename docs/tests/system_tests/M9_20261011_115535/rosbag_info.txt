@@ -1,0 +1,19 @@
+
+Files:             rosbag_0.mcap
+Bag size:          35.9 MiB
+Storage id:        mcap
+ROS Distro:        jazzy
+Duration:          3367.442111184s
+Start:             Oct 11 2026 12:31:17.991258898 (1791711077.991258898)
+End:               Oct 11 2026 13:27:25.433370082 (1791714445.433370082)
+Messages:          4653
+Topic information: Topic: /events/write_split | Type: rosbag2_interfaces/msg/WriteSplitEvent | Count: 0 | Serialization Format: cdr
+                   Topic: /parameter_events | Type: rcl_interfaces/msg/ParameterEvent | Count: 0 | Serialization Format: cdr
+                   Topic: /printer1/fault/event | Type: fault_detector_interfaces/msg/FaultEvent | Count: 758 | Serialization Format: cdr
+                   Topic: /printer1/filament/result | Type: fault_detector_interfaces/msg/FilamentResult | Count: 970 | Serialization Format: cdr
+                   Topic: /printer1/filament/telemetry | Type: fault_detector_interfaces/msg/FilamentTelemetry | Count: 970 | Serialization Format: cdr
+                   Topic: /printer1/image/compressed | Type: fault_detector_interfaces/msg/CompressedImage | Count: 970 | Serialization Format: cdr
+                   Topic: /printer1/vision/result | Type: fault_detector_interfaces/msg/VisionResult | Count: 970 | Serialization Format: cdr
+                   Topic: /rosout | Type: rcl_interfaces/msg/Log | Count: 15 | Serialization Format: cdr
+Service:           0
+Service information: 

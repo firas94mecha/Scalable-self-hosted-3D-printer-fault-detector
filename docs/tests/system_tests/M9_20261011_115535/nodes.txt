@@ -1,0 +1,5 @@
+/printer1/fault_manager
+/printer1/filament_monitor
+/printer1/http_receiver
+/printer1/printer_motion_detector
+/printer1/vision_detector
