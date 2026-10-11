@@ -1,0 +1,7 @@
+/parameter_events [rcl_interfaces/msg/ParameterEvent]
+/printer1/fault/event [fault_detector_interfaces/msg/FaultEvent]
+/printer1/filament/result [fault_detector_interfaces/msg/FilamentResult]
+/printer1/filament/telemetry [fault_detector_interfaces/msg/FilamentTelemetry]
+/printer1/image/compressed [fault_detector_interfaces/msg/CompressedImage]
+/printer1/vision/result [fault_detector_interfaces/msg/VisionResult]
+/rosout [rcl_interfaces/msg/Log]

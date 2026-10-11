@@ -1,0 +1,19 @@
+stdin is not a terminal device. Keyboard handling disabled.[INFO] [1791711077.984009043] [rosbag2_recorder]: Press SPACE for pausing/resuming
+[INFO] [1791711077.984038839] [rosbag2_recorder]: Event publisher thread: Started
+[INFO] [1791711077.989045100] [rosbag2_recorder]: Starting recording to '/home/test-user/Fault-Detector/docs/tests/system_tests/20261011_115535/rosbag'
+[INFO] [1791711077.991346894] [rosbag2_recorder]: Subscribed to topic '/rosout'
+[INFO] [1791711077.991965635] [rosbag2_recorder]: Subscribed to topic '/events/write_split'
+[INFO] [1791711077.992092134] [rosbag2_recorder]: Listening for topics...
+[INFO] [1791711077.992114366] [rosbag2_recorder]: Recording...
+[INFO] [1791711077.992174320] [rosbag2_recorder]: Topics discovery started.
+[INFO] [1791711078.086729119] [rosbag2_recorder]: Subscribed to topic '/parameter_events'
+[INFO] [1791711078.090404933] [rosbag2_recorder]: Subscribed to topic '/printer1/filament/result'
+[INFO] [1791711078.093090734] [rosbag2_recorder]: Subscribed to topic '/printer1/vision/result'
+[INFO] [1791711078.095222748] [rosbag2_recorder]: Subscribed to topic '/printer1/fault/event'
+[INFO] [1791711078.096583783] [rosbag2_recorder]: Subscribed to topic '/printer1/filament/telemetry'
+[INFO] [1791711078.097861109] [rosbag2_recorder]: Subscribed to topic '/printer1/image/compressed'
+[INFO] [1791714445.433259272] [rosbag2_recorder]: Topics discovery stopped.
+[INFO] [1791714445.433490360] [rosbag2_recorder]: Pausing recording.
+[INFO] [1791714445.433556926] [rosbag2_cpp]: Writing remaining messages from cache to the bag. It may take a while
+[INFO] [1791714445.442275644] [rosbag2_recorder]: Recording stopped
+[INFO] [1791714445.443182562] [rosbag2_recorder]: Event publisher thread: Exited
