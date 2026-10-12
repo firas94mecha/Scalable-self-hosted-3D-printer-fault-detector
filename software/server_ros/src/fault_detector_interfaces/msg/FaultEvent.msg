@@ -1,5 +1,5 @@
 string device_id
-bool spaghetti_detected
-bool runout_detected
-bool tangle_detected
-bool stuck_detected
+uint64 frame_id
+string fault_type
+bool active
+

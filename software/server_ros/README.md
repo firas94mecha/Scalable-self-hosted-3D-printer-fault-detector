@@ -42,9 +42,9 @@ frame_body
 ### `msg/FilamentTelemetry`
 frame_id
 capture_uptime_ms
-runout_state
+runout_sensor_activated
 filament_pulse_age_ms
-tangle_state
+tangle_sensor_activated
 
 ### `msg/VisionResult`
 frame_id
@@ -54,9 +54,9 @@ detection_valid
 ### `msg/FilamentResult`
 frame_id
 capture_uptime_ms
-filament_runout_detected
-filament_stuck_detected
-filament_tangle_detected
+filament_runout_flag_raised
+filament_stuck_flag_raised
+filament_tangle_flag_raised
 
 ### `srv/PrinterMotion`
 request:
@@ -66,10 +66,9 @@ printer_is_moving (true/false)
 
 ### `msg/FaultEvent`
 device_id
-spaghetti_detected
-runout_detected
-tangle_detected
-stuck_detected
+frame_id
+fault_type
+active
 
 ## Node Responsibilities
 
