@@ -3,7 +3,7 @@ from pathlib import Path
 import numpy as np
 import cv2
 
-class spaghetti_detector:
+class SpaghettiDetector:
     def __init__(self):
         self.model = YOLO(str(Path(__file__).parent / 'best.pt'))
         self.JPEG_START = b"\xFF\xD8"

@@ -1,5 +1,5 @@
 uint64 frame_id
 uint64 capture_uptime_ms
-bool filament_runout_detected
-bool filament_stuck_detected
-bool filament_tangle_detected
+bool filament_runout_flag_raised
+bool filament_stuck_flag_raised
+bool filament_tangle_flag_raised

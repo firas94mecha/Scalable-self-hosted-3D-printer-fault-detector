@@ -1,0 +1,7 @@
+/parameter_events
+/printer1/fault/event
+/printer1/filament/result
+/printer1/filament/telemetry
+/printer1/image/compressed
+/printer1/vision/result
+/rosout

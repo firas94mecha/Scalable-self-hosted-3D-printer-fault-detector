@@ -12,10 +12,10 @@ class FaultManagerNode(Node):
         self.device_id = "1" # for now
         
         self.publisher = self.create_publisher(FaultEvent, 'fault/event', 10)
-        self.vision_subscribtion = self.create_subscription(VisionResult, 'vision/result', self.vision_fault_callback, 10)
-        self.vision_subscribtion
-        self.filament_subscribtion = self.create_subscription(FilamentResult, 'filament/result', self.filament_fault_callback, 10)
-        self.filament_subscribtion
+        self.vision_subscription = self.create_subscription(VisionResult, 'vision/result', self.vision_fault_callback, 10)
+        self.vision_subscription
+        self.filament_subscription = self.create_subscription(FilamentResult, 'filament/result', self.filament_fault_callback, 10)
+        self.filament_subscription
         self.printer_motion_client = self.create_client(PrinterMotion, 'printer_motion')
         self.printer_motion_check_request = PrinterMotion.Request()
         
@@ -51,14 +51,14 @@ class FaultManagerNode(Node):
         if self.last_processed_filament_frame == frame_id:
             return
         
-        filament_runout_detected = filament_result_msg.filament_runout_detected
-        filament_stuck_detected = filament_result_msg.filament_stuck_detected
-        filament_tangle_detected = filament_result_msg.filament_tangle_detected
+        filament_runout_flag_raised = filament_result_msg.filament_runout_flag_raised
+        filament_stuck_flag_raised = filament_result_msg.filament_stuck_flag_raised
+        filament_tangle_flag_raised = filament_result_msg.filament_tangle_flag_raised
         self.last_processed_filament_frame = frame_id
         
-        r_detected, t_detected, s_detected = self.filament_result_interpreter.check_filament_results(filament_runout_detected, 
-                                                                                                     filament_tangle_detected, 
-                                                                                                     filament_stuck_detected, 
+        r_detected, t_detected, s_detected = self.filament_result_interpreter.check_filament_results(filament_runout_flag_raised,
+                                                                                                     filament_tangle_flag_raised,
+                                                                                                     filament_stuck_flag_raised,
                                                                                                      capture_uptime_ms)
         self.fault_state['runout_detected'] = r_detected
         self.fault_state['tangle_detected'] = t_detected

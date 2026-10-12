@@ -7,8 +7,8 @@ class FilamentMonitorNode(Node):
     def __init__(self):
         super().__init__("filament_monitor")
         self.publisher = self.create_publisher(FilamentResult, 'filament/result', 10)
-        self.subscribtion = self.create_subscription(FilamentTelemetry, 'filament/telemetry', self.listener_callback, 10)
-        self.subscribtion
+        self.subscription = self.create_subscription(FilamentTelemetry, 'filament/telemetry', self.listener_callback, 10)
+        self.subscription
 
         self.filament_detector = FilamentDetector()
         self.last_processed_frame = None
@@ -20,18 +20,18 @@ class FilamentMonitorNode(Node):
         if self.last_processed_frame == frame_id:
             return
         self.last_processed_frame = frame_id
-        runout_state = msg.runout_state
+        runout_sensor_state = msg.runout_sensor_activated
         filament_pulse_age_ms = msg.filament_pulse_age_ms
-        tangle_state = msg.tangle_state
+        tangle_sensor_state = msg.tangle_sensor_activated
         
-        runout_detected, stuck_detected, tangle_detected = self.filament_detector.get_filament_status(runout_state, filament_pulse_age_ms, tangle_state)
+        runout_flag, stuck_flag, tangle_flag = self.filament_detector.get_filament_flags(runout_sensor_state, filament_pulse_age_ms, tangle_sensor_state)
         
         filament_result = FilamentResult()
         filament_result.frame_id = frame_id
         filament_result.capture_uptime_ms = capture_uptime_ms
-        filament_result.filament_runout_detected = runout_detected
-        filament_result.filament_stuck_detected = stuck_detected
-        filament_result.filament_tangle_detected = tangle_detected
+        filament_result.filament_runout_flag_raised = runout_flag
+        filament_result.filament_stuck_flag_raised = stuck_flag
+        filament_result.filament_tangle_flag_raised = tangle_flag
         self.publisher.publish(filament_result)
         
 def main(args=None):

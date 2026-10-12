@@ -1,0 +1,3 @@
+default via 198.51.100.1 dev enp4s0 proto dhcp src 198.51.100.13 metric 100 
+192.0.2.0/24 dev wlan_test0 proto kernel scope link src 192.0.2.1 metric 600 
+198.51.100.0/24 dev enp4s0 proto kernel scope link src 198.51.100.13 metric 100 
