@@ -2,8 +2,7 @@ import rclpy
 from rclpy.node import Node
 from fault_detector_interfaces.msg import VisionResult, FilamentResult, FaultEvent
 from fault_detector_interfaces.srv import PrinterMotion
-from fault_detector_nodes.vision import VisionResultInterpreter
-from fault_detector_nodes.filament import FilamentResultInterpreter
+from fault_detector_nodes.management import FaultManager
 
 class FaultManagerNode(Node):
     def __init__(self):
@@ -22,15 +21,10 @@ class FaultManagerNode(Node):
         self.last_processed_vision_frame = None
         self.last_processed_filament_frame = None
         
-        self.vision_result_interpreter = VisionResultInterpreter()
-        self.filament_result_interpreter = FilamentResultInterpreter()
+        self.fault_manager = FaultManager(publish_fault_event_callback=self.publish_fault_event_callback,
+                                    send_printer_motion_check_request_callback=self.send_printer_motion_check_request_callback)
         
-        self.fault_state = {
-            'spaghetti_detected': False,
-            'runout_detected': False,
-            'tangle_detected': False,
-            'stuck_detected': False,
-        }
+        
         
     def vision_fault_callback(self, vision_result_msg):
         frame_id = vision_result_msg.frame_id
@@ -41,8 +35,8 @@ class FaultManagerNode(Node):
         spaghetti_confidence = vision_result_msg.spaghetti_confidence    
         self.last_processed_vision_frame = frame_id
         
-        self.fault_state['spaghetti_detected'] = self.vision_result_interpreter.check_vision_results(spaghetti_confidence)
-        self.evaluate_fault()    
+        self.fault_manager.check_vision_results(spaghetti_confidence)
+
         
     def filament_fault_callback(self, filament_result_msg):
         print(filament_result_msg)
@@ -56,68 +50,31 @@ class FaultManagerNode(Node):
         filament_tangle_flag_raised = filament_result_msg.filament_tangle_flag_raised
         self.last_processed_filament_frame = frame_id
         
-        r_detected, t_detected, s_detected = self.filament_result_interpreter.check_filament_results(filament_runout_flag_raised,
-                                                                                                     filament_tangle_flag_raised,
-                                                                                                     filament_stuck_flag_raised,
-                                                                                                     capture_uptime_ms)
-        self.fault_state['runout_detected'] = r_detected
-        self.fault_state['tangle_detected'] = t_detected
-        self.fault_state['stuck_detected'] = s_detected
-        
-        self.evaluate_fault()
-        
-    def evaluate_fault(self):
-        if self.fault_state['spaghetti_detected']:
-            self.handle_spaghetti_fault()
-        elif self.fault_state['runout_detected']:
-            self.handle_runout_fault()
-        elif self.fault_state['tangle_detected']:
-            self.handle_tangle_fault()
-        elif self.fault_state['stuck_detected']:
-            self.handle_stuck_fault()
-            
-    def handle_spaghetti_fault(self):
-        msg = self.msg_constructor("spaghetti")
-        self.publisher.publish(msg)
-        
-    def handle_runout_fault(self):
-        msg = self.msg_constructor("runout")
-        self.publisher.publish(msg)
-        
-    def handle_tangle_fault(self):
-        msg = self.msg_constructor("tangle")
-        self.publisher.publish(msg)
-    def handle_stuck_fault(self):
-        future = self.send_printer_motion_check_request(1)
-        future.add_done_callback(self.handle_printer_motion_response)
-            
-        
-    def msg_constructor(self, fault):
+        self.fault_manager.check_filament_results(filament_runout_flag_raised,
+                                                filament_tangle_flag_raised,
+                                                filament_stuck_flag_raised,
+                                                capture_uptime_ms)
+
+
+    def publish_fault_event_callback(self, fault:str):
         msg = FaultEvent()
         msg.device_id = self.device_id
-        msg.spaghetti_detected = False
-        msg.runout_detected = False
-        msg.tangle_detected = False
-        msg.stuck_detected = False
-        if fault == "spaghetti":
-            msg.spaghetti_detected = True
-        elif fault == "runout":
-            msg.runout_detected = True
-        elif fault == "tangle":
-            msg.tangle_detected = True
-        elif fault == "stuck":
-            msg.stuck_detected = True
-        return msg
+        msg.frame_id = self.last_processed_filament_frame
+        msg.fault_type = fault
+        msg.active = True
+        self.publisher.publish(msg)
         
     
-    def send_printer_motion_check_request(self, start_time):
+    def send_printer_motion_check_request_callback(self, start_time=1):
         self.printer_motion_check_request.start_time = start_time
-        return self.printer_motion_client.call_async(self.printer_motion_check_request)
+        future = self.printer_motion_client.call_async(self.printer_motion_check_request)
+        future.add_done_callback(self.handle_printer_motion_response)
+    
     def handle_printer_motion_response(self, future):
-        response = future.Result()
+        response = future.result()
         if response.printer_is_printing:
-            msg = self.msg_constructor("stuck")
-            self.publisher.publish(msg)
+            self.publish_fault_event_callback("stuck")
+
             
 def main(args=None):
     rclpy.init(args=args)
