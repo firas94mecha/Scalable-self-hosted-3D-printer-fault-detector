@@ -27,7 +27,8 @@ class PrinterMotionService(Node):
         
             
     def check_printer_motion_callback(self, request, response):
-        response = self.printer_motion_detector.check_printer_motion()
+        printer_is_moving = self.printer_motion_detector.check_printer_motion()
+        response.printer_is_moving = bool(printer_is_moving)
         return response
         
 def main():

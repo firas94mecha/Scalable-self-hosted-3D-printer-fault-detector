@@ -1,5 +1,5 @@
 uint64 frame_id
 uint64 capture_uptime_ms
-string runout_state
+string runout_sensor_activated
 uint64 filament_pulse_age_ms
-string tangle_state
+string tangle_sensor_activated
