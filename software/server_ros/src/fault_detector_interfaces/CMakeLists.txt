@@ -18,6 +18,7 @@ rosidl_generate_interfaces(${PROJECT_NAME}
  "msg/FilamentResult.msg"
  "msg/FaultEvent.msg"
  "srv/PrinterMotion.srv"
+ "srv/ResetFault.srv"
 )
 
 if(BUILD_TESTING)

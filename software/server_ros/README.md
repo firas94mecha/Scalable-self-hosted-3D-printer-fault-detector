@@ -30,6 +30,7 @@ ros2 run fault_detector_nodes talker
 ## Services
 
 - `check_printer_motion`
+- 'fault_reset'
 
 ## Messages
 
@@ -59,6 +60,13 @@ filament_stuck_flag_raised
 filament_tangle_flag_raised
 
 ### `srv/PrinterMotion`
+request:
+fault_type
+responce:
+success
+message
+
+### `srv/FaultReset`
 request:
 start_time
 responce:
@@ -127,17 +135,45 @@ active
 
 ### `fault_manager`
 
-**Responsibility:** Make system-level fault decisions from perception results.
+**Responsibility:** Make system-level fault decisions, manage fault states, and publish fault lifecycle events.
 
-- Subscribes to `vision/result`.
-- Subscribes to `filament/result`.
-- Applies configured decision thresholds and system-level logic.
-- Determines whether a spaghetti detection is sufficiently confident to be considered a fault.
-- When filament no-motion exceeds the configured timeout, requests printer-motion verification from `printer_motion_detector`.
-- Uses the motion verification result to determine whether the filament is stuck.
-- Combines vision and filament conditions into system fault events.
-- Publishes detected faults to `fault/event`.
+The implementation separates ROS 2 communication (`FaultManagerNode`) from fault-processing and state-management logic (`FaultManager`).
+
+**Fault detection:**
+- Subscribes to `vision/result` and `filament/result`.
+- Applies confidence thresholds and temporal filtering to spaghetti detection.
+- Processes filament runout, tangle, and stuck detection flags.
+- Requests asynchronous printer-motion verification when a filament-stuck condition is reported.
+- Confirms filament-stuck faults only when printer motion is detected.
+- Prevents overlapping printer-motion verification requests.
+- Processes each fault type independently, allowing multiple faults to be active simultaneously.
+
+**Fault state management:**
+- Maintains independent `INACTIVE` and `ACTIVE` states for each fault type.
+- Activates a fault when its detection conditions are satisfied.
+- Keeps active faults latched until manually reset.
+- Suppresses duplicate activation events while a fault remains active.
+- Does not automatically clear faults when sensor readings return to normal.
+- Allows a manually reset fault to be activated again if its detection conditions are satisfied.
+
+**ROS 2 communication:**
+- Publishes fault lifecycle events to `fault/event`.
+- Publishes `active = true` when a fault is activated.
+- Publishes `active = false` when a fault is manually reset.
+- Includes the device ID, fault type, and associated frame ID in fault events.
+- Provides the `is_fault_reset` service for manual fault resetting.
+- Acts as a client of the `is_printer_moving` service.
 - Does not perform image processing or directly process raw filament sensor signals.
+
+**Design decisions:**
+
+Faults use a manually resettable, latched state mechanism because the disappearance of a detection signal does not necessarily indicate that the physical problem has been resolved.
+
+For example, the filament-tangle sensor uses a mechanical push button. If the filament continues pulling the PTFE tube, the tube may move past the button, releasing it even though the filament remains tangled.
+
+Therefore, faults remain active until explicitly reset by the user.
+
+Fault acknowledgment and alarm silencing are handled separately by the `alarm_manager`, preserving the independence of fault management from notification and alarm mechanisms.
 
 ---
 

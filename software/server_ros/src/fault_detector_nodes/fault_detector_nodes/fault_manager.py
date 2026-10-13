@@ -1,7 +1,7 @@
 import rclpy
 from rclpy.node import Node
 from fault_detector_interfaces.msg import VisionResult, FilamentResult, FaultEvent
-from fault_detector_interfaces.srv import PrinterMotion
+from fault_detector_interfaces.srv import PrinterMotion, ResetFault
 from fault_detector_nodes.management import FaultManager
 
 
@@ -18,8 +18,11 @@ class FaultManagerNode(Node):
         self.filament_subscription = self.create_subscription(FilamentResult, 'filament/result',
                                                               self.filament_fault_callback, 10)
         self.filament_subscription
+        
         self.printer_motion_client = self.create_client(PrinterMotion, 'is_printer_moving')
         self.printer_motion_check_request = PrinterMotion.Request()
+
+        self.user_reset_fault_server = self.create_service(ResetFault, "fault_reset", self.reset_fault)
 
         self.last_processed_vision_frame = None
         self.last_processed_filament_frame = None
@@ -55,7 +58,7 @@ class FaultManagerNode(Node):
                                                   filament_stuck_flag_raised,
                                                   capture_uptime_ms)
 
-    def publish_fault_event_callback(self, fault: str):
+    def publish_fault_event_callback(self, fault: str, active):
         msg = FaultEvent()
         msg.device_id = self.device_id
         if fault == "spaghetti":
@@ -63,7 +66,7 @@ class FaultManagerNode(Node):
         else:
             msg.frame_id = self.last_processed_filament_frame
         msg.fault_type = fault
-        msg.active = True
+        msg.active = active
         self.publisher.publish(msg)
 
     def send_printer_motion_check_request_callback(self, start_time=1):
@@ -77,6 +80,13 @@ class FaultManagerNode(Node):
     def handle_printer_motion_response(self, future):
         response = future.result()
         self.fault_manager.on_printer_motion_check_response(response.printer_is_moving)
+
+
+    def reset_fault(self, request, response):
+        self.fault_manager.reset_active_fault_state(request.fault_type)
+        response.success = True
+        response.message = "reseted {request.fault_type} fault"
+        return response
 
 
 def main(args=None):
