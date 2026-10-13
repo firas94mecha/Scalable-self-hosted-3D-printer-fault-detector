@@ -14,6 +14,10 @@ class PrinterMotionDetector():
         self.pixel_difference_threshold = 15 # How much must one pixel change before I consider it changed?
         self.changed_pixels_threshold = 2000 # What fraction of the image must change before I call it motion?
 
+        # self.aruco_dictionary = self._get_aruco_dict()
+        # self.aruco_dictionary = cv2.aruco.getPredefinedDictionary(cv2.aruco.DICT_4X4_50)
+        # if self.aruco_dictionary is None:
+        #     raise RuntimeError("OpenCV ArUco not available (cv2.aruco missing or dictionary invalid).")
         
            
     def update_buffer(self, frame_body):
@@ -45,7 +49,7 @@ class PrinterMotionDetector():
             # if detected:
             #     aruco_center_list.append(info["center_px"])
             # else:
-            image_pixels_list.append(gray)
+            image_pixels_list.append(gray.astype(np.int16))
 
         # for i in range(1, len(aruco_center_list)):
         #     distance = self._calculate_distance(aruco_center_list[0], aruco_center_list[i])
@@ -54,10 +58,10 @@ class PrinterMotionDetector():
         #         return True
             
         for i in range(1, len(image_pixels_list)):
-            diff = cv2.absdiff(image_pixels_list[0], image_pixels_list[i])
-            changed_pixels = np.count_nonzero(diff > self.pixel_difference_threshold)
+            diff = cv2.absdiff(image_pixels_list[0] - image_pixels_list[i])
+            changed_pixels = diff > self.pixel_difference_threshold
             # changed_fraction = float(changed_pixels.mean())
-            if changed_pixels > self.changed_pixels_threshold:
+            if sum(changed_pixels) > self.changed_pixels_threshold:
                 return True
             
         return False
