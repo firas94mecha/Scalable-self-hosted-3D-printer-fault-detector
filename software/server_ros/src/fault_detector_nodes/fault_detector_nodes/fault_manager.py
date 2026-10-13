@@ -4,78 +4,78 @@ from fault_detector_interfaces.msg import VisionResult, FilamentResult, FaultEve
 from fault_detector_interfaces.srv import PrinterMotion
 from fault_detector_nodes.management import FaultManager
 
+
 class FaultManagerNode(Node):
     def __init__(self):
         super().__init__("fault_manager")
-        
-        self.device_id = "1" # for now
-        
+
+        self.device_id = "1"  # for now
+
         self.publisher = self.create_publisher(FaultEvent, 'fault/event', 10)
-        self.vision_subscription = self.create_subscription(VisionResult, 'vision/result', self.vision_fault_callback, 10)
+        self.vision_subscription = self.create_subscription(VisionResult, 'vision/result', self.vision_fault_callback,
+                                                            10)
         self.vision_subscription
-        self.filament_subscription = self.create_subscription(FilamentResult, 'filament/result', self.filament_fault_callback, 10)
+        self.filament_subscription = self.create_subscription(FilamentResult, 'filament/result',
+                                                              self.filament_fault_callback, 10)
         self.filament_subscription
         self.printer_motion_client = self.create_client(PrinterMotion, 'printer_motion')
         self.printer_motion_check_request = PrinterMotion.Request()
-        
+
         self.last_processed_vision_frame = None
         self.last_processed_filament_frame = None
-        
+
         self.fault_manager = FaultManager(publish_fault_event_callback=self.publish_fault_event_callback,
-                                    send_printer_motion_check_request_callback=self.send_printer_motion_check_request_callback)
-        
-        
-        
+                                          send_printer_motion_check_request_callback=self.send_printer_motion_check_request_callback)
+
     def vision_fault_callback(self, vision_result_msg):
         frame_id = vision_result_msg.frame_id
         detection_valid = vision_result_msg.detection_valid
         if self.last_processed_vision_frame == frame_id or not detection_valid:
             return
-        
-        spaghetti_confidence = vision_result_msg.spaghetti_confidence    
+
+        spaghetti_confidence = vision_result_msg.spaghetti_confidence
         self.last_processed_vision_frame = frame_id
-        
+
         self.fault_manager.check_vision_results(spaghetti_confidence)
 
-        
     def filament_fault_callback(self, filament_result_msg):
         print(filament_result_msg)
         frame_id = filament_result_msg.frame_id
         capture_uptime_ms = filament_result_msg.capture_uptime_ms
         if self.last_processed_filament_frame == frame_id:
             return
-        
+
         filament_runout_flag_raised = filament_result_msg.filament_runout_flag_raised
         filament_stuck_flag_raised = filament_result_msg.filament_stuck_flag_raised
         filament_tangle_flag_raised = filament_result_msg.filament_tangle_flag_raised
         self.last_processed_filament_frame = frame_id
-        
+
         self.fault_manager.check_filament_results(filament_runout_flag_raised,
-                                                filament_tangle_flag_raised,
-                                                filament_stuck_flag_raised,
-                                                capture_uptime_ms)
+                                                  filament_tangle_flag_raised,
+                                                  filament_stuck_flag_raised,
+                                                  capture_uptime_ms)
 
-
-    def publish_fault_event_callback(self, fault:str):
+    def publish_fault_event_callback(self, fault: str):
         msg = FaultEvent()
         msg.device_id = self.device_id
-        msg.frame_id = self.last_processed_filament_frame
+        if fault == "spaghetti":
+            msg.frame_id = self.last_processed_vision_frame
+        else:
+            msg.frame_id = self.last_processed_filament_frame
         msg.fault_type = fault
         msg.active = True
         self.publisher.publish(msg)
-        
-    
+
     def send_printer_motion_check_request_callback(self, start_time=1):
         self.printer_motion_check_request.start_time = start_time
         future = self.printer_motion_client.call_async(self.printer_motion_check_request)
         future.add_done_callback(self.handle_printer_motion_response)
-    
+
     def handle_printer_motion_response(self, future):
         response = future.result()
-        if response.printer_is_printing:
-            self.publish_fault_event_callback("stuck")
+        self.fault_manager.on_printer_motion_check_response(response.printer_is_moving)
 
-            
+
 def main(args=None):
     rclpy.init(args=args)
 
