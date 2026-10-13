@@ -18,7 +18,7 @@ class FaultManagerNode(Node):
         self.filament_subscription = self.create_subscription(FilamentResult, 'filament/result',
                                                               self.filament_fault_callback, 10)
         self.filament_subscription
-        self.printer_motion_client = self.create_client(PrinterMotion, 'printer_motion')
+        self.printer_motion_client = self.create_client(PrinterMotion, 'is_printer_moving')
         self.printer_motion_check_request = PrinterMotion.Request()
 
         self.last_processed_vision_frame = None
@@ -67,6 +67,9 @@ class FaultManagerNode(Node):
         self.publisher.publish(msg)
 
     def send_printer_motion_check_request_callback(self, start_time=1):
+        if not self.printer_motion_client.service_is_ready():
+            self.get_logger().warning("Printer motion service unavailable")
+            return
         self.printer_motion_check_request.start_time = start_time
         future = self.printer_motion_client.call_async(self.printer_motion_check_request)
         future.add_done_callback(self.handle_printer_motion_response)
