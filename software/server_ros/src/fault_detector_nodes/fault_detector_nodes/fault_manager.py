@@ -85,7 +85,7 @@ class FaultManagerNode(Node):
     def reset_fault(self, request, response):
         self.fault_manager.reset_active_fault_state(request.fault_type)
         response.success = True
-        response.message = "reseted {request.fault_type} fault"
+        response.message = "reseted {} fault".format(request.fault_type)
         return response
 
 

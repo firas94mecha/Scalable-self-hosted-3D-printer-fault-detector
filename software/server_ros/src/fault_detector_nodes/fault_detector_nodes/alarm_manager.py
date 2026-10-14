@@ -12,7 +12,7 @@ class AlarmManagerNode(Node):
         self.fault_subscription
 
         self.user_acknowledge_fault_server = self.create_service(AcknowledgeFault, "alarm_reset", self.acknowledge_fault)
-        self.alarm_manager = AlarmManager(self.acknowledge_fault)
+        self.alarm_manager = AlarmManager()
 
     def alarm_callback(self, fault_msg):
         frame_id = fault_msg.frame_id
@@ -22,9 +22,25 @@ class AlarmManagerNode(Node):
         self.alarm_manager.get_fault_event_msg(frame_id, device_id, fault_type, active)
 
     def acknowledge_fault(self, request, response):
-        self.alarm_manager.acknowledge_fault(request.fault_type)
+        self.alarm_manager.acknowledge_fault(request.device_id, request.fault_type)
         response.success = True
-        response.message = "acknowledge {request.fault_type} fault"
+        response.message = "acknowledge printer's {} {} fault".format(request.device_id, request.fault_type)
         return response
 
 
+def main(args=None):
+    rclpy.init(args=args)
+
+    alarm_manager_node = AlarmManagerNode()
+
+    rclpy.spin(alarm_manager_node)
+
+    # Destroy the node explicitly
+    # (optional - otherwise it will be done automatically
+    # when the garbage collector destroys the node object)
+    alarm_manager_node.destroy_node()
+    rclpy.shutdown()
+
+
+if __name__ == '__main__':
+    main()

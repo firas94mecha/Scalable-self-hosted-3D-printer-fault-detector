@@ -14,7 +14,7 @@ class AlarmManager:
         self.enabled_alarms = {
             "telegram": False,
             "buzzer": False,
-            "pc": False
+            "pc": True
         }
 
         if self.enabled_alarms["pc"]:
@@ -41,16 +41,21 @@ class AlarmManager:
 
     def activate_alarm(self, device_id, fault_type):
         if self.pc_alarm is not None:
-            self.pc_alarm.activate_alarm(device_id, fault_type)
+            self.pc_alarm.switch_on_alarm(device_id, fault_type)
         if self.buzzer_alarm is not None:
-            self.buzzer_alarm.activate_alarm(device_id, fault_type)
+            self.buzzer_alarm.switch_on_alarm(device_id, fault_type)
         if self.telegram_alarm is not None:
-            self.telegram_alarm.activate_alarm(device_id, fault_type)
+            self.telegram_alarm.switch_on_alarm(device_id, fault_type)
 
     def deactivate_alarm(self, device_id, fault_type):
         if self.pc_alarm is not None:
-            self.pc_alarm.deactivate_alarm(device_id, fault_type)
+            self.pc_alarm.switch_off_alarm(device_id, fault_type)
         if self.buzzer_alarm is not None:
-            self.buzzer_alarm.deactivate_alarm(device_id, fault_type)
+            self.buzzer_alarm.switch_off_alarm(device_id, fault_type)
         if self.telegram_alarm is not None:
-            self.telegram_alarm.deactivate_alarm(device_id, fault_type)
+            self.telegram_alarm.switch_off_alarm(device_id, fault_type)
+
+    def acknowledge_fault(self, device_id:str, fault_type:str):
+        self.deactivate_alarm(device_id, fault_type)
+
+        
