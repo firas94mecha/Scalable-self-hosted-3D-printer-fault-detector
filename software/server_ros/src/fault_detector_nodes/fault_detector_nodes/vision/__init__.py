@@ -1,3 +1,2 @@
 from .ai_detector import SpaghettiDetector
-from .vision_result_interpreter import VisionResultInterpreter
 from .printer_motion_detector import PrinterMotionDetector
