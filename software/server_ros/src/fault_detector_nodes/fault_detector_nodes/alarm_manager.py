@@ -22,8 +22,7 @@ class AlarmManagerNode(Node):
         self.alarm_manager.get_fault_event_msg(frame_id, device_id, fault_type, active)
 
     def acknowledge_fault(self, request, response):
-        self.alarm_manager.acknowledge_fault(request.device_id, request.fault_type)
-        response.success = True
+        response.success = self.alarm_manager.acknowledge_fault(request.device_id, request.fault_type)
         response.message = "acknowledge printer's {} {} fault".format(request.device_id, request.fault_type)
         return response
 

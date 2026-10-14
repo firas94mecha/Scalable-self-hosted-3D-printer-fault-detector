@@ -424,6 +424,7 @@ py -m pip install -r E:/Scalable-self-hosted-3D-printer-fault-detector/software/
 source .venv/bin/activate
 python3 -m pip install -r ~/Scalable-self-hosted-3D-printer-fault-detector/software/server_ros/src/fault_detector_nodes/fault_detector_nodes/receiver/requirements.txt
 python3 -m pip install -r ~/Scalable-self-hosted-3D-printer-fault-detector/software/server_ros/src/fault_detector_nodes/fault_detector_nodes/vision/requirements.txt
+python3 -m pip install -r ~/Scalable-self-hosted-3D-printer-fault-detector/software/server_ros/src/fault_detector_nodes/fault_detector_nodes/alarms/requirements.txt
 
 
 ### creating ros workspace
