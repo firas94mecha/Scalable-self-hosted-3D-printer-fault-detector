@@ -14,6 +14,7 @@ log/
 # local environment and secrets
 .env
 /software/sensor-client/esp32-sensor-client/config.h
+/software/server_ros/src/fault_detector_nodes/fault_detector_nodes/alarms/config.py
 
 # Editor and temporary files
 .idea/

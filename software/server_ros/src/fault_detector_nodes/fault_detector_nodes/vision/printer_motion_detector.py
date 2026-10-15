@@ -58,10 +58,10 @@ class PrinterMotionDetector():
         #         return True
             
         for i in range(1, len(image_pixels_list)):
-            diff = cv2.absdiff(image_pixels_list[0] - image_pixels_list[i])
-            changed_pixels = diff > self.pixel_difference_threshold
+            diff = cv2.absdiff(image_pixels_list[0], image_pixels_list[i])
+            changed_pixels = np.count_nonzero(diff > self.pixel_difference_threshold)
             # changed_fraction = float(changed_pixels.mean())
-            if sum(changed_pixels) > self.changed_pixels_threshold:
+            if changed_pixels > self.changed_pixels_threshold:
                 return True
             
         return False

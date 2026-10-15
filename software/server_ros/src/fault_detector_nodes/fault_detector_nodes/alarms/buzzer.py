@@ -1,0 +1,2 @@
+class BuzzerAlarm:
+    pass

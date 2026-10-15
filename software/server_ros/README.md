@@ -424,6 +424,7 @@ py -m pip install -r E:/Scalable-self-hosted-3D-printer-fault-detector/software/
 source .venv/bin/activate
 python3 -m pip install -r ~/Scalable-self-hosted-3D-printer-fault-detector/software/server_ros/src/fault_detector_nodes/fault_detector_nodes/receiver/requirements.txt
 python3 -m pip install -r ~/Scalable-self-hosted-3D-printer-fault-detector/software/server_ros/src/fault_detector_nodes/fault_detector_nodes/vision/requirements.txt
+python3 -m pip install -r ~/Scalable-self-hosted-3D-printer-fault-detector/software/server_ros/src/fault_detector_nodes/fault_detector_nodes/alarms/requirements.txt
 
 
 ### creating ros workspace
@@ -453,6 +454,12 @@ sudo nmcli connection modify ESP32-Hotspot \
 sudo nmcli radio wifi on
 sudo nmcli connection up ESP32-Hotspot
 
+
+## Exclude VPN from affecting local network
+sudo ip -4 rule add priority 8999 to 10.42.0.0/24 lookup main
+
+## check ros service 
+ros2 service echo <service_name>
 
 
 
