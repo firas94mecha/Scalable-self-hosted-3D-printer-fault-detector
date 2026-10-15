@@ -28,7 +28,7 @@ class AlarmManager:
             self.buzzer_alarm = None
 
         if self.enabled_alarms["telegram"]:
-            self.telegram_alarm = TelegramAlarm()
+            self.telegram_alarm = TelegramAlarm(acknowledgment_callback=self.acknowledge_fault)
         else:
             self.telegram_alarm = None
 
@@ -59,5 +59,6 @@ class AlarmManager:
     def acknowledge_fault(self, device_id:str, fault_type:str):
         self.deactivate_alarm(device_id, fault_type)
         return True
+
 
         
