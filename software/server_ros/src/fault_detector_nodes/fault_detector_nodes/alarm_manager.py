@@ -1,7 +1,7 @@
 import rclpy
 from rclpy.node import Node
 from fault_detector_interfaces.msg import FaultEvent
-from fault_detector_interfaces.srv import AcknowledgeFault
+from fault_detector_interfaces.srv import AcknowledgeFault, ResetFault
 from fault_detector_nodes.management import AlarmManager
 
 
@@ -12,7 +12,9 @@ class AlarmManagerNode(Node):
         self.fault_subscription
 
         self.user_acknowledge_fault_server = self.create_service(AcknowledgeFault, "alarm_reset", self.acknowledge_fault)
-        self.alarm_manager = AlarmManager()
+        self.fault_reset_client = self.create_client(ResetFault, "fault_reset")
+
+        self.alarm_manager = AlarmManager(reset_fault_callback=self.request_fault_reset)
 
     def alarm_callback(self, fault_msg):
         frame_id = fault_msg.frame_id
@@ -23,8 +25,20 @@ class AlarmManagerNode(Node):
 
     def acknowledge_fault(self, request, response):
         response.success = self.alarm_manager.acknowledge_fault(request.device_id, request.fault_type)
-        response.message = "acknowledge printer's {} {} fault".format(request.device_id, request.fault_type)
+        response.message = f"acknowledge printer's {request.device_id} {request.fault_type} fault"
         return response
+
+    def request_fault_reset(self, fault_type):
+        reset_request = ResetFault.Request()
+        reset_request.device_id = self.device_id
+        reset_request.fault_type = fault_type
+        future = self.fault_reset_client.call_async(reset_request)
+        future.add_done_callback(self.handle_fault_reset_response)
+
+    def handle_fault_reset_response(self, future):
+            response = future.result()
+            print(response.message)
+
 
 
 def main(args=None):

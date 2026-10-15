@@ -455,6 +455,12 @@ sudo nmcli radio wifi on
 sudo nmcli connection up ESP32-Hotspot
 
 
+## Exclude VPN from affecting local network
+sudo ip -4 rule add priority 8999 to 10.42.0.0/24 lookup main
+
+## check ros service 
+ros2 service echo <service_name>
+
 
 
 

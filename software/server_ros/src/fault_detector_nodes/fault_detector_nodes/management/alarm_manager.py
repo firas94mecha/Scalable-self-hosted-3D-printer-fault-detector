@@ -2,7 +2,7 @@ from fault_detector_nodes.alarms import PCAlarm, BuzzerAlarm, TelegramAlarm
 
 
 class AlarmManager:
-    def __init__(self):
+    def __init__(self, reset_callback=None):
 
         self.active_alarms = {
             "spaghetti": False,
@@ -17,6 +17,8 @@ class AlarmManager:
             "pc": True
         }
 
+        self.reset_callback = reset_callback
+
         if self.enabled_alarms["pc"]:
             self.pc_alarm = PCAlarm()
         else:
@@ -28,9 +30,11 @@ class AlarmManager:
             self.buzzer_alarm = None
 
         if self.enabled_alarms["telegram"]:
-            self.telegram_alarm = TelegramAlarm(acknowledgment_callback=self.acknowledge_fault)
+            self.telegram_alarm = TelegramAlarm(acknowledgment_callback=self.acknowledge_fault, reset_callback=self.reset_callback)
         else:
             self.telegram_alarm = None
+
+        
 
     def get_fault_event_msg(self, frame_id, device_id, fault_type, active):
         self.active_alarms[fault_type] = active
@@ -53,8 +57,8 @@ class AlarmManager:
             self.pc_alarm.switch_off_alarm(device_id, fault_type)
         if self.buzzer_alarm is not None:
             self.buzzer_alarm.switch_off_alarm(device_id, fault_type)
-        if self.telegram_alarm is not None:
-            self.telegram_alarm.switch_off_alarm(device_id, fault_type)
+        # if self.telegram_alarm is not None:
+        #     self.telegram_alarm.switch_off_alarm(device_id, fault_type)
 
     def acknowledge_fault(self, device_id:str, fault_type:str):
         self.deactivate_alarm(device_id, fault_type)

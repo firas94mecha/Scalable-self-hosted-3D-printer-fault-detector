@@ -1,15 +1,15 @@
 import requests
 import logging
-from config import TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID
 import threading
 from queue import Queue
 import secrets
+from .config import TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID
 
 logging.basicConfig(level=logging.INFO)
 
 
 class TelegramAlarm:
-    def __init__(self, acknowledgment_callback=None):
+    def __init__(self, acknowledgment_callback=None, reset_fault_callback=None):
         self.token = TELEGRAM_BOT_TOKEN
         self.chat_id = TELEGRAM_CHAT_ID
 
@@ -29,6 +29,7 @@ class TelegramAlarm:
         self.update_offset = None
 
         self.acknowledgment_callback = acknowledgment_callback
+        self.reset_fault_callback = reset_fault_callback
 
     def switch_on_alarm(self, device_id, fault_type):
         token = secrets.token_hex(8)
