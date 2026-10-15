@@ -36,8 +36,8 @@ class AlarmManagerNode(Node):
         future.add_done_callback(self.handle_fault_reset_response)
 
     def handle_fault_reset_response(self, future):
-            response = future.result()
-            print(response.message)
+        response = future.result()
+        print(response.message)
 
 
 
