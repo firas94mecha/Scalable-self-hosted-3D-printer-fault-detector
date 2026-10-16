@@ -206,7 +206,7 @@ class HTTPReceiver:
                 "boot_id": boot_id,
                 "frame_id": frame_id,
                 "duplicate": False,
-            }, 200
+            }, 200, {"X-Buzzer": "OFF"}
 
         # This ensures the ESP32 receives JSON rather than Flask’s default HTML error page.
         @self.app.errorhandler(413)
