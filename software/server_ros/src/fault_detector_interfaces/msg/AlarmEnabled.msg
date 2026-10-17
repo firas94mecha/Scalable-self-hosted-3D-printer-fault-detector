@@ -1,0 +1,1 @@
+string alarm_enabled

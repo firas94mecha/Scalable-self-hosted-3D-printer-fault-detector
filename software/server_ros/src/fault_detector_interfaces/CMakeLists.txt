@@ -17,6 +17,7 @@ rosidl_generate_interfaces(${PROJECT_NAME}
  "msg/VisionResult.msg"
  "msg/FilamentResult.msg"
  "msg/FaultEvent.msg"
+ "msg/AlarmEnabled.msg"
  "srv/PrinterMotion.srv"
  "srv/ResetFault.srv"
  "srv/AcknowledgeFault.srv"

@@ -1,15 +1,23 @@
 import rclpy
+from rclpy.qos import QoSProfile, ReliabilityPolicy, DurabilityPolicy, HistoryPolicy
 from rclpy.node import Node
-from fault_detector_interfaces.msg import CompressedImage, FilamentTelemetry
+from fault_detector_interfaces.msg import CompressedImage, FilamentTelemetry, AlarmEnabled
 from fault_detector_nodes.receiver import HTTPReceiver
 from waitress import serve
 import threading
+
 
 class HTTPReceiverNode(Node):
     def __init__(self):
         super().__init__('http_receiver_node')
         self.image_publisher = self.create_publisher(CompressedImage, 'image/compressed', 10)
         self.filament_publisher = self.create_publisher(FilamentTelemetry, 'filament/telemetry', 10)
+
+        alarm_qos = QoSProfile(history=HistoryPolicy.KEEP_LAST, 
+                                    depth=1, 
+                                    reliability=ReliabilityPolicy.RELIABLE, 
+                                    durability=DurabilityPolicy.TRANSIENT_LOCAL)
+        self.fault_subscription = self.create_subscription(AlarmEnabled, 'alarm/enabled', self.alarm_callback, alarm_qos)
 
         self.receiver = HTTPReceiver(self.on_frame_received)
         
@@ -28,6 +36,9 @@ class HTTPReceiverNode(Node):
         filament_telemetry.filament_pulse_age_ms = received_frame.filament_pulse_age_ms
         filament_telemetry.tangle_sensor_activated = received_frame.tangle_state
         self.filament_publisher.publish(filament_telemetry)
+
+    def alarm_callback(self, alarm_msg):
+        self.receiver.alarm_enabled = alarm_msg.alarm_enabled
         
 def main(args=None):
     rclpy.init(args=args)
