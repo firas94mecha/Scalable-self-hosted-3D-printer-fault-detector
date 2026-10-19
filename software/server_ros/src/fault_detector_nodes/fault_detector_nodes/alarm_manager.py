@@ -6,26 +6,25 @@ from fault_detector_interfaces.srv import AcknowledgeFault, ResetFault
 from fault_detector_nodes.management import AlarmManager
 
 
-
 class AlarmManagerNode(Node):
     def __init__(self):
         super().__init__("alarm_manager")
-        
+
         self.fault_subscription = self.create_subscription(FaultEvent, 'fault/event', self.alarm_callback, 10)
         self.fault_subscription
 
-        
-        self.user_acknowledge_fault_server = self.create_service(AcknowledgeFault, "alarm_reset", self.acknowledge_fault)
+        self.user_acknowledge_fault_server = self.create_service(AcknowledgeFault, "alarm_reset",
+                                                                 self.acknowledge_fault)
         self.fault_reset_client = self.create_client(ResetFault, "fault_reset")
 
-        alarm_qos = QoSProfile(history=HistoryPolicy.KEEP_LAST, 
-                            depth=1, 
-                            reliability=ReliabilityPolicy.RELIABLE, 
-                            durability=DurabilityPolicy.TRANSIENT_LOCAL)
+        alarm_qos = QoSProfile(history=HistoryPolicy.KEEP_LAST,
+                               depth=1,
+                               reliability=ReliabilityPolicy.RELIABLE,
+                               durability=DurabilityPolicy.TRANSIENT_LOCAL)
         self.publisher = self.create_publisher(AlarmEnabled, 'alarm/enabled', alarm_qos)
 
-        self.alarm_manager = AlarmManager(reset_fault_callback=self.request_fault_reset, 
-                                          publish_alarm_enable_callback= self.publish_alarm_enable_msg)
+        self.alarm_manager = AlarmManager(reset_fault_callback=self.request_fault_reset,
+                                          publish_alarm_enable_callback=self.publish_alarm_enable_msg)
 
     def alarm_callback(self, fault_msg):
         frame_id = fault_msg.frame_id
@@ -50,11 +49,10 @@ class AlarmManagerNode(Node):
         response = future.result()
         print(response.message)
 
-    def publish_alarm_enable_msg(self, enable_alarm:str):
+    def publish_alarm_enable_msg(self, enable_alarm: str):
         msg = AlarmEnabled()
         msg.alarm_enabled = enable_alarm
         self.publisher.publish(msg)
-
 
 
 def main(args=None):
