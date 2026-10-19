@@ -55,6 +55,7 @@ String url;
 // volatile bool alarmAcknowledgeHeader = false; 
 
 TaskHandle_t buzzerTaskHandle = nullptr;
+volatile bool alarmAcknowledged = false;
 
 enum class RunoutSensorState {
   Unknown,
@@ -80,7 +81,7 @@ void setupCamera();
 void captureAndReportFrame();
 void runRepeatedCaptureTest(uint16_t captureCount);
 void tachISR();
-// void resetAlarm();
+void resetAlarm();
 void getRunoutSensorReading();
 void getMotionSensorReading();
 void getTangleSensorReading();
@@ -119,7 +120,7 @@ void setup() {
   pinMode(BUZZER_PIN, OUTPUT);
   pinMode(LED_PIN, OUTPUT);
   attachInterrupt(digitalPinToInterrupt(FILAMENT_MOTION_PIN), tachISR, RISING);
-  // attachInterrupt(digitalPinToInterrupt(ALARM_RESET_PIN), resetAlarm,  FALLING);
+  attachInterrupt(digitalPinToInterrupt(ALARM_RESET_PIN), resetAlarm,  FALLING);
 
 
   setupCamera();
@@ -166,6 +167,10 @@ void loop() {
     Serial.println("Frame send skipped: Wi-Fi disconnected");
     setupWiFi();
     return;
+  }
+
+  if (alarmAcknowledged) {
+    buzzerEnabled.store(false);
   }
 
   if (millis() - lastSendMillis >= POST_EVERY_MS){
@@ -463,8 +468,8 @@ void buzzerTask(void *parameter)
         vTaskDelay(pdMS_TO_TICKS(50));
       }
     }
+    digitalWrite(BUZZER_PIN, LOW);
   }
-  digitalWrite(BUZZER_PIN, LOW);
 }
 
 void setupWiFi()
@@ -549,7 +554,9 @@ const char* tangleStateToProtocol(TangleSensorState state){
   }
   return "unknown";
 }
-
+void IRAM_ATTR resetAlarm(){
+  alarmAcknowledged = true;
+}
 bool sendFullData(
     const FilamentSensorStatus& status,
     const camera_fb_t* frame,
@@ -570,6 +577,7 @@ bool sendFullData(
     http.addHeader("X-Runout-State", runoutStateToProtocol(status.runout));
     http.addHeader("X-Filament-Pulse-Age-Ms", String(status.filamentPulseAgeMs));
     http.addHeader("X-Tangle-State", tangleStateToProtocol(status.tangle));
+    http.addHeader("X-alarm-acknowledged", alarmAcknowledged ? "true" : "false");
 
     const char* responseHeaders[] = {"X-Buzzer"};
     http.collectHeaders(responseHeaders, 1);
@@ -592,14 +600,17 @@ bool sendFullData(
 
     Serial.print("Server buzzer command: ");
     Serial.println(buzzerCommand);
-    if (buzzerCommand == "ON") {
+    if (buzzerCommand == "ON" && !alarmAcknowledged) {
       bool wasEnabled = buzzerEnabled.exchange(true);
       if (!wasEnabled && buzzerTaskHandle != nullptr) {
-          xTaskNotifyGive(buzzerTaskHandle);
+        xTaskNotifyGive(buzzerTaskHandle);
       }
     }
     else if (buzzerCommand == "OFF") {
       buzzerEnabled.store(false);
+      if (alarmAcknowledged){
+        alarmAcknowledged = false;
+      }  
     }
     return httpCode == HTTP_CODE_OK;
 }

@@ -2,7 +2,7 @@ import rclpy
 from rclpy.qos import QoSProfile, ReliabilityPolicy, DurabilityPolicy, HistoryPolicy
 from rclpy.node import Node
 from fault_detector_interfaces.msg import FaultEvent, AlarmEnabled
-from fault_detector_interfaces.srv import AcknowledgeFault, ResetFault
+from fault_detector_interfaces.srv import AcknowledgeFault, ResetFault, EspAlarmAcknowledge
 from fault_detector_nodes.management import AlarmManager
 
 
@@ -13,8 +13,11 @@ class AlarmManagerNode(Node):
         self.fault_subscription = self.create_subscription(FaultEvent, 'fault/event', self.on_fault_event_receive_callback, 10)
         self.fault_subscription
 
-        self.user_acknowledge_fault_server = self.create_service(AcknowledgeFault, "alarm_reset",
-                                                                 self.acknowledge_fault)
+        # self.user_acknowledge_fault_server = self.create_service(AcknowledgeFault, "alarm_reset",
+        #                                                          self.acknowledge_fault)
+
+        self.esp_alarm_acknowledge_server = self.create_service(EspAlarmAcknowledge, "esp_alarm_ack",
+                                                                         self.acknowledge_fault)
         # self.fault_reset_client = self.create_client(ResetFault, "fault_reset")
 
         alarm_qos = QoSProfile(history=HistoryPolicy.KEEP_LAST,
@@ -34,9 +37,10 @@ class AlarmManagerNode(Node):
         self.alarm_manager.get_fault_event_msg(frame_id, device_id, fault_type, active)
 
     def acknowledge_fault(self, request, response):
-        response.success = self.alarm_manager.deactivate_alarm(request.device_id,)
-        response.message = f"acknowledge printer's {request.device_id} {request.fault_type} fault"
+        response.alarm_acknowledged = self.alarm_manager.deactivate_alarm(request.device_id,)
+        # response.message = f"acknowledge printer's {request.device_id} fault"
         return response
+        
 
     # def request_fault_reset(self, fault_type):
     #     reset_request = ResetFault.Request()

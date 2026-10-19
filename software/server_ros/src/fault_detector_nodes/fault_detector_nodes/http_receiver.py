@@ -2,6 +2,7 @@ import rclpy
 from rclpy.qos import QoSProfile, ReliabilityPolicy, DurabilityPolicy, HistoryPolicy
 from rclpy.node import Node
 from fault_detector_interfaces.msg import CompressedImage, FilamentTelemetry, AlarmEnabled
+from fault_detector_interfaces.srv import EspAlarmAcknowledge
 from fault_detector_nodes.receiver import HTTPReceiver
 from waitress import serve
 import threading
@@ -18,6 +19,8 @@ class HTTPReceiverNode(Node):
                                     reliability=ReliabilityPolicy.RELIABLE, 
                                     durability=DurabilityPolicy.TRANSIENT_LOCAL)
         self.fault_subscription = self.create_subscription(AlarmEnabled, 'alarm/enabled', self.alarm_callback, alarm_qos)
+
+        self.esp_alarm_acknowledge_client = self.create_client(EspAlarmAcknowledge, "esp_alarm_ack")
 
         self.receiver = HTTPReceiver(self.on_frame_received)
         
@@ -36,6 +39,14 @@ class HTTPReceiverNode(Node):
         filament_telemetry.filament_pulse_age_ms = received_frame.filament_pulse_age_ms
         filament_telemetry.tangle_sensor_activated = received_frame.tangle_state
         self.filament_publisher.publish(filament_telemetry)
+        if received_frame.alarm_acknowledged:
+            self.request_alarm_acknowledge()
+
+    def request_alarm_acknowledge(self, device_id="1"):
+        ack_request = EspAlarmAcknowledge.Request()
+        ack_request.device_id = device_id
+        future = self.esp_alarm_acknowledge_client.call_async(ack_request)
+
 
     def alarm_callback(self, alarm_msg):
         self.receiver.alarm_enabled = alarm_msg.alarm_enabled

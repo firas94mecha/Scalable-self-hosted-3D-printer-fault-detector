@@ -134,15 +134,22 @@ class TelegramAlarm:
 
     def switch_off_alarm(self, device_id):
         with self.polling_lock:
-            for token, pending_device_id in list(self.pending_acknowledgments.items()):
-                if pending_device_id == device_id:
-                    self.pending_acknowledgments.pop(token)
+            tokens = [token for token, pending_device_id in self.pending_acknowledgments.items() if pending_device_id == device_id]
+
+            if not tokens:
+                return
+
+            for token in tokens:
+                self.pending_acknowledgments.pop(token)
+
+            faults = self.pending_faults.copy()
+            self.pending_faults.clear()
         data = {
                 "chat_id": self.chat_id,
                 "text": (
                     f"🚨 Fault acknowledged!\n"
                     f"Printer: {device_id}\n"
-                    f"Fault: {', '.join(self.pending_faults)}"
+                    f"Fault: {', '.join(faults)}"
                 ),
                 "reply_markup": {}
                 }
