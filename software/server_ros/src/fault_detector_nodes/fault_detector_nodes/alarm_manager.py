@@ -10,12 +10,12 @@ class AlarmManagerNode(Node):
     def __init__(self):
         super().__init__("alarm_manager")
 
-        self.fault_subscription = self.create_subscription(FaultEvent, 'fault/event', self.alarm_callback, 10)
+        self.fault_subscription = self.create_subscription(FaultEvent, 'fault/event', self.on_fault_event_receive_callback, 10)
         self.fault_subscription
 
         self.user_acknowledge_fault_server = self.create_service(AcknowledgeFault, "alarm_reset",
                                                                  self.acknowledge_fault)
-        self.fault_reset_client = self.create_client(ResetFault, "fault_reset")
+        # self.fault_reset_client = self.create_client(ResetFault, "fault_reset")
 
         alarm_qos = QoSProfile(history=HistoryPolicy.KEEP_LAST,
                                depth=1,
@@ -23,10 +23,10 @@ class AlarmManagerNode(Node):
                                durability=DurabilityPolicy.TRANSIENT_LOCAL)
         self.publisher = self.create_publisher(AlarmEnabled, 'alarm/enabled', alarm_qos)
 
-        self.alarm_manager = AlarmManager(reset_fault_callback=self.request_fault_reset,
-                                          publish_alarm_enable_callback=self.publish_alarm_enable_msg)
+        self.alarm_manager = AlarmManager( #reset_fault_callback=self.request_fault_reset,
+                                          publish_buzzer_state_msg=self.publish_buzzer_state_msg)
 
-    def alarm_callback(self, fault_msg):
+    def on_fault_event_receive_callback(self, fault_msg):
         frame_id = fault_msg.frame_id
         device_id = fault_msg.device_id
         fault_type = fault_msg.fault_type
@@ -34,22 +34,22 @@ class AlarmManagerNode(Node):
         self.alarm_manager.get_fault_event_msg(frame_id, device_id, fault_type, active)
 
     def acknowledge_fault(self, request, response):
-        response.success = self.alarm_manager.acknowledge_fault(request.device_id, request.fault_type)
+        response.success = self.alarm_manager.deactivate_alarm(request.device_id,)
         response.message = f"acknowledge printer's {request.device_id} {request.fault_type} fault"
         return response
 
-    def request_fault_reset(self, fault_type):
-        reset_request = ResetFault.Request()
-        reset_request.device_id = self.device_id
-        reset_request.fault_type = fault_type
-        future = self.fault_reset_client.call_async(reset_request)
-        future.add_done_callback(self.handle_fault_reset_response)
+    # def request_fault_reset(self, fault_type):
+    #     reset_request = ResetFault.Request()
+    #     reset_request.device_id = self.device_id
+    #     reset_request.fault_type = fault_type
+    #     future = self.fault_reset_client.call_async(reset_request)
+    #     future.add_done_callback(self.handle_fault_reset_response)
 
-    def handle_fault_reset_response(self, future):
-        response = future.result()
-        print(response.message)
+    # def handle_fault_reset_response(self, future):
+    #     response = future.result()
+    #     print(response.message)
 
-    def publish_alarm_enable_msg(self, enable_alarm: str):
+    def publish_buzzer_state_msg(self, enable_alarm: str):
         msg = AlarmEnabled()
         msg.alarm_enabled = enable_alarm
         self.publisher.publish(msg)
