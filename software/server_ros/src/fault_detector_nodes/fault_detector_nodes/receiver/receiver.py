@@ -13,6 +13,7 @@ class ReceivedFrame:
     filament_pulse_age_ms: int
     tangle_state: str
     image_bytes: bytes
+    alarm_acknowledged: bool
 
 
 class HTTPReceiver:
@@ -42,14 +43,15 @@ class HTTPReceiver:
         "X-Runout-State",
         "X-Filament-Pulse-Age-Ms",
         "X-Tangle-State",
+        "X-alarm-acknowledged",
     )
     # Basic JPEG validation
     JPEG_START = b"\xFF\xD8"
     JPEG_END = b"\xFF\xD9"
     IDENTIFIER_PATTERN = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
 
-    def __init__(self, callback=None):
-        self.callback = callback
+    def __init__(self, on_frame_received_callback=None):
+        self.on_frame_received_callback = on_frame_received_callback
         self.app = Flask(__name__)  # app represents the HTTP application.
 
         self.app.config[
@@ -85,12 +87,14 @@ class HTTPReceiver:
             runout_state = request.headers.get("X-Runout-State")
             filament_pulse_age_ms_text = request.headers.get("X-Filament-Pulse-Age-Ms")
             tangle_state = request.headers.get("X-Tangle-State")
+            alarm_acknowledged = request.headers.get("X-alarm-acknowledged")
 
             # parse numeric values
             try:
                 frame_id = int(frame_id_text)
                 capture_uptime_ms = int(uptime_text)
                 filament_pulse_age_ms = int(filament_pulse_age_ms_text)
+                alarm_acknowledged = alarm_acknowledged.lower() == "true"
             except ValueError:
                 return {
                     "status": "error",
@@ -197,9 +201,10 @@ class HTTPReceiver:
             received_frame = ReceivedFrame(device_id=device_id, boot_id=boot_id, frame_id=frame_id,
                                            capture_uptime_ms=capture_uptime_ms, runout_state=runout_state,
                                            filament_pulse_age_ms=filament_pulse_age_ms,
-                                           tangle_state=tangle_state, image_bytes=image_bytes)
-            if self.callback is not None:
-                self.callback(received_frame)
+                                           tangle_state=tangle_state, image_bytes=image_bytes, 
+                                           alarm_acknowledged=alarm_acknowledged)
+            if self.on_frame_received_callback is not None:
+                self.on_frame_received_callback(received_frame)
 
             return {
                 "status": "accepted",
