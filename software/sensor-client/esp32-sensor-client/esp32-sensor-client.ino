@@ -4,6 +4,9 @@
 #include "config.h"
 #include <WiFi.h>
 #include <HTTPClient.h>
+#include <atomic>
+
+std::atomic<bool> buzzerEnabled{false};
 
 // #define MOTION_POLL_INTERVAL_MS 100 // evaluates the tachometer state every 100 ms
 // #define RUNOUT_POLL_INTERVAL_MS 50 // evaluates the run-out state every 50 ms
@@ -13,9 +16,9 @@
 #define FILAMENT_RUNOUT_PIN 14
 #define FILAMENT_MOTION_PIN 13
 #define FILAMENT_TANGLE_PIN 15
-#define LED_1_PIN 2
-#define LED_2_PIN 12
+#define LED_PIN 12
 #define BUZZER_PIN 4
+#define ALARM_RESET_PIN 2
 
 // experiment variables
 // inline constexpr char RESULT_ENDPOINT[] = "/api/v1/exp_data"; // "/api/v1/frames";
@@ -48,6 +51,11 @@ constexpr int32_t HTTP_CONNECT_TIMEOUT_MS = 3000;
 constexpr uint16_t HTTP_IO_TIMEOUT_MS = 5000;
 String url;
 
+// volatile bool alarmActive = false; // to controll the buzzer work
+// volatile bool alarmAcknowledgeHeader = false; 
+
+TaskHandle_t buzzerTaskHandle = nullptr;
+
 enum class RunoutSensorState {
   Unknown,
   FilamentPresent,
@@ -72,6 +80,7 @@ void setupCamera();
 void captureAndReportFrame();
 void runRepeatedCaptureTest(uint16_t captureCount);
 void tachISR();
+// void resetAlarm();
 void getRunoutSensorReading();
 void getMotionSensorReading();
 void getTangleSensorReading();
@@ -106,13 +115,33 @@ void setup() {
   pinMode(FILAMENT_RUNOUT_PIN, INPUT_PULLUP);
   pinMode(FILAMENT_MOTION_PIN, INPUT);
   pinMode(FILAMENT_TANGLE_PIN, INPUT_PULLUP);
-  pinMode(LED_1_PIN, OUTPUT);
-  pinMode(LED_2_PIN, OUTPUT);
+  pinMode(ALARM_RESET_PIN, INPUT_PULLUP);
+  pinMode(BUZZER_PIN, OUTPUT);
+  pinMode(LED_PIN, OUTPUT);
   attachInterrupt(digitalPinToInterrupt(FILAMENT_MOTION_PIN), tachISR, RISING);
+  // attachInterrupt(digitalPinToInterrupt(ALARM_RESET_PIN), resetAlarm,  FALLING);
+
 
   setupCamera();
-  digitalWrite(LED_1_PIN, LOW);
-  digitalWrite(LED_2_PIN, LOW);
+  digitalWrite(BUZZER_PIN, LOW);
+  digitalWrite(LED_PIN, LOW);
+
+  BaseType_t result = xTaskCreate(
+    buzzerTask,          // Function executed by the task
+    "BuzzerTask",        // Task name
+    2048,                // Stack size in bytes on ESP32
+    nullptr,             // No parameters
+    1,                   // Task priority
+    &buzzerTaskHandle    // Store the task handle
+  );
+  if (result == pdPASS){
+    Serial.println("Buzzer task created");
+
+    xTaskNotifyGive(buzzerTaskHandle);
+  }
+  else{
+    Serial.println("Failed to create buzzer task");
+  }
   delay(1000);
 
  
@@ -415,6 +444,29 @@ void tachISR() {
   // Serial.println(later);
 }
 
+void buzzerTask(void *parameter)
+{
+  while (true){
+    // Sleep until another task activates the buzzer
+    ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
+    while (buzzerEnabled.load()) {
+      for (uint8_t i=1; i <=3; ++i){
+        digitalWrite(BUZZER_PIN, HIGH);
+        vTaskDelay(pdMS_TO_TICKS(200));
+        digitalWrite(BUZZER_PIN, LOW);
+        if (!buzzerEnabled.load()) {
+          break;
+        }
+        vTaskDelay(pdMS_TO_TICKS(200));
+      }
+      for (int i = 0; i < 20 && buzzerEnabled.load(); i++) {
+        vTaskDelay(pdMS_TO_TICKS(50));
+      }
+    }
+  }
+  digitalWrite(BUZZER_PIN, LOW);
+}
+
 void setupWiFi()
 {
   Serial.println("Scanning Wi-Fi networks...");
@@ -519,6 +571,9 @@ bool sendFullData(
     http.addHeader("X-Filament-Pulse-Age-Ms", String(status.filamentPulseAgeMs));
     http.addHeader("X-Tangle-State", tangleStateToProtocol(status.tangle));
 
+    const char* responseHeaders[] = {"X-Buzzer"};
+    http.collectHeaders(responseHeaders, 1);
+
     int httpCode = http.POST(frame->buf, frame->len);
 
 
@@ -533,7 +588,19 @@ bool sendFullData(
 
         return false;
     }
+    String buzzerCommand = http.header("X-Buzzer");
 
+    Serial.print("Server buzzer command: ");
+    Serial.println(buzzerCommand);
+    if (buzzerCommand == "ON") {
+      bool wasEnabled = buzzerEnabled.exchange(true);
+      if (!wasEnabled && buzzerTaskHandle != nullptr) {
+          xTaskNotifyGive(buzzerTaskHandle);
+      }
+    }
+    else if (buzzerCommand == "OFF") {
+      buzzerEnabled.store(false);
+    }
     return httpCode == HTTP_CODE_OK;
 }
 

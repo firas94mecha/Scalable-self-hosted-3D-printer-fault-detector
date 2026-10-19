@@ -56,7 +56,8 @@ class HTTPReceiver:
             "MAX_CONTENT_LENGTH"] = self.MAX_IMAGE_BYTES  # Flask provides MAX_CONTENT_LENGTH to limit how much request data it will read;
 
         # oversized requests can be rejected as 413 Payload Too Large.
-
+        self.alarm_enabled = "OFF"
+        
         @self.app.post(self.FRAME_ENDPOINT)  # The decorator means: When the server receives POST /api/v1/frames, call receive_frame().
         def receive_frame():
             # check for missing headers
@@ -206,7 +207,7 @@ class HTTPReceiver:
                 "boot_id": boot_id,
                 "frame_id": frame_id,
                 "duplicate": False,
-            }, 200
+            }, 200, {"X-Buzzer": self.alarm_enabled}
 
         # This ensures the ESP32 receives JSON rather than Flask’s default HTML error page.
         @self.app.errorhandler(413)
