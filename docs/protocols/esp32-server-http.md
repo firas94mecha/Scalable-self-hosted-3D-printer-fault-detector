@@ -122,6 +122,8 @@ The image is not Base64-encoded and is not embedded in JSON.
 - X-Uptime-Ms: This is the value of millis() immediately after the frame is successfully acquired.
 - X-Runout-State: Allowed values unknown/present/absent
 - X-Motion-State: Allowed values unknown/moving/stopped
+- X-Tangle-State: Allowed values unknown/normal/tangle
+- X-Alarm-Acknowledged: Allowed values true/false
 - Content-Length: The exact number of JPEG bytes in the request body (equal to frame->len)
 
 ### Optional headers
@@ -174,7 +176,7 @@ example:
   "boot_id": "a14f92c7", 
   "frame_id": 127, 
   "duplicate": false
-}
+}, {"X-Buzzer": ON}
 
 
 ## 9. Error responses
