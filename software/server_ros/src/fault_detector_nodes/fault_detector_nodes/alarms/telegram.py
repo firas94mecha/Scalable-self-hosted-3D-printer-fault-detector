@@ -108,7 +108,6 @@ class TelegramAlarm:
                         device_id = self.pending_acknowledgments.get(token)
 
                     if device_id is not None:
-
                         try:
                             success = self.acknowledgment_callback(device_id)
                         except Exception:
