@@ -57,8 +57,8 @@ class PrinterTimeoutError(PrinterControllerError):
 class PrinterController(ABC):
     def __init__(self, printer_id: str):
         self.printer_id = printer_id
-        self.connection_status = ConnectionStatus.UNKNOWN
-        self.printer_status = PrinterStatus.UNKNOWN
+        self.connection_status = ConnectionStatus.CONNECTED
+        self.printer_status = PrinterStatus.PRINTING
 
     @abstractmethod
     def get_connection_status(self) -> ConnectionStatus:

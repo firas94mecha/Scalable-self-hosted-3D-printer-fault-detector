@@ -2,7 +2,7 @@ import rclpy
 from rclpy.node import Node
 from fault_detector_interfaces.msg import FaultEvent
 from fault_detector_interfaces.srv import GetPrinterStatus
-from fault_detecto_nodes import MockPrinterController, PrinterStatus, PrinterControllerError
+from fault_detector_nodes.management import MockPrinterController, PrinterStatus, PrinterControllerError
 
 
 class PrinterControllerNode(Node):
