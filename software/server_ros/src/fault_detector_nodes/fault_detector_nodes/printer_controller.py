@@ -1,0 +1,71 @@
+import rclpy
+from rclpy.node import Node
+from fault_detector_interfaces.msg import FaultEvent
+from fault_detector_interfaces.srv import GetPrinterStatus
+from fault_detecto_nodes import MockPrinterController, PrinterStatus, PrinterControllerError
+
+
+class PrinterControllerNode(Node):
+    def __init__(self):
+        super().__init__("printer_controller")
+        self.fault_subscription = self.create_subscription(FaultEvent, 'fault/event',
+                                                           self.on_fault_event_receive_callback,
+                                                           10)
+        self.fault_subscription
+
+        self.printer_status_server = self.create_service(GetPrinterStatus, "printer_status",
+                                                         self.check_printer_status)
+
+        self.printer_controller = MockPrinterController("mock_printer")
+
+    def on_fault_event_receive_callback(self, msg):
+        if not msg.active:
+            return
+
+        try:
+            result = self.printer_controller.pause_print()
+            self.get_logger().info(
+                f"Pause result: {result.outcome.value}, {result.message}"
+            )
+
+        except PrinterControllerError as error:
+            self.get_logger().error(
+                f"Failed to pause printer: {error}"
+            )
+
+    def check_printer_status(self, request, response):
+        try:
+            status = self.printer_controller.get_printer_status()
+
+            response.known = status != PrinterStatus.UNKNOWN
+            response.status = status.value
+
+            if response.known:
+                response.message = "Printer status retrieved"
+            else:
+                response.message = "Printer status is unknown"
+
+        except PrinterControllerError as error:
+            response.known = False
+            response.status = PrinterStatus.UNKNOWN.value
+            response.message = str(error)
+
+        return response
+
+
+def main(args=None):
+    rclpy.init(args=args)
+
+    printer_controller_node = PrinterControllerNode()
+
+    rclpy.spin(printer_controller_node)
+
+    # Destroy the node explicitly
+    # (optional - otherwise it will be done automatically
+    # when the garbage collector destroys the node object)
+    printer_controller_node.destroy_node()
+    rclpy.shutdown()
+
+
+if __name__ == '__main__':
+    main()
