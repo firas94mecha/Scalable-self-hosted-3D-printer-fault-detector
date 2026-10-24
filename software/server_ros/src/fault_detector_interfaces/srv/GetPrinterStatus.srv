@@ -1,0 +1,4 @@
+---
+bool known
+string status
+string message

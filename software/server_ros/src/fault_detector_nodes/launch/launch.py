@@ -39,4 +39,10 @@ def generate_launch_description():
             executable='alarm_manager',
             name='alarm_manager',
         ),
-    ])
+        Node(
+            package='fault_detector_nodes',
+            namespace='printer1',
+            executable='printer_controller',
+            name='printer_controller',
+        ),
+])

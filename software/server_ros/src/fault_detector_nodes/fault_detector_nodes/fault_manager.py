@@ -18,7 +18,7 @@ class FaultManagerNode(Node):
         self.filament_subscription = self.create_subscription(FilamentResult, 'filament/result',
                                                               self.filament_fault_callback, 10)
         self.filament_subscription
-        
+
         self.printer_motion_client = self.create_client(PrinterMotion, 'is_printer_moving')
         self.printer_motion_check_request = PrinterMotion.Request()
 
@@ -80,7 +80,6 @@ class FaultManagerNode(Node):
     def handle_printer_motion_response(self, future):
         response = future.result()
         self.fault_manager.on_printer_motion_check_response(response.printer_is_moving)
-
 
     def reset_fault(self, request, response):
         self.fault_manager.reset_active_fault_state(request.fault_type)

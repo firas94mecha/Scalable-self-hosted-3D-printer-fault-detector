@@ -24,19 +24,23 @@ class OperationOutcome(Enum):
     UNSUPPORTED = "unsupported"
     REJECTED = "rejected"
 
+
 class PrinterBackend(Enum):
     MARLIN = "marlin"
     KLIPPER = "klipper"
+
 
 @dataclass
 class OperationResult:
     outcome: OperationOutcome
     message: str
 
+
 @dataclass
 class PrinterConfig:
     printer_id: str
     backend: PrinterBackend
+
 
 class PrinterControllerError(Exception):
     pass
@@ -53,8 +57,8 @@ class PrinterTimeoutError(PrinterControllerError):
 class PrinterController(ABC):
     def __init__(self, printer_id: str):
         self.printer_id = printer_id
-        self.connection_status = ConnectionStatus.UNKNOWN
-        self.printer_status = PrinterStatus.UNKNOWN
+        self.connection_status = ConnectionStatus.CONNECTED
+        self.printer_status = PrinterStatus.PRINTING
 
     @abstractmethod
     def get_connection_status(self) -> ConnectionStatus:
@@ -107,12 +111,12 @@ class MockPrinterController(PrinterController):
             return operation_result
 
         operation_result = OperationResult(
-            outcome= OperationOutcome.ACCEPTED,
-            message= "Printer job is paused"
+            outcome=OperationOutcome.ACCEPTED,
+            message="Printer job is paused"
         )
 
         self.printer_status = PrinterStatus.PAUSED
-        
+
         return operation_result
 
     def resume_print(self) -> OperationResult:
@@ -135,15 +139,14 @@ class MockPrinterController(PrinterController):
             return operation_result
 
         operation_result = OperationResult(
-            outcome= OperationOutcome.ACCEPTED,
-            message= "Printer job is resumed"
+            outcome=OperationOutcome.ACCEPTED,
+            message="Printer job is resumed"
         )
 
         self.printer_status = PrinterStatus.PRINTING
-        
+
         return operation_result
 
-    
     def cancel_print(self) -> OperationResult:
         connection_status = self.get_connection_status()
         if connection_status != ConnectionStatus.CONNECTED:
@@ -164,17 +167,17 @@ class MockPrinterController(PrinterController):
             return operation_result
 
         operation_result = OperationResult(
-            outcome= OperationOutcome.ACCEPTED,
-            message= f"Printer job is canceled!"
+            outcome=OperationOutcome.ACCEPTED,
+            message=f"Printer job is canceled!"
         )
 
         self.printer_status = PrinterStatus.IDLE
-        
+
         return operation_result
 
 
 class TestMockPrinterController(unittest.TestCase):
-    
+
     def test_pause_when_disconnected(self):
         mock = MockPrinterController("ender3_v2")
 
@@ -210,7 +213,7 @@ class TestMockPrinterController(unittest.TestCase):
 
     def test_resume_after_cancel(self):
         mock = MockPrinterController("ender3_v2")
-        
+
         mock.connection_status = ConnectionStatus.CONNECTED
         mock.printer_status = PrinterStatus.PRINTING
 
@@ -228,7 +231,7 @@ class TestMockPrinterController(unittest.TestCase):
 
         # Simulate USB disconnection
         mock.connection_status = ConnectionStatus.DISCONNECTED
-        
+
         with self.assertRaises(PrinterConnectionError):
             mock.get_printer_status()
         # Verify that get_printer_status()
@@ -236,13 +239,14 @@ class TestMockPrinterController(unittest.TestCase):
 
     def test_get_status_when_connected(self):
         mock = MockPrinterController("ender3_v2")
-        
+
         mock.connection_status = ConnectionStatus.CONNECTED
         mock.printer_status = PrinterStatus.PRINTING
 
         result = mock.get_printer_status()
-        
+
         self.assertEqual(result, PrinterStatus.PRINTING)
+
 
 if __name__ == "__main__":
     # unittest.main()
