@@ -16,7 +16,7 @@ class PrinterControllerNode(Node):
         self.printer_status_server = self.create_service(GetPrinterStatus, "printer_status",
                                                          self.check_printer_status)
 
-        self.printer_status_server = self.create_service(ResumePrinting, "resume_printer",
+        self.resume_printer_server = self.create_service(ResumePrinting, "resume_printer",
                                                          self.resume_printing_job)
 
         self.printer_controller = MockPrinterController("mock_printer")
