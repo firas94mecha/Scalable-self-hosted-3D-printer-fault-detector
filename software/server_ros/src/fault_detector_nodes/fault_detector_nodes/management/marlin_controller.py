@@ -33,14 +33,8 @@ class MarlinController(PrinterController):
                 baudrate=self.baudrate,
                 timeout=self.timeout
             )
-            reply = self.get_firmware_info()
-            for line in reply:
-                print(line)
-            marlin_firmware_detected = any("FIRMWARE_NAME:" in line and "Marlin" in line for line in reply)
-            if not marlin_firmware_detected:
-                self.disconnect()
-                raise PrinterControllerError("Connected device did not identify itself as Marlin")
-            self.connection_status = ConnectionStatus.CONNECTED
+            if self.is_marlin():
+                self.connection_status = ConnectionStatus.CONNECTED
 
         except serial.SerialException as error:
             self.disconnect()
@@ -48,12 +42,19 @@ class MarlinController(PrinterController):
         except PrinterControllerError:
             self.disconnect()
             raise
-            
+
+    def is_marlin(self) -> bool:
+        reply = self.get_firmware_info()
+        marlin_firmware_detected = any("FIRMWARE_NAME:" in line and "Marlin" in line for line in reply)
+        if not marlin_firmware_detected:
+            raise PrinterControllerError("Connected device did not identify itself as Marlin")
+        return True
+    
     def get_firmware_info(self) -> list[str]:
 
         if self._serial is None or not self._serial.is_open:
             raise PrinterConnectionError("Serial port is not open")
-        
+
         self._serial.write(b"M115\n")
         start = time.monotonic()
         reply = []
@@ -78,8 +79,20 @@ class MarlinController(PrinterController):
             self._serial.close()
             self._serial = None
 
-    def get_connection_status(self):
-        raise NotImplementedError("Marlin get_connection_status is not implemented yet")
+    def get_connection_status(self) -> ConnectionStatus:
+        if self._serial is None or not self._serial.is_open:
+            self.connection_status = ConnectionStatus.DISCONNECTED
+            return self.connection_status
+        try:
+            self.is_marlin()
+            self.connection_status = ConnectionStatus.CONNECTED
+                
+        except (PrinterControllerError, serial.SerialException):
+            self.disconnect()
+            raise
+
+        return ConnectionStatus.CONNECTED
+        
 
     def get_printer_status(self) -> PrinterStatus:
         raise NotImplementedError("Marlin get_printer_status is not implemented yet")
@@ -102,10 +115,15 @@ if __name__=="__main__":
     )
     try:
         printer.connect()
-        print(printer.connection_status.value)
-        # print(printer.get_printer_status())
-    except PrinterConnectionError as error:
-        print(error)
-        print(printer.connection_status)
+
+        print("After connect:", printer.connection_status)
+
+        status = printer.get_connection_status()
+        print("Connection check:", status)
+
+    except PrinterControllerError as error:
+        print(f"Controller error: {error}")
+
     finally:
         printer.disconnect()
+        print("After disconnect:", printer.connection_status)
