@@ -6,6 +6,7 @@ from printer_controller import (PrinterController,
                                 PrinterControllerError,
                                 PrinterStatus,
                                 OperationResult,
+                                OperationOutcome,
                                 ConnectionStatus,
                                 )
 from queue import Queue, Empty
@@ -28,14 +29,18 @@ class MarlinController(PrinterController):
         self.timeout = timeout
         self.write_timeout = 2.0
         self.reply_timeout = 10.0
+        self.pause_confirmation_timeout = 20.0
         self._serial = None
         self._serial_lock = threading.Lock()
         self._host_action_queue = Queue()
         self._response_queue = Queue()
         self._command_active = threading.Event()
         self._reader_stop = threading.Event()
+        self._pause_confirmed = threading.Event()
         self._reader_thread = None
         self._reader_error = None
+        self._command_synchronized = True
+        self._is_paused: bool | None = None
 
     def connect(self):
         if self._serial is not None and self._serial.is_open:
@@ -53,8 +58,13 @@ class MarlinController(PrinterController):
             self._reader_error = None
             self._command_active.clear()
             self._response_queue = Queue()
+            self._host_action_queue = Queue()
+            self._is_paused = None
+            self._pause_confirmed.clear()
+            self._command_synchronized = True
             self._reader_thread = threading.Thread(target=self._reader_loop, daemon=True)
             self._reader_thread.start()
+            
             if self.is_marlin():
                 self.connection_status = ConnectionStatus.CONNECTED
 
@@ -87,16 +97,22 @@ class MarlinController(PrinterController):
             try:
                 start = time.monotonic()
                 deadline = start + self.reply_timeout
+
+                if not self._command_synchronized:
+                    raise PrinterControllerError("Command channel is unsynchronized after a previous failure")
+
                 self._command_active.set()
                 self._serial.write(gcode_bytes)
 
                 while True:
                     if self._reader_error is not None:
+                        self._command_synchronized = False
                         raise self._reader_error
 
                     remaining = deadline - time.monotonic()
 
                     if remaining <= 0:
+                        self._command_synchronized = False
                         raise PrinterTimeoutError(f"{gcode} response timeout")
                     try:
                         line = self._response_queue.get(timeout=min(0.2, remaining))
@@ -108,9 +124,11 @@ class MarlinController(PrinterController):
                     if line == "ok" or line.startswith("ok "):
                         break
             except serial.SerialTimeoutException as error:
+                self._command_synchronized = False
                 raise PrinterTimeoutError(f"Serial write timeout while sending {gcode}") from error
 
             except serial.SerialException as error:
+                self._command_synchronized = False
                 raise PrinterConnectionError(f"Serial communication failed: {error}") from error
 
             finally:
@@ -148,18 +166,18 @@ class MarlinController(PrinterController):
                 self.connection_status = ConnectionStatus.DISCONNECTED
 
     def get_connection_status(self) -> ConnectionStatus:
-        if self._serial is None or not self._serial.is_open:
+
+        if self._serial is None or not self._serial.is_open or self._reader_error is not None:
             self.connection_status = ConnectionStatus.DISCONNECTED
-            return self.connection_status
-        try:
-            self.is_marlin()
-            self.connection_status = ConnectionStatus.CONNECTED
 
-        except (PrinterControllerError, serial.SerialException):
-            self.disconnect()
-            return ConnectionStatus.DISCONNECTED
+        elif self._reader_thread is None:
+            if self.connection_status != ConnectionStatus.CONNECTING:
+                self.connection_status = ConnectionStatus.DISCONNECTED
 
-        return ConnectionStatus.CONNECTED
+        elif not self._reader_thread.is_alive():
+            self.connection_status = ConnectionStatus.DISCONNECTED
+
+        return self.connection_status
 
     def parse_m27_response(self, reply: list[str]) -> bool | None:
         """
@@ -196,6 +214,10 @@ class MarlinController(PrinterController):
         action = self.parse_host_action(line)
         if action:
             self._host_action_queue.put(action)
+            if action == "paused":
+                self._pause_confirmed.set()
+            elif action == "resume":
+                self._pause_confirmed.clear()
         elif self._command_active.is_set():
             self._response_queue.put(line)
 
@@ -207,6 +229,7 @@ class MarlinController(PrinterController):
 
                 line = self._serial.readline().decode("utf-8", errors="replace").strip()
                 if line:
+                    print(f"[{time.monotonic():.3f}] [SERIAL RX] {line}")
                     self.handle_serial_line(line)
         except (PrinterControllerError, serial.SerialException, OSError) as error:
             if not self._reader_stop.is_set():
@@ -218,7 +241,58 @@ class MarlinController(PrinterController):
         raise NotImplementedError("Marlin get_printer_status is not implemented yet")
 
     def pause_print(self) -> OperationResult:
-        raise NotImplementedError("Marlin pause_print is not implemented yet")
+        if self.get_connection_status() is not ConnectionStatus.CONNECTED:
+            raise PrinterConnectionError("Cannot pause: printer is not connected")
+        
+        self._process_host_actions()
+        if self._is_paused is True:
+            return OperationResult(outcome=OperationOutcome.ALREADY_IN_TARGET_STATE)
+             
+        
+        self._send_pause_request()
+        confirmed = self._pause_confirmed.wait(timeout=self.pause_confirmation_timeout)
+        if self._reader_error is not None:
+            raise self._reader_error
+        if confirmed is True:
+            self._process_host_actions()
+            return OperationResult(outcome=OperationOutcome.ACCEPTED)
+        
+        elif confirmed is not True:
+            raise PrinterTimeoutError("M25 transmitted, but Marlin pause confirmation was not received")
+
+    def _send_pause_request(self) -> None:
+        with self._serial_lock:
+            try:
+                if self._reader_error is not None or self._reader_thread is None or not self._reader_thread.is_alive():
+                    raise PrinterConnectionError("Serial port is not open")
+                if not self._command_synchronized:
+                    raise PrinterControllerError("Command channel is unsynchronized")
+                self._pause_confirmed.clear()
+                self._command_synchronized = False
+                self._serial.write(b"M25\n")
+                
+            except serial.SerialTimeoutException as error:
+                self._command_synchronized = False
+                raise PrinterTimeoutError(f"Serial write timeout while sending M25") from error
+
+            except serial.SerialException as error:
+                self._command_synchronized = False
+                raise PrinterConnectionError(f"Serial communication failed: {error}") from error
+
+    def _process_host_actions(self) -> None:
+        while True:
+            try:
+                action = self._host_action_queue.get_nowait()
+
+            except Empty:
+                break
+
+            if action == "paused":
+                self._is_paused = True
+
+            elif action == "resume":
+                self._is_paused = False
+
 
     def resume_print(self) -> OperationResult:
         raise NotImplementedError("Marlin resume_print is not implemented yet")
@@ -234,29 +308,37 @@ if __name__ == "__main__":
         baud_rate=250000
     )
 
-    reader = None
-
     try:
         printer.connect()
 
-        reader = printer._reader_thread
+        input(
+            "Start an SD print from the LCD.\n"
+            "When it is actively printing, press Enter..."
+        )
 
-        print("Connected:", printer.connection_status)
-        print("Reader alive:", reader.is_alive())
+        print(f"[{time.monotonic():.3f}] send command Pausing print")
 
-        reply = printer.send_gcode("M115")
+        try:
+            reply = printer.pause_print()
+            print("Response:", reply)
 
-        print("M115 response:")
-        for line in reply:
-            print(line)
+        except PrinterTimeoutError as error:
+            print("Timeout:", error)
 
-    except PrinterControllerError as error:
-        print("Controller error:", error)
+        input("\nPress Enter when the LCD shows PAUSING...")
+        print(f"[{time.monotonic():.3f}] LCD shows PAUSING")
+
+        input("\nPress Enter when nozzle parking is completed...")
+        print(f"[{time.monotonic():.3f}] Parking completed")
+
+        printer._process_host_actions()
+        print("Paused notification:", printer._is_paused)
+
+        input("\nPress Enter when resume request")
+        print(f"[{time.monotonic():.3f}] resume request")
+
+        input("\nPress Enter when resume done")
+        print(f"[{time.monotonic():.3f}] resume done")
 
     finally:
         printer.disconnect()
-
-        print("Disconnected:", printer.connection_status)
-
-        if reader is not None:
-            print("Reader stopped:", not reader.is_alive())

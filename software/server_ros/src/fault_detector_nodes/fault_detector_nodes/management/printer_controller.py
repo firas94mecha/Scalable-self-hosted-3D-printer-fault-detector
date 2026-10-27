@@ -33,7 +33,7 @@ class PrinterBackend(Enum):
 @dataclass
 class OperationResult:
     outcome: OperationOutcome
-    message: str
+    message: str = None
 
 
 @dataclass
