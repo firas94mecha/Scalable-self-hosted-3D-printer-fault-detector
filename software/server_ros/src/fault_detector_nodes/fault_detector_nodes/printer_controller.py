@@ -3,7 +3,7 @@ from rclpy.node import Node
 from fault_detector_interfaces.msg import FaultEvent
 from fault_detector_interfaces.srv import GetPrinterStatus, ResumePrinting
 from fault_detector_nodes.management import MockPrinterController, PrinterStatus, PrinterControllerError
-
+from fault_detector_nodes.management import MarlinController
 
 class PrinterControllerNode(Node):
     def __init__(self):
@@ -19,7 +19,9 @@ class PrinterControllerNode(Node):
         self.resume_printer_server = self.create_service(ResumePrinting, "resume_printer",
                                                          self.resume_printing_job)
 
-        self.printer_controller = MockPrinterController("mock_printer")
+        self.printer_controller = MarlinController(printer_id="ender3_v2", 
+                                                   serial_port="/dev/serial/by-id/usb-1a86_USB_Serial-if00-port0",)
+        self.printer_controller.connect()
 
     def on_fault_event_receive_callback(self, msg):
         if not msg.active:

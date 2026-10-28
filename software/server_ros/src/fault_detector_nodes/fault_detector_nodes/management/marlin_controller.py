@@ -1,4 +1,4 @@
-from printer_controller import (PrinterController,
+from .printer_controller import (PrinterController,
                                 PrinterBackend,
                                 PrinterConfig,
                                 PrinterConnectionError,
@@ -29,7 +29,7 @@ class MarlinController(PrinterController):
         self.timeout = timeout
         self.write_timeout = 2.0
         self.reply_timeout = 10.0
-        self.pause_confirmation_timeout = 20.0
+        self.pause_confirmation_timeout = 90.0
         self._serial = None
         self._serial_lock = threading.Lock()
         self._host_action_queue = Queue()
@@ -46,6 +46,7 @@ class MarlinController(PrinterController):
         self._m25_ack_received = threading.Event()
         self._pause_wait_finished = threading.Event()
         self._active_prompt = None
+        self._sd_job_active: bool | None = None
 
     def connect(self):
         if self._serial is not None and self._serial.is_open:
@@ -74,6 +75,7 @@ class MarlinController(PrinterController):
             self._reader_thread = threading.Thread(target=self._reader_loop, daemon=True)
             self._reader_thread.start()
             self._active_prompt = None
+            self._sd_job_active: bool | None = None
             
             if self.is_marlin():
                 self.connection_status = ConnectionStatus.CONNECTED
@@ -221,6 +223,8 @@ class MarlinController(PrinterController):
         """
         if not line:
             return
+        if line == "Done printing file":
+            self._host_action_queue.put("sd_job_finished")
 
         if line.startswith("//action:prompt_begin "):
             self._active_prompt = line.removeprefix("//action:prompt_begin ")
@@ -272,6 +276,9 @@ class MarlinController(PrinterController):
         if self._is_paused is True:
             return PrinterStatus.PAUSED
 
+        if self._sd_job_active is True:
+            return PrinterStatus.PRINTING
+
         if not self._command_synchronized:
             return PrinterStatus.UNKNOWN
 
@@ -280,17 +287,20 @@ class MarlinController(PrinterController):
         except (PrinterControllerError, PrinterTimeoutError, PrinterConnectionError):
             return PrinterStatus.UNKNOWN
 
+        sd_job = self.parse_m27_response(reply)
+
+        if sd_job is not None:
+            self._sd_job_active = sd_job
+
         self._process_host_actions()
 
         if self._is_paused is True:
             return PrinterStatus.PAUSED
 
-        sd_job = self.parse_m27_response(reply)
-
-        if sd_job is True:
+        if self._sd_job_active is True:
             return PrinterStatus.PRINTING
 
-        if sd_job is False:
+        if sd_job is False and self._sd_job_active is False:
             return PrinterStatus.IDLE
 
         return PrinterStatus.UNKNOWN
@@ -349,9 +359,22 @@ class MarlinController(PrinterController):
 
             if action == "paused":
                 self._is_paused = True
+                self._sd_job_active = True
+
+            elif action == "resume":
+                self._sd_job_active = True
 
             elif action == "resumed":
                 self._is_paused = False
+                self._sd_job_active = True
+
+            elif action == "cancel":
+                self._is_paused = None
+                self._sd_job_active = None
+
+            elif action == "sd_job_finished":
+                self._is_paused = None
+                self._sd_job_active = False
 
     def resume_print(self) -> OperationResult:
         if self.get_connection_status() is not ConnectionStatus.CONNECTED:
@@ -378,8 +401,13 @@ class MarlinController(PrinterController):
 
         else:
             return OperationResult(
-                outcome=OperationOutcome.REJECTED,
-                message="No supported resume prompt is active"
+                                    outcome=OperationOutcome.REJECTED,
+                                    message=(
+            f"Unsupported prompt: {self._active_prompt!r}, "
+            f"paused={self._is_paused}, "
+            f"sd_job={self._sd_job_active}, "
+            f"synchronized={self._command_synchronized}"
+                )
             )
 
         with self._serial_lock:
@@ -408,11 +436,41 @@ class MarlinController(PrinterController):
 
 
 if __name__ == "__main__":
+
     printer = MarlinController(
         printer_id="ender3_v2",
         serial_port="/dev/serial/by-id/usb-1a86_USB_Serial-if00-port0",
         baud_rate=250000
     )
+
+    # Diagnostic timeout: Marlin may delay processing M25.
+    printer.pause_confirmation_timeout = 120.0
+
+    def wait_for(condition, description, timeout=120.0):
+        start = time.monotonic()
+
+        print(f"\nWaiting for {description}...")
+
+        while time.monotonic() - start < timeout:
+
+            printer._process_host_actions()
+
+            if printer.get_connection_status() is not ConnectionStatus.CONNECTED:
+                raise PrinterConnectionError(
+                    f"Printer disconnected while waiting for {description}"
+                )
+
+            if condition():
+                elapsed = time.monotonic() - start
+                print(f"{description} confirmed after {elapsed:.3f} s")
+                return
+
+            time.sleep(0.1)
+
+        raise TimeoutError(
+            f"Timeout waiting for {description}"
+        )
+
 
     def check_status(label):
         start = time.monotonic()
@@ -424,47 +482,142 @@ if __name__ == "__main__":
         print(f"Query duration: {elapsed:.3f} s")
         print(f"Command synchronized: {printer._command_synchronized}")
         print(f"Pause flag: {printer._is_paused}")
+        print(f"SD job active: {printer._sd_job_active}")
+        print(f"Active prompt: {printer._active_prompt}")
+
+        return status
+
 
     try:
         printer.connect()
-        print("Connected to Marlin")
+        print("\nConnected to Marlin")
 
-        # TEST 1: Idle
-        input("\nEnsure the printer is IDLE. Press Enter...")
-        check_status("TEST 1: IDLE")
+        # ==========================================
+        # TEST 1: IDLE
+        # ==========================================
 
-        # TEST 2: Printing
+        status = check_status("TEST 1: IDLE")
+
+        if status is not PrinterStatus.IDLE:
+            raise RuntimeError("Printer must initially be IDLE")
+
+
+        # ==========================================
+        # TEST 2: PRINTING
+        # ==========================================
+
         input(
             "\nStart an SD print from the LCD.\n"
-            "Wait until the printhead is actually printing.\n"
-            "Press Enter..."
+            "Wait until the printer is actually printing.\n"
+            "Press Enter to begin the automatic test..."
         )
-        check_status("TEST 2: PRINTING")
 
-        # TEST 3: Paused
-        input(
-            "\nPause the print manually using the LCD.\n"
-            "Wait until Marlin reports the pause.\n"
-            "Press Enter..."
-        )
-        check_status("TEST 3: PAUSED")
+        status = check_status("TEST 2: PRINTING")
 
-        # TEST 4: Resumed printing
-        input(
-            "\nResume manually using the LCD.\n"
-            "Complete both confirmations if requested.\n"
-            "Wait until printing actually resumes.\n"
-            "Press Enter..."
-        )
-        check_status("TEST 4: PRINTING AFTER RESUME")
+        if status is not PrinterStatus.PRINTING:
+            raise RuntimeError("Printer is not PRINTING")
 
-        # TEST 5: Idle after print
-        input(
-            "\nFinish or cancel the print using the LCD.\n"
-            "Wait until the printer is idle.\n"
-            "Press Enter..."
+
+        # ==========================================
+        # TEST 3: AUTOMATIC PAUSE
+        # ==========================================
+
+        print("\n========== PAUSE TEST ==========")
+
+        start = time.monotonic()
+
+        result = printer.pause_print()
+
+        elapsed = time.monotonic() - start
+
+        print(f"Pause result: {result}")
+        print(f"Pause confirmation time: {elapsed:.3f} s")
+
+        status = check_status("TEST 3: PAUSED")
+
+        if status is not PrinterStatus.PAUSED:
+            raise RuntimeError("Printer did not enter PAUSED state")
+
+
+        # ==========================================
+        # TEST 4: AUTOMATIC RESUME
+        # ==========================================
+
+        print("\n========== RESUME TEST ==========")
+
+        # First prompt: Nozzle Parked
+
+        wait_for(
+            lambda: printer._active_prompt == "Nozzle Parked",
+            "Nozzle Parked prompt",
+            timeout=180.0
         )
-        check_status("TEST 5: IDLE AFTER PRINT")
+
+        # Give Marlin time to finish publishing the prompt.
+        time.sleep(0.5)
+
+        print("\nSending first resume confirmation: M876 S0")
+
+        result = printer.resume_print()
+
+        print(f"First resume result: {result}")
+
+        if result.outcome is not OperationOutcome.ACCEPTED:
+            raise RuntimeError(
+                f"First resume confirmation rejected: {result}"
+            )
+
+
+        # Second prompt: Paused
+
+        wait_for(
+            lambda: printer._active_prompt == "Paused",
+            "Paused prompt",
+            timeout=180.0
+        )
+
+        time.sleep(0.5)
+
+        print("\nSending second resume confirmation: M876 S1")
+
+        result = printer.resume_print()
+
+        print(f"Second resume result: {result}")
+
+        if result.outcome is not OperationOutcome.ACCEPTED:
+            raise RuntimeError(
+                f"Second resume confirmation rejected: {result}"
+            )
+
+
+        # Wait for actual resume confirmation
+
+        wait_for(
+            lambda: printer._is_paused is False,
+            "//action:resumed",
+            timeout=180.0
+        )
+
+
+        # ==========================================
+        # TEST 5: VERIFY PRINTING
+        # ==========================================
+
+        status = check_status("TEST 5: PRINTING AFTER RESUME")
+
+        if status is not PrinterStatus.PRINTING:
+            raise RuntimeError(
+                "Printer did not return to PRINTING state"
+            )
+
+        print("\n======================================")
+        print("ALL AUTOMATIC PAUSE/RESUME TESTS PASSED")
+        print("======================================")
+
+
+    except Exception as error:
+        print(f"\nTEST FAILED: {type(error).__name__}: {error}")
+        raise
 
     finally:
         printer.disconnect()
