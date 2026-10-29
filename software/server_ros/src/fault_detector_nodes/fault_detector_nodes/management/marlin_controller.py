@@ -233,9 +233,12 @@ class MarlinController(PrinterController):
         if line.startswith("//action:prompt_begin "):
             self._active_prompt = line.removeprefix("//action:prompt_begin ")
             self._prompt_shown.clear()
+            print(f"[PROMPT BEGIN] {self._active_prompt!r}", flush=True)
         elif line == "//action:prompt_show":
             self._prompt_shown.set()
+            print(f"[PROMPT SHOW] {self._active_prompt!r}", flush=True)
         elif line == "//action:prompt_end":
+            print(f"[PROMPT END] {self._active_prompt!r}", flush=True)
             self._active_prompt = None
             self._prompt_shown.clear()
 
@@ -496,11 +499,23 @@ class MarlinController(PrinterController):
 
         raise PrinterTimeoutError(
             f"Timeout waiting for {stage}; "
-            f"current prompt={self._active_prompt!r}"
+            f"paused={self._is_paused!r}, "
+            f"prompt={self._active_prompt!r}, "
+            f"prompt_shown={self._prompt_shown.is_set()}, "
+            f"synchronized={self._command_synchronized}"
         )
+
 
     def _resume_sequence(self) -> None:
         try:
+            print(
+                f"[RESUME START] "
+                f"paused={self._is_paused!r}, "
+                f"prompt={self._active_prompt!r}, "
+                f"prompt_shown={self._prompt_shown.is_set()}, "
+                f"synchronized={self._command_synchronized}",
+                flush=True
+            )
             # Wait until Marlin presents a supported resume prompt.
             self._wait_for_resume(
                 lambda: (
