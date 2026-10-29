@@ -30,6 +30,7 @@ class MarlinController(PrinterController):
         self.write_timeout = 2.0
         self.reply_timeout = 10.0
         self.pause_confirmation_timeout = 90.0
+        self.resume_confirmation_timeout = 120.0
         self._serial = None
         self._serial_lock = threading.Lock()
         self._host_action_queue = Queue()
@@ -47,6 +48,8 @@ class MarlinController(PrinterController):
         self._pause_wait_finished = threading.Event()
         self._active_prompt = None
         self._sd_job_active: bool | None = None
+        self._resume_lock = threading.Lock()
+        self._prompt_shown = threading.Event()
 
     def connect(self):
         if self._serial is not None and self._serial.is_open:
@@ -76,6 +79,7 @@ class MarlinController(PrinterController):
             self._reader_thread.start()
             self._active_prompt = None
             self._sd_job_active: bool | None = None
+            self._prompt_shown.clear()
             
             if self.is_marlin():
                 self.connection_status = ConnectionStatus.CONNECTED
@@ -228,9 +232,12 @@ class MarlinController(PrinterController):
 
         if line.startswith("//action:prompt_begin "):
             self._active_prompt = line.removeprefix("//action:prompt_begin ")
-
+            self._prompt_shown.clear()
+        elif line == "//action:prompt_show":
+            self._prompt_shown.set()
         elif line == "//action:prompt_end":
             self._active_prompt = None
+            self._prompt_shown.clear()
 
         action = self.parse_host_action(line)
         if action:
@@ -376,7 +383,7 @@ class MarlinController(PrinterController):
                 self._is_paused = None
                 self._sd_job_active = False
 
-    def resume_print(self) -> OperationResult:
+    def _send_resume_confirmation(self) -> OperationResult:
         if self.get_connection_status() is not ConnectionStatus.CONNECTED:
             raise PrinterConnectionError("Cannot resume: printer is not connected")
 
@@ -429,6 +436,122 @@ class MarlinController(PrinterController):
             outcome=OperationOutcome.ACCEPTED,
             message="Resume confirmation sent to Marlin"
         )
+
+    def resume_print(self) -> OperationResult:
+        if self.get_connection_status() is not ConnectionStatus.CONNECTED:
+            raise PrinterConnectionError("Cannot resume: printer is not connected")
+
+        self._process_host_actions()
+
+        if self._is_paused is False:
+            return OperationResult(
+                outcome=OperationOutcome.ALREADY_IN_TARGET_STATE
+            )
+
+        if self._is_paused is not True:
+            return OperationResult(
+                outcome=OperationOutcome.REJECTED,
+                message="Printer pause state is unknown"
+            )
+
+        if not self._resume_lock.acquire(blocking=False):
+            return OperationResult(
+                outcome=OperationOutcome.REJECTED,
+                message="Resume operation already in progress"
+            )
+
+        try:
+            threading.Thread(
+                target=self._resume_sequence,
+                daemon=True,
+                name=f"{self.printer_id}-resume"
+            ).start()
+        except Exception:
+            self._resume_lock.release()
+            raise
+
+        return OperationResult(
+            outcome=OperationOutcome.ACCEPTED,
+            message="Resume sequence started; awaiting Marlin confirmation"
+        )
+
+    def _wait_for_resume(self, condition, stage: str) -> None:
+        deadline = time.monotonic() + self.resume_confirmation_timeout
+
+        while time.monotonic() < deadline:
+            self._process_host_actions()
+
+            if self.get_connection_status() is not ConnectionStatus.CONNECTED:
+                raise PrinterConnectionError("Printer disconnected during resume")
+
+            if condition():
+                return
+
+            if self._is_paused is not True:
+                raise PrinterControllerError(
+                    f"Printer left PAUSED state while waiting for {stage}"
+                )
+
+            time.sleep(0.1)
+
+        raise PrinterTimeoutError(
+            f"Timeout waiting for {stage}; "
+            f"current prompt={self._active_prompt!r}"
+        )
+
+    def _resume_sequence(self) -> None:
+        try:
+            # Wait until Marlin presents a supported resume prompt.
+            self._wait_for_resume(
+                lambda: (
+                        self._prompt_shown.is_set()
+                        and self._active_prompt in ("Nozzle Parked", "Paused")
+                ),
+                "first resume prompt"
+            )
+
+            # First confirmation, if required.
+            if self._active_prompt == "Nozzle Parked":
+                result = self._send_resume_confirmation()
+
+                if result.outcome is not OperationOutcome.ACCEPTED:
+                    raise PrinterControllerError(
+                        f"First resume confirmation failed: {result.message}"
+                    )
+
+                print("[RESUME] M876 S0 sent", flush=True)
+
+                self._wait_for_resume(
+                    lambda: (
+                            self._active_prompt == "Paused"
+                            and self._prompt_shown.is_set()
+                    ),
+                    "second resume prompt"
+                )
+
+            # Final confirmation.
+            result = self._send_resume_confirmation()
+
+            if result.outcome is not OperationOutcome.ACCEPTED:
+                raise PrinterControllerError(
+                    f"Final resume confirmation failed: {result.message}"
+                )
+
+            print("[RESUME] M876 S1 sent", flush=True)
+
+            # Wait for Marlin to confirm completed resumption.
+            self._wait_for_resume(
+                lambda: self._is_paused is False,
+                "//action:resumed"
+            )
+
+            print("[RESUME] Printing resumed successfully", flush=True)
+
+        except (PrinterControllerError, PrinterTimeoutError) as error:
+            print(f"[RESUME ERROR] {error}", flush=True)
+
+        finally:
+            self._resume_lock.release()
 
     def cancel_print(self) -> OperationResult:
         raise NotImplementedError("Marlin cancel_print is not implemented yet")
