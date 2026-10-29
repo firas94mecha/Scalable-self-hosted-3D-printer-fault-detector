@@ -49,9 +49,31 @@ class TelegramAlarm:
             }
         }
 
-        response = requests.post(self.url_sendMessage, json=data, timeout=10)
+        try:
+            response = requests.post(
+                self.url_sendMessage,
+                json=data,
+                timeout=(3, 5)
+            )
 
-        result = response.json()
+            response.raise_for_status()
+            result = response.json()
+
+        except (requests.exceptions.RequestException, ValueError) as error:
+            self.logger.warning(
+                "Telegram notification failed (%s). Local alarms remain active.",
+                type(error).__name__
+            )
+            return False
+
+        if not result.get("ok"):
+            self.logger.warning(
+                "Telegram API rejected the notification. Local alarms remain active."
+            )
+            return False
+
+        self.logger.info("Telegram notification sent successfully")
+
         if result.get("ok"):
             self.logger.info("Telegram notification sent successfully")
 

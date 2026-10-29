@@ -46,11 +46,13 @@ class AlarmManager:
         if self.enabled_alarms["pc"]:
             self.pc_alarm.switch_on_alarm(device_id, fault_type)
 
+        if self.enabled_alarms["buzzer"]:
+            self.publish_buzzer_state_msg("ON")
+
         if self.enabled_alarms["telegram"]:
             self.telegram_alarm.switch_on_alarm(device_id, fault_type)
 
-        if self.enabled_alarms["buzzer"]:
-            self.publish_buzzer_state_msg("ON")
+        
   
 
     def deactivate_alarm(self, device_id):
