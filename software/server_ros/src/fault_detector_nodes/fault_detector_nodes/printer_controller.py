@@ -24,12 +24,13 @@ class PrinterControllerNode(Node):
         self.printer_controller.connect()
 
     def on_fault_event_receive_callback(self, msg):
-        if not msg.active:
-            return
-
         try:
-            result = self.printer_controller.pause_print()
-            self.get_logger().info(f"Pause result: {result.outcome.value}, {result.message}")
+            if not msg.active:
+                result = self.printer_controller.resume_print()
+                self.get_logger().info(f"Resume result: {result.outcome.value}, {result.message}")
+            else:
+                result = self.printer_controller.pause_print()
+                self.get_logger().info(f"Pause result: {result.outcome.value}, {result.message}")
 
         except PrinterControllerError as error:
             self.get_logger().error(f"Failed to pause printer: {error}")

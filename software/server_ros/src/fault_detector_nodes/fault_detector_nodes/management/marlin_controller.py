@@ -96,16 +96,11 @@ class MarlinController(PrinterController):
     def is_marlin(self) -> bool:
 
         for attempt in range(1, 4):
-
             reply = self.get_firmware_info()
-
             print(f"[MARLIN IDENTIFICATION] Attempt {attempt}/3: {reply!r}",flush=True)
-
             marlin_firmware_detected = any("FIRMWARE_NAME:" in line and "Marlin" in line for line in reply)
-
             if marlin_firmware_detected:
                 return True
-
             if attempt < 3:
                 time.sleep(1.0)
 
