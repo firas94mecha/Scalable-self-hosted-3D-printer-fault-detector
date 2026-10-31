@@ -18,7 +18,7 @@ class AlarmManagerNode(Node):
 
         self.esp_alarm_acknowledge_server = self.create_service(EspAlarmAcknowledge, "esp_alarm_ack",
                                                                          self.acknowledge_fault)
-        # self.fault_reset_client = self.create_client(ResetFault, "fault_reset")
+        self.fault_reset_client = self.create_client(ResetFault, "fault_reset")
 
         alarm_qos = QoSProfile(history=HistoryPolicy.KEEP_LAST,
                                depth=1,
@@ -26,7 +26,7 @@ class AlarmManagerNode(Node):
                                durability=DurabilityPolicy.TRANSIENT_LOCAL)
         self.publisher = self.create_publisher(AlarmEnabled, 'alarm/enabled', alarm_qos)
 
-        self.alarm_manager = AlarmManager( #reset_fault_callback=self.request_fault_reset,
+        self.alarm_manager = AlarmManager(reset_fault_callback=self.request_fault_reset,
                                           publish_buzzer_state_msg=self.publish_buzzer_state_msg)
 
     def on_fault_event_receive_callback(self, fault_msg):
@@ -42,12 +42,12 @@ class AlarmManagerNode(Node):
         return response
         
 
-    # def request_fault_reset(self, fault_type):
-    #     reset_request = ResetFault.Request()
-    #     reset_request.device_id = self.device_id
-    #     reset_request.fault_type = fault_type
-    #     future = self.fault_reset_client.call_async(reset_request)
-    #     future.add_done_callback(self.handle_fault_reset_response)
+    def request_fault_reset(self):
+        reset_request = ResetFault.Request()
+        # reset_request.device_id = self.device_id
+        # reset_request.fault_type = fault_type
+        future = self.fault_reset_client.call_async(reset_request)
+        # future.add_done_callback(self.handle_fault_reset_response)
 
     # def handle_fault_reset_response(self, future):
     #     response = future.result()

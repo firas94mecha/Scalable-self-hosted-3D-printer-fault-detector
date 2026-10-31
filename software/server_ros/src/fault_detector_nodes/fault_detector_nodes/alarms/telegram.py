@@ -8,7 +8,7 @@ logging.basicConfig(level=logging.INFO)
 
 
 class TelegramAlarm:
-    def __init__(self, acknowledgment_callback=None): # , reset_fault_callback=None):
+    def __init__(self, acknowledgment_callback=None , reset_fault_callback=None):
         self.token = TELEGRAM_BOT_TOKEN
         self.chat_id = TELEGRAM_CHAT_ID
 
@@ -22,13 +22,14 @@ class TelegramAlarm:
         self.url_answerCallbackQuery = f"https://api.telegram.org/bot{self.token}/answerCallbackQuery"
 
         self.pending_acknowledgments = {}
+        self.pending_resets = {}
         self.pending_faults = []
         self.polling_thread = None
         self.polling_lock = threading.Lock()
         self.update_offset = None
 
         self.acknowledgment_callback = acknowledgment_callback
-        # self.reset_fault_callback = reset_fault_callback
+        self.reset_fault_callback = reset_fault_callback
 
     def switch_on_alarm(self, device_id, fault_type):
         token = secrets.token_hex(8)
@@ -72,8 +73,6 @@ class TelegramAlarm:
             )
             return False
 
-        self.logger.info("Telegram notification sent successfully")
-
         if result.get("ok"):
             self.logger.info("Telegram notification sent successfully")
 
@@ -89,7 +88,7 @@ class TelegramAlarm:
 
         while True:
             with self.polling_lock:
-                if not self.pending_acknowledgments:
+                if not self.pending_acknowledgments and not self.pending_resets:
                     self.polling_thread = None
                     self.logger.info("Telegram polling stopped")
                     return
@@ -97,7 +96,7 @@ class TelegramAlarm:
             try:
                 params = {
                     "timeout": 5,
-                    "allowed_updates": ["callback_query"]
+                    "allowed_updates": '["callback_query"]'
                 }
 
                 if self.update_offset is not None:
@@ -121,37 +120,53 @@ class TelegramAlarm:
 
                     data = callback.get("data", "")
 
-                    if not data.startswith("ack:"):
+                    action, separator, token = data.partition(":")
+
+                    if separator != ":" or action not in ("ack", "reset"):
                         continue
 
-                    token = data[4:]
+                    if action == "ack":    
+                        with self.polling_lock:
+                            device_id = self.pending_acknowledgments.get(token)
 
-                    with self.polling_lock:
-                        device_id = self.pending_acknowledgments.get(token)
+                        if device_id is not None:
+                            try:
+                                success = self.acknowledgment_callback(device_id)
+                            except Exception:
+                                self.logger.exception("Alarm acknowledgment callback failed")
+                                success = False
 
-                    if device_id is not None:
-                        try:
-                            success = self.acknowledgment_callback(device_id)
-                        except Exception:
-                            self.logger.exception("Alarm acknowledgment callback failed")
-                            success = False
+                            if success:
 
-                        if success:
+                                self.logger.info(f"Alarm acknowledged: {device_id}")
+                    
+                    elif action == "reset":
+                        with self.polling_lock:
+                            reset_request = self.pending_resets.get(token)
 
-                            self.logger.info(f"Alarm acknowledged: {device_id}")
+                        if reset_request is not None:
+                            device_id, faults = reset_request
 
-                    try:
-                        requests.post(self.url_answerCallbackQuery, 
-                                      json={"callback_query_id": callback["id"],
-                                            "text": "Acknowledgment request received"},
-                                      timeout=5
-                                      ).raise_for_status()
-                    except requests.exceptions.RequestException:
-                        self.logger.warning("Failed to answer Telegram callback")
+                            try:
+                                success = self.reset_fault_callback()
+                            except Exception:
+                                self.logger.exception("Fault reset callback failed")
+                                success = False
 
-            except (requests.exceptions.RequestException, ValueError, KeyError) as e:
-                self.logger.warning(f"Telegram polling error: {type(e).__name__}")
-                threading.Event().wait(2)
+                            if success:
+                                with self.polling_lock:
+                                    self.pending_resets.pop(token, None)
+
+                                self.logger.info(
+                                    f"Faults successfully reset for printer {device_id}")
+
+            except requests.exceptions.HTTPError as e:
+                self.logger.warning(
+                    "Telegram getUpdates failed: HTTP %s — %s",
+                    e.response.status_code,
+                    e.response.text[:300]
+                )
+                threading.Event().wait(5)
 
     def switch_off_alarm(self, device_id):
         with self.polling_lock:
@@ -159,6 +174,9 @@ class TelegramAlarm:
 
             if not tokens:
                 return
+            
+            reset_token = secrets.token_hex(8)
+            self.pending_resets[reset_token] = (device_id, self.pending_faults.copy())
 
             for token in tokens:
                 self.pending_acknowledgments.pop(token)
@@ -166,39 +184,82 @@ class TelegramAlarm:
             faults = self.pending_faults.copy()
             self.pending_faults.clear()
         data = {
-                "chat_id": self.chat_id,
-                "text": (
-                    f"🚨 Fault acknowledged!\n"
-                    f"Printer: {device_id}\n"
-                    f"Fault: {', '.join(faults)}"
-                ),
-                "reply_markup": {}
-                }
+            "chat_id": self.chat_id,
+            "text": (
+                f"✅ Alarms acknowledged!\n"
+                f"Printer: {device_id}\n"
+                f"Faults: {', '.join(faults)}\n\n"
+                f"Have you resolved these issues?"
+            ),
+            "reply_markup": {
+                "inline_keyboard": [[
+                    {
+                        "text": "✅ Yes, reset faults",
+                        "callback_data": f"reset:{reset_token}"
+                    }
+                ]]
+            }
+        }
+
+        try:
+            response = requests.post(
+                self.url_sendMessage,
+                json=data,
+                timeout=10
+            )
+            response.raise_for_status()
+
+            if not response.json().get("ok"):
+                raise ValueError("Telegram rejected the reset question")
+
+        except (requests.exceptions.RequestException, ValueError) as e:
+            self.logger.warning(f"Failed to send reset question: {e}")
+
+            with self.polling_lock:
+                self.pending_resets.pop(reset_token, None)
         
-        response = requests.post(self.url_sendMessage, json=data, timeout=10)
+    def fault_reset_externally(self, device_id, fault_type):
+        with self.polling_lock:
+            for token, (pending_device_id, faults) in list(self.pending_resets.items()):
 
-        result = response.json()
-        if result.get("ok"):
-            self.logger.info("Telegram notification sent successfully")
-        self.pending_faults = []
+                if pending_device_id != device_id:
+                    continue
 
+                if fault_type == "ALL" or fault_type in faults:
+                    self.pending_resets.pop(token, None)
 
+if __name__ == "__main__":
+    import time
 
-# if __name__ == "__main__":
-    # telegram_alarm = TelegramAlarm()
-    # telegram_alarm.switch_on_alarm("1", "test_1")
-    # # response_reached = True
-    # # while response_reached:
-    # #     response_reached = telegram_alarm.get_acknowledgment_response()
-    # print("Waiting for Telegram acknowledgment...")
+    # Simulate AlarmManager's acknowledgment callback
+    def acknowledge_alarm(device_id):
+        print(f"Alarm acknowledgment received for printer {device_id}")
 
-    # token, device_id, fault_type = telegram_alarm.callback_queue.get()
+        telegram_alarm.switch_off_alarm(device_id)
 
-    # print(f"Acknowledged: Printer {device_id}, Fault {fault_type}")
+        return True
 
-    # telegram_alarm.switch_off_alarm(token)
+    def reset_faults():
+        print(f"TEST: Reset requested for printer ")
 
-    # if telegram_alarm.polling_thread is not None:
-    #     telegram_alarm.polling_thread.join(timeout=12)
+        return True
 
-    # print("Telegram polling finished")
+    # Initialize TelegramAlarm with the test callback
+    telegram_alarm = TelegramAlarm(
+        acknowledgment_callback=acknowledge_alarm, 
+        reset_fault_callback=reset_faults
+    )
+
+    # Simulate two detected faults
+    telegram_alarm.switch_on_alarm("1", "runout")
+    telegram_alarm.switch_on_alarm("1", "tangle")
+
+    print("Waiting for Telegram acknowledgment...")
+    print("Press Ctrl+C to stop the test.")
+
+    try:
+        while True:
+            time.sleep(1)
+
+    except KeyboardInterrupt:
+        print("\nTelegram test stopped.")
