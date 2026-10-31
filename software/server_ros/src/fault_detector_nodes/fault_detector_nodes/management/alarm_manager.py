@@ -2,7 +2,7 @@ from fault_detector_nodes.alarms import PCAlarm, TelegramAlarm
 
 
 class AlarmManager:
-    def __init__(self, # reset_fault_callback=None, 
+    def __init__(self, reset_fault_callback=None, 
                  publish_buzzer_state_msg=None): 
 
         self.active_alarms = {
@@ -18,7 +18,7 @@ class AlarmManager:
             "pc": True
         }
 
-        # self.reset_fault_callback = reset_fault_callback
+        self.reset_fault_callback = reset_fault_callback
         self.publish_buzzer_state_msg = publish_buzzer_state_msg
 
         if self.enabled_alarms["pc"]:
@@ -28,29 +28,32 @@ class AlarmManager:
 
 
         if self.enabled_alarms["telegram"]:
-            self.telegram_alarm = TelegramAlarm(acknowledgment_callback=self.deactivate_alarm)
-                                                # reset_fault_callback=self.reset_fault_callback)
+            self.telegram_alarm = TelegramAlarm(acknowledgment_callback=self.deactivate_alarm,
+                                                reset_fault_callback=self.reset_fault_callback)
         else:
             self.telegram_alarm = None
 
     def get_fault_event_msg(self, frame_id, device_id, fault_type, active):
-        self.active_alarms[fault_type] = active
         if active:
+            self.active_alarms[fault_type] = active
             self.activate_alarm(device_id, fault_type)
         else:
-            # self.deactivate_alarm(device_id, fault_type)
-            pass
+            for key in self.active_alarms:
+                self.active_alarms[key] = False
+            self.telegram_alarm.fault_reset_externally(device_id, fault_type)
 
 
     def activate_alarm(self, device_id, fault_type):
         if self.enabled_alarms["pc"]:
             self.pc_alarm.switch_on_alarm(device_id, fault_type)
 
+        if self.enabled_alarms["buzzer"]:
+            self.publish_buzzer_state_msg("ON")
+
         if self.enabled_alarms["telegram"]:
             self.telegram_alarm.switch_on_alarm(device_id, fault_type)
 
-        if self.enabled_alarms["buzzer"]:
-            self.publish_buzzer_state_msg("ON")
+        
   
 
     def deactivate_alarm(self, device_id):

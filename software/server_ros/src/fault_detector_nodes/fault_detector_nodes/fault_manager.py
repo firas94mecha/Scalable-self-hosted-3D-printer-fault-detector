@@ -82,9 +82,9 @@ class FaultManagerNode(Node):
         self.fault_manager.on_printer_motion_check_response(response.printer_is_moving)
 
     def reset_fault(self, request, response):
-        self.fault_manager.reset_active_fault_state(request.fault_type)
+        self.fault_manager.reset_active_fault_state()
         response.success = True
-        response.message = f"reseted device {request.device_id} {request.fault_type} fault"
+        response.message = "reseted fault"
         return response
 
 

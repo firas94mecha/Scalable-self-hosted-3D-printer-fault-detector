@@ -21,9 +21,13 @@ class MarlinController(PrinterController):
                  printer_id: str,
                  serial_port: str,
                  baud_rate: int = 250000,
-                 timeout: float = 2.0):
+                 timeout: float = 2.0,
+                 on_printer_resume_callback=None):
 
         super().__init__(printer_id)
+
+        self.on_printer_resume_callback = on_printer_resume_callback
+
         self.serial_port = serial_port
         self.baud_rate = baud_rate
         self.timeout = timeout
@@ -46,6 +50,7 @@ class MarlinController(PrinterController):
         self._m25_resume_seen = False
         self._m25_ack_received = threading.Event()
         self._pause_wait_finished = threading.Event()
+        self._pause_request_pending = threading.Event()
         self._active_prompt = None
         self._sd_job_active: bool | None = None
         self._resume_lock = threading.Lock()
@@ -75,6 +80,7 @@ class MarlinController(PrinterController):
             self._m25_resume_seen = False
             self._m25_ack_received.clear()
             self._pause_wait_finished.clear()
+            self._pause_request_pending.clear()
             self._reader_thread = threading.Thread(target=self._reader_loop, daemon=True)
             self._reader_thread.start()
             self._active_prompt = None
@@ -92,11 +98,17 @@ class MarlinController(PrinterController):
             raise
 
     def is_marlin(self) -> bool:
-        reply = self.get_firmware_info()
-        marlin_firmware_detected = any("FIRMWARE_NAME:" in line and "Marlin" in line for line in reply)
-        if not marlin_firmware_detected:
-            raise PrinterControllerError("Connected device did not identify itself as Marlin")
-        return True
+
+        for attempt in range(1, 4):
+            reply = self.get_firmware_info()
+            print(f"[MARLIN IDENTIFICATION] Attempt {attempt}/3: {reply!r}",flush=True)
+            marlin_firmware_detected = any("FIRMWARE_NAME:" in line and "Marlin" in line for line in reply)
+            if marlin_firmware_detected:
+                return True
+            if attempt < 3:
+                time.sleep(1.0)
+
+        raise PrinterControllerError("Connected device did not identify itself as Marlin after 3 attempts")
 
     def get_firmware_info(self) -> list[str]:
         return self.send_gcode("M115")
@@ -248,10 +260,13 @@ class MarlinController(PrinterController):
             if action == "paused":
                 self._pause_confirmed.set()
                 self._pause_wait_finished.set()
+                self._pause_request_pending.clear()
             elif action == "resumed":
                 if self._awaiting_m25_ack:
                     self._m25_resume_seen = True
                 self._pause_confirmed.clear()
+                if self.on_printer_resume_callback is not None:
+                    self.on_printer_resume_callback()
         elif self._command_active.is_set():
             self._response_queue.put(line)
         elif self._awaiting_m25_ack and self._m25_resume_seen and (line == "ok" or line.startswith("ok ")):
@@ -323,6 +338,19 @@ class MarlinController(PrinterController):
         if self._is_paused is True:
             return OperationResult(outcome=OperationOutcome.ALREADY_IN_TARGET_STATE)
              
+        if self._pause_request_pending.is_set():
+            return OperationResult(
+                outcome=OperationOutcome.REJECTED,
+                message=(
+                    "An M25 pause request is already pending. "
+                    "Pause is not yet confirmed; no duplicate command sent."))
+
+        status = self.get_printer_status()
+
+        if status is not PrinterStatus.PRINTING:
+            return OperationResult(
+                outcome=OperationOutcome.REJECTED,
+                message=f"Pause not sent: printer status is {status.name}")
         
         self._send_pause_request()
         self._pause_wait_finished.wait(timeout=self.pause_confirmation_timeout)
@@ -349,7 +377,9 @@ class MarlinController(PrinterController):
                 self._m25_ack_received.clear()
                 self._pause_confirmed.clear()
                 self._pause_wait_finished.clear()
+                self._pause_request_pending.set()
                 self._serial.write(b"M25\n")
+                print(f"[{time.monotonic():.3f}] [SERIAL TX] M25", flush=True)
                 
             except serial.SerialTimeoutException as error:
                 self._command_synchronized = False
@@ -377,6 +407,8 @@ class MarlinController(PrinterController):
             elif action == "resumed":
                 self._is_paused = False
                 self._sd_job_active = True
+                # if self.on_printer_resume_callback is not None:
+                #     self.on_printer_resume_callback()
 
             elif action == "cancel":
                 self._is_paused = None

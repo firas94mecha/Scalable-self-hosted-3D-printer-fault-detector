@@ -1,5 +1,3 @@
-string device_id
-string fault_type
 ---
 bool success
 string message
