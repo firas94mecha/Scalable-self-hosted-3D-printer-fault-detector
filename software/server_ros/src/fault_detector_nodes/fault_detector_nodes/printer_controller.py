@@ -1,7 +1,7 @@
 import rclpy
 from rclpy.node import Node
 from fault_detector_interfaces.msg import FaultEvent
-from fault_detector_interfaces.srv import GetPrinterStatus, ResumePrinting
+from fault_detector_interfaces.srv import GetPrinterStatus, ResumePrinting, ResetFault
 from fault_detector_nodes.management import MockPrinterController, PrinterStatus, PrinterControllerError
 from fault_detector_nodes.management import MarlinController
 
@@ -19,18 +19,20 @@ class PrinterControllerNode(Node):
         self.resume_printer_server = self.create_service(ResumePrinting, "resume_printer",
                                                          self.resume_printing_job)
 
+        self.fault_reset_client = self.create_client(ResetFault, 'fault_reset')
+
         self.printer_controller = MarlinController(printer_id="ender3_v2", 
-                                                   serial_port="/dev/serial/by-id/usb-1a86_USB_Serial-if00-port0",)
+                                                   serial_port="/dev/serial/by-id/usb-1a86_USB_Serial-if00-port0",
+                                                   on_printer_resume_callback=self.request_fault_reset)
         self.printer_controller.connect()
 
     def on_fault_event_receive_callback(self, msg):
+        if not msg.active:
+            return
+        
         try:
-            if not msg.active:
-                result = self.printer_controller.resume_print()
-                self.get_logger().info(f"Resume result: {result.outcome.value}, {result.message}")
-            else:
-                result = self.printer_controller.pause_print()
-                self.get_logger().info(f"Pause result: {result.outcome.value}, {result.message}")
+            result = self.printer_controller.pause_print()
+            self.get_logger().info(f"Pause result: {result.outcome.value}, {result.message}")
 
         except PrinterControllerError as error:
             self.get_logger().error(f"Failed to pause printer: {error}")
@@ -67,6 +69,12 @@ class PrinterControllerNode(Node):
 
         return response
 
+    def request_fault_reset(self):
+        reset_request = ResetFault.Request()
+        # reset_request.device_id = self.device_id
+        # reset_request.fault_type = fault_type
+        future = self.fault_reset_client.call_async(reset_request)
+        # future.add_done_callback(self.handle_fault_reset_response)
 
 def main(args=None):
     rclpy.init(args=args)

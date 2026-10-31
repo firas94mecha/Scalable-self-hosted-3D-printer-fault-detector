@@ -66,7 +66,8 @@ class PrinterMotionDetector():
             
         return False
         
-        
+    def reset_image_buffer(self):
+        self.images_buffer = []
 
     # def _get_aruco_dict(self):
     #     if cv2 is None:

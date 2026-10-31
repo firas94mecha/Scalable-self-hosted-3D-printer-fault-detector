@@ -69,8 +69,10 @@ class FaultManager:
         if printer_is_printing:
             self.react_to_detected_fault("stuck")
 
-    def reset_active_fault_state(self, fault:str):
-        self.active_faults[fault] = False
-        self.fault_state[fault] = False
-        self.publish_fault_event_callback(fault, self.active_faults[fault])
+    def reset_active_fault_state(self):
+        for key in self.active_faults:
+            self.active_faults[key] = False
+            self.fault_state[key] = False
+        self.spaghetti_frame_buffer = []
+        self.publish_fault_event_callback("ALL", False)
 

@@ -41,6 +41,6 @@ class SpaghettiDetector:
 if __name__ == "__main__":
     with open(Path(__file__).parent / "test.jpg", "rb") as image_:
         image_bytes = image_.read()
-    detector = spaghetti_detector()
+    detector = SpaghettiDetector()
     detector.predict(image_bytes)
     print(detector.result)

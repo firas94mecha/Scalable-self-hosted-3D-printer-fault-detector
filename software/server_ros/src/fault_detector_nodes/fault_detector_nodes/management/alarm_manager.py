@@ -34,12 +34,12 @@ class AlarmManager:
             self.telegram_alarm = None
 
     def get_fault_event_msg(self, frame_id, device_id, fault_type, active):
-        self.active_alarms[fault_type] = active
         if active:
+            self.active_alarms[fault_type] = active
             self.activate_alarm(device_id, fault_type)
         else:
-            # self.deactivate_alarm(device_id, fault_type)
-            pass
+            for key in self.active_alarms:
+                self.active_alarms[key] = False
 
 
     def activate_alarm(self, device_id, fault_type):

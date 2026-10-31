@@ -21,9 +21,13 @@ class MarlinController(PrinterController):
                  printer_id: str,
                  serial_port: str,
                  baud_rate: int = 250000,
-                 timeout: float = 2.0):
+                 timeout: float = 2.0,
+                 on_printer_resume_callback=None):
 
         super().__init__(printer_id)
+
+        self.on_printer_resume_callback = on_printer_resume_callback
+
         self.serial_port = serial_port
         self.baud_rate = baud_rate
         self.timeout = timeout
@@ -261,6 +265,8 @@ class MarlinController(PrinterController):
                 if self._awaiting_m25_ack:
                     self._m25_resume_seen = True
                 self._pause_confirmed.clear()
+                if self.on_printer_resume_callback is not None:
+                    self.on_printer_resume_callback()
         elif self._command_active.is_set():
             self._response_queue.put(line)
         elif self._awaiting_m25_ack and self._m25_resume_seen and (line == "ok" or line.startswith("ok ")):
@@ -401,6 +407,8 @@ class MarlinController(PrinterController):
             elif action == "resumed":
                 self._is_paused = False
                 self._sd_job_active = True
+                # if self.on_printer_resume_callback is not None:
+                #     self.on_printer_resume_callback()
 
             elif action == "cancel":
                 self._is_paused = None
