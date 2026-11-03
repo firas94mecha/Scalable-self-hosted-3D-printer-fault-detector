@@ -9,29 +9,30 @@ import threading
 
 
 class HTTPReceiverNode(Node):
-    def __init__(self):
+    def __init__(self, device_to_printer):
         super().__init__('http_receiver_node')
+        self.device_to_printer = device_to_printer
         self.image_publisher = self.create_publisher(CompressedImage, 'image/compressed', 10)
         self.filament_publisher = self.create_publisher(FilamentTelemetry, 'filament/telemetry', 10)
 
-        alarm_qos = QoSProfile(history=HistoryPolicy.KEEP_LAST, 
-                                    depth=1, 
-                                    reliability=ReliabilityPolicy.RELIABLE, 
-                                    durability=DurabilityPolicy.TRANSIENT_LOCAL)
-        self.fault_subscription = self.create_subscription(AlarmEnabled, 'alarm/enabled', self.alarm_callback, alarm_qos)
+        alarm_qos = QoSProfile(history=HistoryPolicy.KEEP_LAST,
+                               depth=1,
+                               reliability=ReliabilityPolicy.RELIABLE,
+                               durability=DurabilityPolicy.TRANSIENT_LOCAL)
+        self.fault_subscription = self.create_subscription(AlarmEnabled, 'alarm/enabled', self.alarm_callback,
+                                                           alarm_qos)
 
         self.esp_alarm_acknowledge_client = self.create_client(EspAlarmAcknowledge, "esp_alarm_ack")
 
-        self.receiver = HTTPReceiver(self.on_frame_received)
-        
-        
+        self.receiver = HTTPReceiver(self.device_to_printer, self.on_frame_received)
+
     def on_frame_received(self, received_frame):
         image = CompressedImage()
         image.frame_id = received_frame.frame_id
         image.capture_uptime_ms = received_frame.capture_uptime_ms
         image.frame_body = received_frame.image_bytes
         self.image_publisher.publish(image)
-        
+
         filament_telemetry = FilamentTelemetry()
         filament_telemetry.frame_id = received_frame.frame_id
         filament_telemetry.capture_uptime_ms = received_frame.capture_uptime_ms
@@ -47,19 +48,23 @@ class HTTPReceiverNode(Node):
         ack_request.device_id = device_id
         future = self.esp_alarm_acknowledge_client.call_async(ack_request)
 
-
     def alarm_callback(self, alarm_msg):
         self.receiver.alarm_enabled = alarm_msg.alarm_enabled
-        
+
+
 def main(args=None):
     rclpy.init(args=args)
+    device_to_printer = {
+        "printer-client-01": "printer01",
+        "printer-client-02": "printer02"
+    }
 
-    http_receiver_node = HTTPReceiverNode()
+    http_receiver_node = HTTPReceiverNode(device_to_printer)
 
     thread = threading.Thread(target=serve,
-        args=(http_receiver_node.receiver.app,),
-        kwargs={"host": "0.0.0.0", "port": 8080},
-        daemon=True)
+                              args=(http_receiver_node.receiver.app,),
+                              kwargs={"host": "0.0.0.0", "port": 8080},
+                              daemon=True)
     thread.start()
 
     rclpy.spin(http_receiver_node)
@@ -73,6 +78,3 @@ def main(args=None):
 
 if __name__ == '__main__':
     main()
-
-
-
