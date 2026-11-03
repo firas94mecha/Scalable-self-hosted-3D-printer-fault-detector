@@ -16,6 +16,22 @@ class ReceivedFrame:
     alarm_acknowledged: bool
 
 
+def validate_registry(registry: dict):
+    try:
+        if not registry:
+            raise ValueError("Registry is empty")
+        values = []
+        for key in registry:
+            if key is None or registry[key] is None or not len(key) or not len(registry[key]):
+                raise ValueError("Registry contains invalid identifiers")
+            values.append(registry[key])
+        printer_ids = list(registry.values())
+        if len(printer_ids) != len(set(printer_ids)):
+            raise ValueError("Multiple clients assigned to the same printer")
+    except:
+        raise
+
+
 class HTTPReceiver:
     # according to communication contract
     FRAME_ENDPOINT = "/api/v1/frames"
@@ -50,8 +66,11 @@ class HTTPReceiver:
     JPEG_END = b"\xFF\xD9"
     IDENTIFIER_PATTERN = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
 
-    def __init__(self, on_frame_received_callback=None):
+    def __init__(self, registry, on_frame_received_callback=None):
+        validate_registry(registry)
+        self.device_to_printer = registry
         self.on_frame_received_callback = on_frame_received_callback
+
         self.app = Flask(__name__)  # app represents the HTTP application.
 
         self.app.config[
@@ -59,8 +78,9 @@ class HTTPReceiver:
 
         # oversized requests can be rejected as 413 Payload Too Large.
         self.alarm_enabled = "OFF"
-        
-        @self.app.post(self.FRAME_ENDPOINT)  # The decorator means: When the server receives POST /api/v1/frames, call receive_frame().
+
+        @self.app.post(
+            self.FRAME_ENDPOINT)  # The decorator means: When the server receives POST /api/v1/frames, call receive_frame().
         def receive_frame():
             # check for missing headers
             missing_headers = [name for name in self.REQUIRED_HEADERS if request.headers.get(name) is None]
@@ -132,6 +152,12 @@ class HTTPReceiver:
                     "error": "invalid_device_id",
                 }, 422
 
+            if device_id not in self.device_to_printer:
+                return {
+                    "status": "rejected",
+                    "error": f"The device {device_id} is not registered",
+                }, 403
+
             if not self.IDENTIFIER_PATTERN.fullmatch(boot_id):
                 return {
                     "status": "error",
@@ -201,7 +227,7 @@ class HTTPReceiver:
             received_frame = ReceivedFrame(device_id=device_id, boot_id=boot_id, frame_id=frame_id,
                                            capture_uptime_ms=capture_uptime_ms, runout_state=runout_state,
                                            filament_pulse_age_ms=filament_pulse_age_ms,
-                                           tangle_state=tangle_state, image_bytes=image_bytes, 
+                                           tangle_state=tangle_state, image_bytes=image_bytes,
                                            alarm_acknowledged=alarm_acknowledged)
             if self.on_frame_received_callback is not None:
                 self.on_frame_received_callback(received_frame)
@@ -228,5 +254,32 @@ class HTTPReceiver:
 
 
 if __name__ == "__main__":
-    http_receiver = HTTPReceiver()
-    http_receiver.app.run(host="0.0.0.0", port=8080)
+    registery = {
+        "printer-client-01": "printer01",
+        "printer-client-02": "printer02"
+    }
+    received_frames = []
+    http_receiver = HTTPReceiver(registery, received_frames.append)
+    client = http_receiver.app.test_client()
+    # http_receiver.app.run(host="0.0.0.0", port=8080)
+    jpeg = b"\xff\xd8" + b"test image" + b"\xff\xd9"
+    headers = {
+        "X-Device-ID": "printer-client-01",
+        "X-Boot-ID": "boot01",
+        "X-Frame-ID": "1",
+        "X-Capture-Uptime-Ms": "1000",
+        "X-Runout-State": "present",
+        "X-Filament-Pulse-Age-Ms": "100",
+        "X-Tangle-State": "normal",
+        "X-alarm-acknowledged": "false"
+    }
+    response = client.post(
+        "/api/v1/frames",
+        headers=headers,
+        data=jpeg,
+        content_type="image/jpeg"
+    )
+
+    print("HTTP Status:", response.status_code)
+    print("Response:", response.get_json())
+    print("Callback calls:", len(received_frames))
