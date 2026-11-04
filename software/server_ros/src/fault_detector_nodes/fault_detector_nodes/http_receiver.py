@@ -22,15 +22,15 @@ class HTTPReceiverNode(Node):
                                        durability=DurabilityPolicy.TRANSIENT_LOCAL)
         
         for printer_id in set(device_to_printer.values()):
-            self.image_publishers[f"{printer_id}"] = self.create_publisher(CompressedImage, 
+            self.image_publishers[printer_id] = self.create_publisher(CompressedImage, 
                                                                             f'/{printer_id}/image/compressed', 10)
-            self.filament_publishers[f"{printer_id}"] = self.create_publisher(FilamentTelemetry, 
+            self.filament_publishers[printer_id] = self.create_publisher(FilamentTelemetry, 
                                                                                f'/{printer_id}/filament/telemetry', 10)
-            self.fault_subscriptions[f"{printer_id}"] = self.create_subscription(AlarmEnabled, 
+            self.fault_subscriptions[printer_id] = self.create_subscription(AlarmEnabled, 
                                                                                  f'/{printer_id}/alarm/enabled', 
                                                                                  lambda msg, printer_id=printer_id: self.alarm_callback(msg, printer_id), 
                                                                                  alarm_qos)
-            self.esp_alarm_acknowledge_clients[f"{printer_id}"] = self.create_client(EspAlarmAcknowledge, 
+            self.esp_alarm_acknowledge_clients[printer_id] = self.create_client(EspAlarmAcknowledge, 
                                                                                      f'/{printer_id}/esp/alarm/ack')
         
 
