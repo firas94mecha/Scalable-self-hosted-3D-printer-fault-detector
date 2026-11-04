@@ -3,6 +3,7 @@ import re
 from dataclasses import dataclass
 
 
+
 @dataclass
 class ReceivedFrame:
     device_id: str
@@ -254,32 +255,50 @@ class HTTPReceiver:
 
 
 if __name__ == "__main__":
+    from waitress import serve
+    import time
     registery = {
         "printer-client-01": "printer01",
         "printer-client-02": "printer02"
     }
-    received_frames = []
-    http_receiver = HTTPReceiver(registery, received_frames.append)
-    client = http_receiver.app.test_client()
-    # http_receiver.app.run(host="0.0.0.0", port=8080)
-    jpeg = b"\xff\xd8" + b"test image" + b"\xff\xd9"
-    headers = {
-        "X-Device-ID": "printer-client-01",
-        "X-Boot-ID": "boot01",
-        "X-Frame-ID": "1",
-        "X-Capture-Uptime-Ms": "1000",
-        "X-Runout-State": "present",
-        "X-Filament-Pulse-Age-Ms": "100",
-        "X-Tangle-State": "normal",
-        "X-alarm-acknowledged": "false"
-    }
-    response = client.post(
-        "/api/v1/frames",
-        headers=headers,
-        data=jpeg,
-        content_type="image/jpeg"
+    
+    def on_frame_received(frame):
+        print(
+            f"Time: {time.time()} | "
+            f"Device: {frame.device_id} | "
+            f"Boot: {frame.boot_id} | "
+            f"Frame: {frame.frame_id} | "
+            f"Bytes: {len(frame.image_bytes)}",
+            flush=True
+        )
+    http_receiver = HTTPReceiver(registery, on_frame_received)
+    # client = http_receiver.app.test_client()
+    serve(
+        http_receiver.app,
+        host="0.0.0.0",
+        port=8080,
+        threads=4
     )
+    # http_receiver.app.run(host="0.0.0.0", port=8080)
 
-    print("HTTP Status:", response.status_code)
-    print("Response:", response.get_json())
-    print("Callback calls:", len(received_frames))
+    # jpeg = b"\xff\xd8" + b"test image" + b"\xff\xd9"
+    # headers = {
+    #     "X-Device-ID": "printer-client-01",
+    #     "X-Boot-ID": "boot01",
+    #     "X-Frame-ID": "1",
+    #     "X-Capture-Uptime-Ms": "1000",
+    #     "X-Runout-State": "present",
+    #     "X-Filament-Pulse-Age-Ms": "100",
+    #     "X-Tangle-State": "normal",
+    #     "X-alarm-acknowledged": "false"
+    # }
+    # response = client.post(
+    #     "/api/v1/frames",
+    #     headers=headers,
+    #     data=jpeg,
+    #     content_type="image/jpeg"
+    # )
+
+    # print("HTTP Status:", response.status_code)
+    # print("Response:", response.get_json())
+    # print("Callback calls:", len(received_frames))
