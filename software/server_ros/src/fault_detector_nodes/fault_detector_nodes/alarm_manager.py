@@ -7,62 +7,71 @@ from fault_detector_nodes.management import AlarmManager
 
 
 class AlarmManagerNode(Node):
-    def __init__(self):
+    def __init__(self, registry):
         super().__init__("alarm_manager")
-
-        self.fault_subscription = self.create_subscription(FaultEvent, 'fault/event', self.on_fault_event_receive_callback, 10)
-        self.fault_subscription
-
-        # self.user_acknowledge_fault_server = self.create_service(AcknowledgeFault, "alarm_reset",
-        #                                                          self.acknowledge_fault)
-
-        self.esp_alarm_acknowledge_server = self.create_service(EspAlarmAcknowledge, "esp/alarm/ack",
-                                                                         self.acknowledge_fault)
-        self.fault_reset_client = self.create_client(ResetFault, "fault_reset")
-
+        self.device_to_printer = registry
+        self.fault_subscriptions = dict()
+        self.esp_alarm_acknowledge_servers = dict()
+        self.fault_reset_clients = dict()
+        self.alarm_publishers = dict()
         alarm_qos = QoSProfile(history=HistoryPolicy.KEEP_LAST,
-                               depth=1,
-                               reliability=ReliabilityPolicy.RELIABLE,
-                               durability=DurabilityPolicy.TRANSIENT_LOCAL)
-        self.publisher = self.create_publisher(AlarmEnabled, 'alarm/enabled', alarm_qos)
+                                depth=1,
+                                reliability=ReliabilityPolicy.RELIABLE,
+                                durability=DurabilityPolicy.TRANSIENT_LOCAL)
+        for printer_id in set(self.device_to_printer.values()):
+            self.fault_subscriptions[printer_id] = self.create_subscription(FaultEvent, f'/{printer_id}/fault/event', 
+                                                        lambda msg, printer_id=printer_id: self.on_fault_event_receive_callback(msg, printer_id),
+                                                        10)
 
-        self.alarm_manager = AlarmManager(reset_fault_callback=self.request_fault_reset,
+            self.esp_alarm_acknowledge_servers[printer_id] = self.create_service(EspAlarmAcknowledge, 
+                                                        f'/{printer_id}/esp/alarm/ack',
+                                                        lambda request, response, printer_id=printer_id: self.acknowledge_fault(request, response, printer_id))
+            self.fault_reset_clients[printer_id] = self.create_client(ResetFault, f'/{printer_id}/fault_reset')
+
+            self.alarm_publishers[printer_id] = self.create_publisher(AlarmEnabled, f'/{printer_id}/alarm/enabled', alarm_qos)
+
+        self.alarm_manager = AlarmManager(registry,
+                                          reset_fault_callback=self.request_fault_reset,
                                           publish_buzzer_state_msg=self.publish_buzzer_state_msg)
 
-    def on_fault_event_receive_callback(self, fault_msg):
+    def on_fault_event_receive_callback(self, fault_msg, printer_id):
         frame_id = fault_msg.frame_id
         device_id = fault_msg.device_id
         fault_type = fault_msg.fault_type
         active = fault_msg.active
-        self.alarm_manager.get_fault_event_msg(frame_id, device_id, fault_type, active)
+        self.alarm_manager.get_fault_event_msg(frame_id, device_id, fault_type, active, printer_id)
 
-    def acknowledge_fault(self, request, response):
-        response.alarm_acknowledged = self.alarm_manager.deactivate_alarm(request.device_id,)
+    def acknowledge_fault(self, request, response, printer_id):
+        response.alarm_acknowledged = self.alarm_manager.deactivate_alarm(request.device_id, printer_id)
         # response.message = f"acknowledge printer's {request.device_id} fault"
         return response
         
 
-    def request_fault_reset(self):
+    def request_fault_reset(self, printer_id):
         reset_request = ResetFault.Request()
         # reset_request.device_id = self.device_id
         # reset_request.fault_type = fault_type
-        future = self.fault_reset_client.call_async(reset_request)
+        future = self.fault_reset_clients[printer_id].call_async(reset_request)
         # future.add_done_callback(self.handle_fault_reset_response)
 
     # def handle_fault_reset_response(self, future):
     #     response = future.result()
     #     print(response.message)
 
-    def publish_buzzer_state_msg(self, enable_alarm: str):
+    def publish_buzzer_state_msg(self, enable_alarm: str, printer_id):
         msg = AlarmEnabled()
         msg.alarm_enabled = enable_alarm
-        self.publisher.publish(msg)
+        self.alarm_publishers[printer_id].publish(msg)
 
 
 def main(args=None):
     rclpy.init(args=args)
+    device_to_printer = {
+        "printer-client-01": "printer01",
+        "printer-client-02": "printer02"
+    }
 
-    alarm_manager_node = AlarmManagerNode()
+    alarm_manager_node = AlarmManagerNode(device_to_printer)
 
     rclpy.spin(alarm_manager_node)
 

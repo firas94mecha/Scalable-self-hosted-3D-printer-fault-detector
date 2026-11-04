@@ -202,3 +202,218 @@ Image processing, filament monitoring, motion detection, fault detection, and fa
 
 The shared HTTP receiver successfully routes incoming data to the correct printer without requiring separate HTTP servers.
 
+# M12 — Implement Device-Scoped Alarms and Operator Actions
+
+## Summary
+
+Refactored the alarm subsystem to support multiple printers through a single shared `AlarmManagerNode`.
+
+The implementation centralizes Telegram communication and PC alarm handling while preserving independent alarm states, physical buzzers, acknowledgments, and fault resets for each printer.
+
+Successfully tested the system using two physical ESP32-CAM clients.
+
+**Status: Completed — Integration tests passed.**
+
+---
+
+## 1. Architecture Redesign
+
+Replaced the previous per-printer AlarmManager architecture with one global `AlarmManagerNode`.
+
+The shared node now manages:
+
+- One `TelegramAlarm` instance for all printers.
+- One shared `PCAlarm` instance.
+- Independent ESP32-CAM buzzer control for each printer.
+- Independent alarm states and operator actions.
+
+This design eliminates the need for a separate `TelegramGatewayNode`, previously proposed in #112.
+
+Issue #112 was superseded by this architecture.
+
+## 2. Shared AlarmManagerNode
+
+Updated `AlarmManagerNode` to operate in the root ROS 2 namespace.
+
+Implemented dynamic creation of printer-specific ROS 2 interfaces using the device-to-printer registry.
+
+### Fault subscriptions
+
+- `/printer01/fault/event`
+- `/printer02/fault/event`
+
+### Alarm publishers
+
+- `/printer01/alarm/enabled`
+- `/printer02/alarm/enabled`
+
+### Acknowledgment services
+
+- `/printer01/esp/alarm/ack`
+- `/printer02/esp/alarm/ack`
+
+### Fault-reset service clients
+
+- `/printer01/fault_reset`
+- `/printer02/fault_reset`
+
+Each subscription and service callback identifies the associated printer and routes actions accordingly.
+
+## 3. Independent Alarm State Management
+
+Replaced the original single-printer alarm-state dictionary with printer-specific state tracking.
+
+Each printer independently maintains the state of:
+
+- Spaghetti
+- Filament runout
+- Filament tangle
+- Filament stuck
+
+Acknowledgment and reset operations affect only the specified printer.
+
+This prevents actions on one printer from modifying another printer's active alarm state.
+
+## 4. Shared TelegramAlarm
+
+Refactored `TelegramAlarm` to manage multiple printers through one Telegram bot instance.
+
+### Printer identification
+
+Telegram uses `printer_id` as its printer-routing identifier.
+
+Each notification explicitly identifies the affected printer.
+
+### Independent incident tracking
+
+Implemented printer-specific tracking of:
+
+- Pending alarm acknowledgments.
+- Pending fault resets.
+- Fault histories.
+- Telegram callback tokens.
+
+Telegram buttons are associated with their intended printer and fault incident.
+
+### Operator actions
+
+Preserved the existing recovery workflow:
+
+1. A fault is detected.
+2. Telegram sends a printer-specific notification.
+3. The operator acknowledges the alarm.
+4. Only the corresponding printer's alarm is silenced.
+5. Telegram offers a fault-reset action.
+6. The operator explicitly requests the reset.
+7. The reset is routed to the correct printer's ROS 2 service.
+
+Acknowledgment does not reset faults, and fault reset does not automatically resume printing.
+
+## 5. Telegram Reliability Improvements
+
+Updated Telegram communication to support the shared multi-printer architecture.
+
+Improvements include:
+
+- A single Telegram update-polling mechanism.
+- Correct association between callback tokens and printer IDs.
+- Independent handling of simultaneous printer faults.
+- Protection against old acknowledgment and reset buttons.
+- Asynchronous Telegram communication to avoid blocking ROS 2 fault processing.
+- Handling of Telegram API failures without disabling local alarms.
+- Integration with asynchronous ROS 2 fault-reset services.
+
+## 6. Stale-Button Protection
+
+Preserved and extended the incident-token protection introduced in M11.
+
+Previously issued Telegram buttons must not affect newly created fault incidents.
+
+Verified that:
+
+- An old reset button cannot reset a newer incident.
+- An old acknowledgment button cannot silence a newer alarm.
+- Buttons associated with Printer 01 cannot affect Printer 02.
+- Current, valid buttons continue functioning normally.
+
+## 7. Integration Testing
+
+Tests were performed with two physical ESP32-CAM clients connected to one shared HTTP receiver and two independent ROS 2 fault-detection pipelines.
+
+### Test 1 — Independent alarm activation
+
+Triggered faults separately on both printers.
+
+**PASS**
+- Each printer generated its own alarm.
+- Telegram notifications identified the correct printer.
+- Each physical buzzer responded independently.
+
+### Test 2 — Simultaneous faults
+
+Triggered runout faults on both printers.
+
+**PASS**
+- Both faults remained active independently.
+- Both ESP32-CAM buzzers activated.
+- Telegram delivered separate notifications for each printer.
+
+### Test 3 — Independent Telegram acknowledgment
+
+Acknowledged Printer 01 while Printer 02 remained in an active alarm state.
+
+**PASS**
+- Printer 01 buzzer was silenced.
+- Printer 02 buzzer remained active.
+- Neither underlying fault was reset.
+- Printer-specific Telegram reset actions remained available.
+
+### Test 4 — Independent Telegram fault reset
+
+Reset Printer 01 through Telegram while Printer 02 maintained an active fault.
+
+**PASS**
+- The reset reached Printer 01's fault-reset service.
+- Printer 01's fault state was cleared.
+- Printer 02's fault state remained unchanged.
+- Printer 01's detection logic was rearmed.
+
+### Test 5 — Stale Telegram buttons
+
+Tested old acknowledgment and reset buttons after new fault incidents were created.
+
+**PASS**
+- Old reset buttons could not reset newer faults.
+- Old acknowledgment buttons could not silence newer alarms.
+- Cross-printer isolation was preserved.
+- Valid buttons remained functional.
+
+### Test 6 — Telegram API Failure Recovery
+
+Simulated Telegram API failure using invalid bot credentials.
+
+**PASS**
+- Telegram communication failed without crashing the shared AlarmManager.
+- Both ESP32-CAM buzzers continued functioning.
+- Fault detection and printer-specific alarm isolation remained operational.
+- Local acknowledgment functionality remained available.
+
+## 8. Scope and Limitations
+
+The shared `PCAlarm` architecture is established, but future PC notification interface enhancements remain outside the current milestone.
+
+This issue does not implement printer-controller routing or mock-printer functionality. Those requirements are tracked separately in #110.
+
+Final end-to-end multi-client verification and release documentation remain under #111.
+
+## Conclusion
+
+The alarm subsystem now supports multiple printers through a single shared ROS 2 node.
+
+Telegram communication is centralized, while fault states, buzzer commands, acknowledgments, and reset actions remain independently associated with their respective printers.
+
+The implementation preserves existing M11 recovery behavior and protects against stale operator actions.
+
+**All reported integration tests passed.**
+
+Closes #109

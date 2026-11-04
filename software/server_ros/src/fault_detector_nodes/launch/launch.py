@@ -59,16 +59,11 @@ def generate_launch_description():
         ),
         Node(
             package='fault_detector_nodes',
-            namespace='printer01',
+            namespace='/',
             executable='alarm_manager',
             name='alarm_manager',
         ),
-        Node(
-            package='fault_detector_nodes',
-            namespace='printer02',
-            executable='alarm_manager',
-            name='alarm_manager',
-        ),
+
         # Node(
         #     package='fault_detector_nodes',
         #     namespace='printer01',
