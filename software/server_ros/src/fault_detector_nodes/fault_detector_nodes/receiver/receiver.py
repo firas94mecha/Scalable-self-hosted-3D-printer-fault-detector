@@ -18,19 +18,17 @@ class ReceivedFrame:
 
 
 def validate_registry(registry: dict):
-    try:
-        if not registry:
-            raise ValueError("Registry is empty")
-        values = []
-        for key in registry:
-            if key is None or registry[key] is None or not len(key) or not len(registry[key]):
-                raise ValueError("Registry contains invalid identifiers")
-            values.append(registry[key])
-        printer_ids = list(registry.values())
-        if len(printer_ids) != len(set(printer_ids)):
-            raise ValueError("Multiple clients assigned to the same printer")
-    except:
-        raise
+    if not registry:
+        raise ValueError("Registry is empty")
+    values = []
+    for key in registry:
+        if key is None or registry[key] is None or not len(key) or not len(registry[key]):
+            raise ValueError("Registry contains invalid identifiers")
+        values.append(registry[key])
+    printer_ids = list(registry.values())
+    if len(printer_ids) != len(set(printer_ids)):
+        raise ValueError("Multiple clients assigned to the same printer")
+
 
 
 class HTTPReceiver:
@@ -78,7 +76,10 @@ class HTTPReceiver:
             "MAX_CONTENT_LENGTH"] = self.MAX_IMAGE_BYTES  # Flask provides MAX_CONTENT_LENGTH to limit how much request data it will read;
 
         # oversized requests can be rejected as 413 Payload Too Large.
-        self.alarm_enabled = "OFF"
+        
+        self.alarm_enabled = dict()
+        for printer_id in set(registry.values()):
+            self.alarm_enabled[printer_id] = "OFF"
 
         @self.app.post(
             self.FRAME_ENDPOINT)  # The decorator means: When the server receives POST /api/v1/frames, call receive_frame().
@@ -238,8 +239,7 @@ class HTTPReceiver:
                 "device_id": device_id,
                 "boot_id": boot_id,
                 "frame_id": frame_id,
-                "duplicate": False,
-            }, 200, {"X-Buzzer": self.alarm_enabled}
+            }, 200, {"X-Buzzer": self.alarm_enabled[self.device_to_printer[device_id]]}
 
         # This ensures the ESP32 receives JSON rather than Flask’s default HTML error page.
         @self.app.errorhandler(413)

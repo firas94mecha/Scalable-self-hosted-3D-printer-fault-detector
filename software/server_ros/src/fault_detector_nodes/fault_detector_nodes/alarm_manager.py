@@ -16,7 +16,7 @@ class AlarmManagerNode(Node):
         # self.user_acknowledge_fault_server = self.create_service(AcknowledgeFault, "alarm_reset",
         #                                                          self.acknowledge_fault)
 
-        self.esp_alarm_acknowledge_server = self.create_service(EspAlarmAcknowledge, "esp_alarm_ack",
+        self.esp_alarm_acknowledge_server = self.create_service(EspAlarmAcknowledge, "esp/alarm/ack",
                                                                          self.acknowledge_fault)
         self.fault_reset_client = self.create_client(ResetFault, "fault_reset")
 
