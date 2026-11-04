@@ -13,7 +13,7 @@ class AlarmManager:
         }
 
         self.enabled_alarms = {
-            "telegram": True,
+            "telegram": False,
             "buzzer": True,
             "pc": True
         }
@@ -40,7 +40,8 @@ class AlarmManager:
         else:
             for key in self.active_alarms:
                 self.active_alarms[key] = False
-            self.telegram_alarm.fault_reset_externally(device_id, fault_type)
+            if self.telegram_alarm is not None:    
+                self.telegram_alarm.fault_reset_externally(device_id, fault_type)
 
 
     def activate_alarm(self, device_id, fault_type):
