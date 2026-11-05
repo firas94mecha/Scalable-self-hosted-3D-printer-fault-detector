@@ -51,7 +51,7 @@ class AlarmManagerNode(Node):
         reset_request = ResetFault.Request()
         # reset_request.device_id = self.device_id
         # reset_request.fault_type = fault_type
-        future = self.fault_reset_clients[printer_id].call_async(reset_request)
+        return self.fault_reset_clients[printer_id].call_async(reset_request)
         # future.add_done_callback(self.handle_fault_reset_response)
 
     # def handle_fault_reset_response(self, future):

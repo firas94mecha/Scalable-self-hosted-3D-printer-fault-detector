@@ -64,10 +64,24 @@ def generate_launch_description():
             name='alarm_manager',
         ),
 
-        # Node(
-        #     package='fault_detector_nodes',
-        #     namespace='printer01',
-        #     executable='printer_controller',
-        #     name='printer_controller',
-        # ),
+        Node(
+            package='fault_detector_nodes',
+            namespace='printer01',
+            executable='printer_controller',
+            name='printer_controller',
+            parameters=[{
+                'backend': 'marlin',
+                'serial_port': '/dev/serial/by-id/usb-1a86_USB_Serial-if00-port0',
+                'baud_rate': 250000,
+            }]
+        ),
+        Node(
+            package='fault_detector_nodes',
+            namespace='printer02',
+            executable='printer_controller',
+            name='printer_controller',
+            parameters=[{
+                'backend': 'mock',
+            }]
+        )
 ])
