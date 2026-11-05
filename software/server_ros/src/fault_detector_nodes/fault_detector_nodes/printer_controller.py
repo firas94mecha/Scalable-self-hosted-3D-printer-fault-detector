@@ -2,12 +2,17 @@ import rclpy
 from rclpy.node import Node
 from fault_detector_interfaces.msg import FaultEvent
 from fault_detector_interfaces.srv import GetPrinterStatus, ResumePrinting, ResetFault
-from fault_detector_nodes.management import MockPrinterController, PrinterStatus, PrinterControllerError
+from fault_detector_nodes.management import MockPrinterController, PrinterStatus, PrinterControllerError, PrinterBackend
 from fault_detector_nodes.management import MarlinController
+
 
 class PrinterControllerNode(Node):
     def __init__(self):
         super().__init__("printer_controller")
+        self.declare_parameter('backend', "mock")
+        self.declare_parameter('serial_port', "")
+        self.declare_parameter('baud_rate', 250000)
+
         self.fault_subscription = self.create_subscription(FaultEvent, 'fault/event',
                                                            self.on_fault_event_receive_callback,
                                                            10)
@@ -21,15 +26,24 @@ class PrinterControllerNode(Node):
 
         self.fault_reset_client = self.create_client(ResetFault, 'fault_reset')
 
-        self.printer_controller = MarlinController(printer_id="ender3_v2", 
-                                                   serial_port="/dev/serial/by-id/usb-1a86_USB_Serial-if00-port0",
-                                                   on_printer_resume_callback=self.request_fault_reset)
-        self.printer_controller.connect()
+        backend = self.get_parameter('backend').value
+        if backend == PrinterBackend.MARLIN.value:
+            self.printer_controller = MarlinController(printer_id=self.get_namespace().strip('/'),
+                                                       serial_port=self.get_parameter('serial_port').value,    #"/dev/serial/by-id/usb-1a86_USB_Serial-if00-port0",
+                                                       baud_rate=self.get_parameter('baud_rate').value,
+                                                       on_printer_resume_callback=self.request_fault_reset)
+            self.printer_controller.connect()
+        elif backend == PrinterBackend.MOCK.value:
+            self.printer_controller = MockPrinterController(printer_id=self.get_namespace().strip('/'),
+                                                            on_printer_resume_callback=self.request_fault_reset)
+        else:
+            raise PrinterControllerError("Printer unknown")
+
 
     def on_fault_event_receive_callback(self, msg):
         if not msg.active:
             return
-        
+
         try:
             result = self.printer_controller.pause_print()
             self.get_logger().info(f"Pause result: {result.outcome.value}, {result.message}")
@@ -75,6 +89,7 @@ class PrinterControllerNode(Node):
         # reset_request.fault_type = fault_type
         future = self.fault_reset_client.call_async(reset_request)
         # future.add_done_callback(self.handle_fault_reset_response)
+
 
 def main(args=None):
     rclpy.init(args=args)
