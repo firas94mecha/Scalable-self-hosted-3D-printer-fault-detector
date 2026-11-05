@@ -28,6 +28,7 @@ class OperationOutcome(Enum):
 class PrinterBackend(Enum):
     MARLIN = "marlin"
     KLIPPER = "klipper"
+    MOCK = "mock"
 
 
 @dataclass
