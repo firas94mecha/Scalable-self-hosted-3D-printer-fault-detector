@@ -417,3 +417,68 @@ The implementation preserves existing M11 recovery behavior and protects against
 **All reported integration tests passed.**
 
 Closes #109
+
+## Implementation completed
+
+Implemented per-printer controller routing with configurable Marlin and Mock backends.
+
+### Changes
+
+- Added `MOCK` to the `PrinterBackend` enum.
+- Implemented backend selection through ROS 2 parameters:
+  - `backend`
+  - `serial_port`
+  - `baud_rate`
+- Configured `PrinterControllerNode` to derive its logical printer ID from its namespace.
+- Reused the existing `PrinterController` interface for both backends.
+- Added resume callback support to `MockPrinterController`.
+- Preserved printer-specific fault-reset routing.
+- Used relative ROS 2 topic and service names for namespace isolation.
+- Defaulted to the Mock backend to avoid unintended physical printer connections.
+
+### Configuration
+
+**Printer01**
+- Namespace: `/printer01`
+- Backend: Marlin
+- Hardware: Ender 3 V2
+- Serial baud rate: 250000
+
+**Printer02**
+- Namespace: `/printer02`
+- Backend: Mock
+- Hardware: None
+
+### Tests performed
+
+All tests passed:
+
+1. Mock backend initialization and ROS 2 parameter configuration.
+2. Fault-triggered pause using MockPrinterController.
+3. Two simultaneous Mock controllers with independent states.
+4. Concurrent Marlin and Mock controller operation.
+5. Verified that Printer02 faults do not affect the physical Ender 3 V2.
+6. Verified that Printer01 faults pause the physical Ender 3 V2 without affecting Printer02.
+7. Unit-tested Mock resume callbacks, including repeated resume requests.
+8. Verified that Printer02 resume requests target `/printer02/fault_reset`.
+9. Verified fault-state isolation with active faults on both printers:
+   - Resuming Printer02 resets only Printer02's fault.
+   - Printer01 remains paused with its fault active.
+   - Resuming Printer01 subsequently resets its own fault.
+
+### Result
+
+Both printer controllers operate independently with correctly scoped fault handling, printer commands and fault-reset operations.
+
+The Mock backend allows multi-printer behavior to be tested without requiring multiple physical printers.
+
+### Notes
+
+- Only one physical printer was available for testing. Printer02 was simulated.
+- Backend selection is performed during node initialization; changing backends requires restarting the controller node.
+- Klipper support remains outside the scope of this issue.
+- No changes were made to the automatic pause / operator-initiated resume policy.
+
+**Acceptance criteria satisfied.**
+
+Closes #110.

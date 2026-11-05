@@ -34,7 +34,8 @@ class PrinterControllerNode(Node):
                                                        on_printer_resume_callback=self.request_fault_reset)
             self.printer_controller.connect()
         elif backend == PrinterBackend.MOCK.value:
-            self.printer_controller = MockPrinterController(printer_id=self.get_namespace().strip('/'))
+            self.printer_controller = MockPrinterController(printer_id=self.get_namespace().strip('/'),
+                                                            on_printer_resume_callback=self.request_fault_reset)
         else:
             raise PrinterControllerError("Printer unknown")
 

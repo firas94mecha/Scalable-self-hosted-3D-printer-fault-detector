@@ -56,10 +56,11 @@ class PrinterTimeoutError(PrinterControllerError):
 
 
 class PrinterController(ABC):
-    def __init__(self, printer_id: str):
+    def __init__(self, printer_id: str, on_printer_resume_callback=None):
         self.printer_id = printer_id
         self.connection_status = ConnectionStatus.CONNECTED
         self.printer_status = PrinterStatus.PRINTING
+        self.on_printer_resume_callback = on_printer_resume_callback
 
     @abstractmethod
     def get_connection_status(self) -> ConnectionStatus:
@@ -145,6 +146,9 @@ class MockPrinterController(PrinterController):
         )
 
         self.printer_status = PrinterStatus.PRINTING
+
+        if self.on_printer_resume_callback is not None:
+            self.on_printer_resume_callback()
 
         return operation_result
 
@@ -248,16 +252,35 @@ class TestMockPrinterController(unittest.TestCase):
 
         self.assertEqual(result, PrinterStatus.PRINTING)
 
+    def test_resume_callback(self):
+        from unittest.mock import Mock
+
+        callback = Mock()
+
+        printer = MockPrinterController(printer_id="printer02", on_printer_resume_callback=callback)
+
+        result = printer.get_printer_status()
+        
+        printer.pause_print()
+        result = printer.get_printer_status()
+        self.assertEqual(result, PrinterStatus.PAUSED)
+        callback.assert_not_called()
+        printer.resume_print()
+        callback.assert_called_once()
+        self.assertEqual(printer.get_printer_status(), PrinterStatus.PRINTING)
+
+
+
 
 if __name__ == "__main__":
-    # unittest.main()
-    marlin_printer = PrinterConfig(
-        printer_id="Printer_1",
-        backend=PrinterBackend.MARLIN
-    )
-    klipper_printer = PrinterConfig(
-        printer_id="Printer_2",
-        backend=PrinterBackend.KLIPPER
-    )
-    print(marlin_printer)
-    print(klipper_printer)
+    unittest.main()
+    # marlin_printer = PrinterConfig(
+    #     printer_id="Printer_1",
+    #     backend=PrinterBackend.MARLIN
+    # )
+    # klipper_printer = PrinterConfig(
+    #     printer_id="Printer_2",
+    #     backend=PrinterBackend.KLIPPER
+    # )
+    # print(marlin_printer)
+    # print(klipper_printer)
