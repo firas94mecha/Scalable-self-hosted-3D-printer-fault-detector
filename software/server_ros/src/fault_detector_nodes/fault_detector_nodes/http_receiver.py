@@ -6,12 +6,28 @@ from fault_detector_interfaces.srv import EspAlarmAcknowledge
 from fault_detector_nodes.receiver import HTTPReceiver
 from waitress import serve
 import threading
-
+import json
 
 class HTTPReceiverNode(Node):
-    def __init__(self, device_to_printer):
+    def __init__(self):
         super().__init__('http_receiver_node')
+
+        self.declare_parameter("device_registry", "{}")
+        self.declare_parameter("host", "")
+        self.declare_parameter("port", 0)
+
+        registry_json = self.get_parameter("device_registry").value
+
+        device_to_printer = json.loads(registry_json)
+
+        self.host = self.get_parameter("host").value
+        self.port = self.get_parameter("port").value
+
+        if not self.host or not self.port:
+            raise ValueError("Missing HTTP receiver host or port")
+
         self.device_to_printer = device_to_printer
+
         self.image_publishers = dict()
         self.filament_publishers = dict()
         self.fault_subscriptions = dict()
@@ -66,16 +82,15 @@ class HTTPReceiverNode(Node):
 
 def main(args=None):
     rclpy.init(args=args)
-    device_to_printer = {
-        "printer-client-01": "printer01",
-        "printer-client-02": "printer02"
-    }
 
-    http_receiver_node = HTTPReceiverNode(device_to_printer)
+    http_receiver_node = HTTPReceiverNode()
 
     thread = threading.Thread(target=serve,
                               args=(http_receiver_node.receiver.app,),
-                              kwargs={"host": "0.0.0.0", "port": 8080},
+                              kwargs={
+                                    "host": http_receiver_node.host,
+                                    "port": http_receiver_node.port,
+                                },
                               daemon=True)
     thread.start()
 

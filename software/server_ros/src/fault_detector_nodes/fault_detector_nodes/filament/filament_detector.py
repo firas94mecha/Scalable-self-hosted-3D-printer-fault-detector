@@ -1,5 +1,5 @@
 class FilamentDetector:
-    def __init__(self):
+    def __init__(self, filament_motion_timeout_ms=15000):
 
         self.is_runout_sensor_connected = True
         self.is_motion_sensor_connected = True
@@ -11,7 +11,7 @@ class FilamentDetector:
 
         self.allowed_runout_states = ["unknown", "present", "absent"]
         self.allowed_tangle_states = ["unknown", "normal", "tangle"]
-        self.filament_motion_timeout_ms = 15000
+        self.filament_motion_timeout_ms = filament_motion_timeout_ms
 
     def get_filament_flags(self, runout_state, filament_pulse_age_ms, tangle_state):
 

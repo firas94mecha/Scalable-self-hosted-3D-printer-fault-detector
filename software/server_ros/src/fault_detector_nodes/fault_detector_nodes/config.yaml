@@ -1,5 +1,8 @@
 schema_version: 1
-
+server:
+  receiver:
+    host: '0.0.0.0'
+    port: 8080
 printers:
   printer01:
     backend: 'marlin'
@@ -14,7 +17,7 @@ printers:
       filament:
         filament_motion_timeout_ms: 15000
     alarms:
-      telegram: true
+      telegram: false
       buzzer: true
       pc: false
   printer02:
@@ -27,7 +30,7 @@ printers:
       filament:
         filament_motion_timeout_ms: 15000
     alarms:
-      telegram: true
+      telegram: false
       buzzer: true
       pc: false
       

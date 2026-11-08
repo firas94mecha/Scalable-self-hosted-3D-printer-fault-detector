@@ -1,12 +1,17 @@
 from fault_detector_nodes.alarms import PCAlarm, TelegramAlarm
+from .secrets_manager import SecretsManager
 
 
 class AlarmManager:
     def __init__(self, registry,
+                 alarm_settings,
                  reset_fault_callback=None, 
-                 publish_buzzer_state_msg=None): 
+                 publish_buzzer_state_msg=None,
+                 secrets_path=None): 
 
         self.device_to_printer = registry
+
+        
 
         self.printer_active_alarm = dict()
         for printer_id in set(self.device_to_printer.values()):
@@ -17,24 +22,26 @@ class AlarmManager:
                                                     "stuck": False
                                                     }
             
-        self.enabled_alarms = {
-            "telegram": True,
-            "buzzer": True,
-            "pc": True
-        }
+        self.enabled_alarms = alarm_settings
 
         self.reset_fault_callback = reset_fault_callback
         self.publish_buzzer_state_msg = publish_buzzer_state_msg
 
-        if self.enabled_alarms["pc"]:
+        if any(settings["pc"] for settings in self.enabled_alarms.values()):
             self.pc_alarm = PCAlarm()
         else:
             self.pc_alarm = None
 
-
-        if self.enabled_alarms["telegram"]:
-            self.telegram_alarm = TelegramAlarm(acknowledgment_callback=self.acknowledge_from_telegram,
-                                                reset_fault_callback=self.reset_fault_callback)
+        if any(settings["telegram"] for settings in self.enabled_alarms.values()):
+            if not secrets_path:
+                raise ValueError("Telegram enabled but secrets_file is missing")
+            telegram_credentials = SecretsManager(secrets_path).load()
+            self.telegram_alarm = TelegramAlarm(
+                acknowledgment_callback=self.acknowledge_from_telegram,
+                reset_fault_callback=self.reset_fault_callback,
+                token=telegram_credentials["token"],
+                chat_id=telegram_credentials["chat_id"]
+            )
         else:
             self.telegram_alarm = None
 
@@ -45,18 +52,18 @@ class AlarmManager:
         else:
             for key in self.printer_active_alarm[printer_id]:
                 self.printer_active_alarm[printer_id][key] = False
-            if self.telegram_alarm is not None:    
+            if self.enabled_alarms[printer_id]["telegram"]:   
                 self.telegram_alarm.fault_reset_externally(printer_id, fault_type)
 
 
     def activate_alarm(self, device_id, fault_type, printer_id):
-        if self.enabled_alarms["pc"]:
+        if self.enabled_alarms[printer_id]["pc"]:
             self.pc_alarm.switch_on_alarm(device_id, fault_type, printer_id)
 
-        if self.enabled_alarms["buzzer"]:
+        if self.enabled_alarms[printer_id]["buzzer"]:
             self.publish_buzzer_state_msg("ON", printer_id)
 
-        if self.enabled_alarms["telegram"]:
+        if self.enabled_alarms[printer_id]["telegram"]:
             self.telegram_alarm.switch_on_alarm(printer_id, fault_type)
 
         
@@ -65,11 +72,11 @@ class AlarmManager:
     def deactivate_alarm(self, device_id, printer_id):
         for x in self.printer_active_alarm[printer_id].keys():
             self.printer_active_alarm[printer_id][x] = False
-        if self.enabled_alarms["pc"]:
+        if self.enabled_alarms[printer_id]["pc"]:
             self.pc_alarm.switch_off_alarm(device_id, printer_id)
-        if self.enabled_alarms["telegram"]:
+        if self.enabled_alarms[printer_id]["telegram"]:
             self.telegram_alarm.switch_off_alarm(printer_id)
-        if self.enabled_alarms["buzzer"]:
+        if self.enabled_alarms[printer_id]["buzzer"]:
             self.publish_buzzer_state_msg("OFF", printer_id)
 
         return True

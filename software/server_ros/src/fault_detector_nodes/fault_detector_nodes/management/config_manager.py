@@ -2,6 +2,9 @@ from pathlib import Path
 import yaml
 import re
 import math
+import tempfile
+import os
+import copy
 
 class UniqueKeyLoader(yaml.SafeLoader):
     def construct_mapping(self, node, deep=False):
@@ -26,9 +29,9 @@ class ConfigManager:
             data = yaml.load(file, Loader=UniqueKeyLoader)
             self.validate(data)
             
-            self.config = data
+            self.config = copy.deepcopy(data)
 
-        return self.config
+        return self.get_config()
 
 
 
@@ -41,15 +44,37 @@ class ConfigManager:
         if not config:
             raise ValueError("Configuration file is empty")
         # validate right type
-        if "schema_version" not in config or "printers" not in config or "devices" not in config:
+        if "schema_version" not in config or "printers" not in config or "devices" not in config or "server" not in config:
             raise ValueError("Configuration file is incorrctly built, wanted keys are not found!")
         # validate parameters types 
-        if not isinstance(config["printers"], dict) or not isinstance(config["devices"], dict) or type(config["schema_version"])is not int:
+        if not isinstance(config["server"], dict) or not isinstance(config["printers"], dict) or not isinstance(config["devices"], dict) or type(config["schema_version"])is not int :
             raise TypeError("Configuration file is incorrctly built, wanted keys are not the right type!")
         #validate right version
         if config["schema_version"] != self.schema_version:
             raise ValueError("Virsion missmatch")
 
+        if "receiver" not in config["server"]:
+            raise ValueError(f"File is missing 'receiver' field.")
+        receiver_config = config["server"]["receiver"]
+        if not isinstance(receiver_config, dict):
+            raise TypeError(f"Receiver field must be a dictionary")
+        if "host" not in receiver_config:
+            raise ValueError(f"Receiver is missing host field.")
+        if "port" not in receiver_config:
+            raise ValueError(f"Receiver is missing port field.")
+
+        if not isinstance(receiver_config["host"], str):
+            raise TypeError(f"Host must be string.")
+        if not len(receiver_config["host"].strip()):
+            raise ValueError(f"Host must be non-empty string.")
+        if type(receiver_config["port"]) is not int:
+            raise TypeError(f"Port must be an integer.")
+        if receiver_config["port"] <= 0:
+            raise ValueError(f"Port must be a positive non-zero integer.")
+        if receiver_config["port"] > 65535:
+            raise ValueError(f"Port must not exceed 65535.")
+        
+        
         for printer_id, printer_config in config["printers"].items():
             if not isinstance(printer_id, str):
                 raise TypeError(f"{printer_id}. Printer ID must be a string")
@@ -61,6 +86,7 @@ class ConfigManager:
                 raise ValueError(f"{printer_id} has no backend field.")
             if printer_config["backend"] not in ("marlin", "mock"):
                 raise ValueError(f"Incorrect {printer_id} backend value")
+            
 
             if printer_config["backend"] == "marlin":
                 if "connection" not in printer_config:
@@ -174,10 +200,29 @@ class ConfigManager:
 
             
     def save(self, config):
-        pass
+        self.validate(config)
+        yaml_text = yaml.safe_dump(config, sort_keys=False)
+        temp_path=None
+        try:
+            with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", suffix=".tmp", delete=False, dir=self.config_path.parent) as file:
+                temp_path = Path(file.name)
+                file.write(yaml_text)
+                file.flush()
+                os.fsync(file.fileno())
+            os.replace(temp_path, self.config_path)
+            self.config= copy.deepcopy(config)
+            directory_fd = os.open(self.config_path.parent,os.O_RDONLY | os.O_DIRECTORY)
+            try:
+                os.fsync(directory_fd)
+            finally:
+                os.close(directory_fd)
+        finally:
+            if temp_path is not None:
+                temp_path.unlink(missing_ok=True)
+         
 
     def get_config(self):
-        pass
+        return copy.deepcopy(self.config)
 
 
 if __name__ == "__main__":
@@ -190,6 +235,6 @@ if __name__ == "__main__":
         backend: mock
     """
 
-    data = yaml.safe_load(yaml_text)
+    data = yaml.load(yaml_text, Loader=UniqueKeyLoader)
 
     print(data)

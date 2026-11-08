@@ -1,87 +1,111 @@
 from launch import LaunchDescription
 from launch_ros.actions import Node
+from launch.actions import DeclareLaunchArgument, OpaqueFunction
+from launch.substitutions import LaunchConfiguration
+from launch_ros.parameter_descriptions import ParameterValue
+import json
+
+from fault_detector_nodes.management import ConfigManager
+
+
+def launch_setup(context, *args, **kwargs):
+    config_path = LaunchConfiguration("config_file").perform(context)
+    secrets_path = LaunchConfiguration("secrets_file").perform(context)
+    config_manager = ConfigManager(config_path)
+    config = config_manager.load()
+
+    device_to_printer = {device_id: device_config["printer_id"] for device_id, device_config in config["devices"].items()}
+    registry_json = json.dumps(device_to_printer)
+    
+    printer_to_device = {printer_id: device_id for device_id, printer_id in device_to_printer.items()}
+
+    alarm_settings = {printer_id: printer_config["alarms"]for printer_id, printer_config in config["printers"].items()}
+    alarm_settings_json = json.dumps(alarm_settings)
+
+    actions = []
+
+    # Create global nodes.
+    actions.append(
+        Node(
+            package="fault_detector_nodes",
+            executable='http_receiver',
+            name='http_receiver',
+            namespace='/',
+            parameters=[{
+                "device_registry": ParameterValue(registry_json, value_type=str),
+                "host": config["server"]["receiver"]["host"],
+                "port": config["server"]["receiver"]["port"],
+            }]
+        )
+    )
+    actions.append(
+        Node(
+            package="fault_detector_nodes",
+            executable='alarm_manager',
+            name='alarm_manager',
+            namespace='/',
+            parameters=[{
+                "device_registry": ParameterValue(registry_json, value_type=str),
+                "alarm_settings": ParameterValue(alarm_settings_json, value_type=str),
+                "secrets_file": secrets_path,
+            }]
+        )
+    )
+    # Create printer-specific nodes.
+    for printer_id, printer_config in config["printers"].items():
+        node_parameters = {
+            "filament_monitor": {
+                "filament_motion_timeout_ms":
+                    printer_config["detection"]["filament"]["filament_motion_timeout_ms"]
+            },
+
+            "fault_manager": {
+                **printer_config["detection"]["spaghetti"],
+                "device_id": ParameterValue(printer_to_device.get(printer_id, ""), value_type=str)
+            }
+        }
+        for executable in (
+            "vision_detector",
+            "filament_monitor",
+            "printer_motion_detector",
+            "fault_manager",
+        ):
+            actions.append(
+                Node(
+                    package="fault_detector_nodes",
+                    executable=executable,
+                    name=executable,
+                    namespace=printer_id,
+                    parameters=[node_parameters.get(executable, {})]
+                )
+            )
+        controller_params = {"backend": printer_config["backend"]}
+
+        if printer_config["backend"] == "marlin":
+            controller_params.update(printer_config["connection"])
+        actions.append(
+            Node(
+                package="fault_detector_nodes",
+                executable='printer_controller',
+                name='printer_controller',
+                namespace=printer_id,
+                parameters=[controller_params]
+            )
+        )
+
+    return actions
 
 def generate_launch_description():
     return LaunchDescription([
-        Node(
-            package='fault_detector_nodes',
-            namespace='/',
-            executable='http_receiver',
-            name='http_receiver',
+        DeclareLaunchArgument(
+            "config_file",
+            default_value="/home/test-user/Fault-Detector/software/server_ros/src/fault_detector_nodes/fault_detector_nodes/config.yaml",
+            description="Path to system configuration file"
         ),
-        Node(
-            package='fault_detector_nodes',
-            namespace='printer01',
-            executable='vision_detector',
-            name='vision_detector',
+        DeclareLaunchArgument(
+            "secrets_file",
+            default_value="/home/test-user/Fault-Detector/software/server_ros/src/fault_detector_nodes/fault_detector_nodes/alarms/secrets.yaml",
+            description="Path to protected secrets.yaml"
         ),
-        Node(
-            package='fault_detector_nodes',
-            namespace='printer02',
-            executable='vision_detector',
-            name='vision_detector',
-        ),
-        Node(
-            package='fault_detector_nodes',
-            namespace='printer01',
-            executable='filament_monitor',
-            name='filament_monitor',
-        ),
-        Node(
-            package='fault_detector_nodes',
-            namespace='printer02',
-            executable='filament_monitor',
-            name='filament_monitor',
-        ),
-        Node(
-            package='fault_detector_nodes',
-            namespace='printer01',
-            executable='printer_motion_detector',
-            name='printer_motion_detector',
-        ),
-        Node(
-            package='fault_detector_nodes',
-            namespace='printer02',
-            executable='printer_motion_detector',
-            name='printer_motion_detector',
-        ),
-        Node(
-            package='fault_detector_nodes',
-            namespace='printer01',
-            executable='fault_manager',
-            name='fault_manager',
-        ),
-        Node(
-            package='fault_detector_nodes',
-            namespace='printer02',
-            executable='fault_manager',
-            name='fault_manager',
-        ),
-        Node(
-            package='fault_detector_nodes',
-            namespace='/',
-            executable='alarm_manager',
-            name='alarm_manager',
-        ),
-
-        Node(
-            package='fault_detector_nodes',
-            namespace='printer01',
-            executable='printer_controller',
-            name='printer_controller',
-            parameters=[{
-                'backend': 'marlin',
-                'serial_port': '/dev/serial/by-id/usb-1a86_USB_Serial-if00-port0',
-                'baud_rate': 250000,
-            }]
-        ),
-        Node(
-            package='fault_detector_nodes',
-            namespace='printer02',
-            executable='printer_controller',
-            name='printer_controller',
-            parameters=[{
-                'backend': 'mock',
-            }]
-        )
-])
+        OpaqueFunction(function=launch_setup),
+    ])

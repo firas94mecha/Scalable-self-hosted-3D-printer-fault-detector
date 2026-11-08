@@ -6,11 +6,12 @@ from fault_detector_nodes.filament import FilamentDetector
 class FilamentMonitorNode(Node):
     def __init__(self):
         super().__init__("filament_monitor")
+        self.declare_parameter("filament_motion_timeout_ms", 15000)
         self.publisher = self.create_publisher(FilamentResult, 'filament/result', 10)
         self.subscription = self.create_subscription(FilamentTelemetry, 'filament/telemetry', self.listener_callback, 10)
         self.subscription
 
-        self.filament_detector = FilamentDetector()
+        self.filament_detector = FilamentDetector(filament_motion_timeout_ms=self.get_parameter("filament_motion_timeout_ms").value)
         self.last_processed_frame = None
         
     def listener_callback(self, msg):

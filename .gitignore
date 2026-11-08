@@ -15,6 +15,7 @@ log/
 .env
 /software/sensor-client/esp32-sensor-client/config.h
 /software/server_ros/src/fault_detector_nodes/fault_detector_nodes/alarms/config.py
+**/secrets.yaml
 
 # Editor and temporary files
 .idea/
