@@ -4,12 +4,21 @@ from rclpy.node import Node
 from fault_detector_interfaces.msg import FaultEvent, AlarmEnabled
 from fault_detector_interfaces.srv import AcknowledgeFault, ResetFault, EspAlarmAcknowledge
 from fault_detector_nodes.management import AlarmManager
-
+import json
 
 class AlarmManagerNode(Node):
-    def __init__(self, registry):
+    def __init__(self):
         super().__init__("alarm_manager")
+
+        self.declare_parameter("device_registry", "{}")
+        self.declare_parameter("alarm_settings", "{}")
+        self.declare_parameter("secrets_file", "")
+
+        registry_json = self.get_parameter("device_registry").value
+        alarm_settings = json.loads(self.get_parameter("alarm_settings").value)
+        registry = json.loads(registry_json)
         self.device_to_printer = registry
+
         self.fault_subscriptions = dict()
         self.esp_alarm_acknowledge_servers = dict()
         self.fault_reset_clients = dict()
@@ -31,8 +40,10 @@ class AlarmManagerNode(Node):
             self.alarm_publishers[printer_id] = self.create_publisher(AlarmEnabled, f'/{printer_id}/alarm/enabled', alarm_qos)
 
         self.alarm_manager = AlarmManager(registry,
+                                          alarm_settings=alarm_settings,
                                           reset_fault_callback=self.request_fault_reset,
-                                          publish_buzzer_state_msg=self.publish_buzzer_state_msg)
+                                          publish_buzzer_state_msg=self.publish_buzzer_state_msg,
+                                          secrets_path=self.get_parameter("secrets_file").value)
 
     def on_fault_event_receive_callback(self, fault_msg, printer_id):
         frame_id = fault_msg.frame_id
@@ -66,12 +77,8 @@ class AlarmManagerNode(Node):
 
 def main(args=None):
     rclpy.init(args=args)
-    device_to_printer = {
-        "printer-client-01": "printer01",
-        "printer-client-02": "printer02"
-    }
 
-    alarm_manager_node = AlarmManagerNode(device_to_printer)
+    alarm_manager_node = AlarmManagerNode()
 
     rclpy.spin(alarm_manager_node)
 

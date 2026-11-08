@@ -15,13 +15,12 @@ import time
 
 import requests
 
-from .config import TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID
 
 
 class TelegramAlarm:
-    def __init__(self, acknowledgment_callback=None, reset_fault_callback=None):
-        self.token = TELEGRAM_BOT_TOKEN
-        self.chat_id = str(TELEGRAM_CHAT_ID)
+    def __init__(self, acknowledgment_callback=None, reset_fault_callback=None, token=None, chat_id=None):
+        self.token = token
+        self.chat_id = str(chat_id) if chat_id is not None else ""
         if not self.token or not self.chat_id or self.chat_id == "None":
             raise ValueError("Telegram credentials are missing")
 
@@ -90,7 +89,7 @@ class TelegramAlarm:
                 if not response.json().get("ok"):
                     raise ValueError("Telegram rejected sendMessage")
             except (requests.exceptions.RequestException, ValueError) as exc:
-                self.logger.warning("Telegram notification failed: %s", exc)
+                self.logger.warning("Telegram notification failed: %s", type(exc).__name__)
                 with self.polling_lock:
                     if kind == "ack":
                         self.pending_acknowledgments.pop(token, None)
@@ -177,7 +176,7 @@ class TelegramAlarm:
                 timeout=(3, 5),
             )
         except requests.exceptions.RequestException as exc:
-            self.logger.warning("Cannot answer Telegram button: %s", exc)
+            self.logger.warning("Cannot answer Telegram button: %s", type(exc).__name__)
 
     @staticmethod
     def _reset_succeeded(result):
@@ -288,7 +287,7 @@ class TelegramAlarm:
                     if callback_id:
                         self._answer_callback(callback_id, message)
             except (requests.exceptions.RequestException, ValueError, KeyError) as exc:
-                self.logger.warning("Telegram polling failed: %s", exc)
+                self.logger.warning("Telegram polling failed: %s", type(exc).__name__)
                 self._stop_event.wait(5)
             except Exception:
                 self.logger.exception("Unexpected Telegram polling failure")

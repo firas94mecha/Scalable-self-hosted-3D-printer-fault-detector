@@ -9,7 +9,10 @@ class FaultManagerNode(Node):
     def __init__(self):
         super().__init__("fault_manager")
 
-        self.device_id = "1"  # for now
+        self.declare_parameter("critical_spaghetti_confidence", 0.8)
+        self.declare_parameter("spaghetti_frame_buffer_size", 5)
+        self.declare_parameter("critical_spaghetti_count", 3)
+        self.declare_parameter("device_id", "")
 
         self.publisher = self.create_publisher(FaultEvent, 'fault/event', 10)
         self.vision_subscription = self.create_subscription(VisionResult, 'vision/result', self.vision_fault_callback,
@@ -27,8 +30,15 @@ class FaultManagerNode(Node):
         self.last_processed_vision_frame = None
         self.last_processed_filament_frame = None
 
-        self.fault_manager = FaultManager(publish_fault_event_callback=self.publish_fault_event_callback,
-                                          send_printer_motion_check_request_callback=self.send_printer_motion_check_request_callback)
+        self.device_id = self.get_parameter("device_id").value
+
+        self.fault_manager = FaultManager(
+            critical_spaghetti_confidence=self.get_parameter("critical_spaghetti_confidence").value,
+            spaghetti_frame_buffer_size=self.get_parameter("spaghetti_frame_buffer_size").value,
+            critical_spaghetti_count=self.get_parameter("critical_spaghetti_count").value,
+            publish_fault_event_callback=self.publish_fault_event_callback,
+            send_printer_motion_check_request_callback=self.send_printer_motion_check_request_callback
+        )
 
     def vision_fault_callback(self, vision_result_msg):
         frame_id = vision_result_msg.frame_id
