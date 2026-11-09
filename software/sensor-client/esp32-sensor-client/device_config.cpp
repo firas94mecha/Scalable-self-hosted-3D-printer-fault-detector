@@ -136,9 +136,9 @@ bool loadDeviceConfig(DeviceConfig& config){
   }
   String json = preferences.getString("cfg", "");
   preferences.end();
-  if (json.length() == 0):
+  if (json.length() == 0){
     return false;
-
+  }
   return deserializeDeviceConfig(json, config);
 }
 
