@@ -1,7 +1,6 @@
 #include <Arduino.h>
 #include "esp_camera.h"
 #include "board_config.h"
-#include "config.h"
 #include <WiFi.h>
 #include <HTTPClient.h>
 #include <atomic>
@@ -32,7 +31,7 @@ std::atomic<bool> buzzerEnabled{false};
 //                     const unsigned long* httpPostingTimes, uint32_t frameCount);
 // const uint32_t et = 600; //{400, 300, 200, 100};
 // const uint32_t gain = 0; //{1, 2, 3, 4};
-
+inline constexpr char FRAME_ENDPOINT[] = "/api/v1/frames"; // "/api/v1/frames";
 DeviceConfig deviceConfig;
 DeviceConfig pendingConfig;
 bool configLoaded = false;
@@ -115,6 +114,7 @@ void setup() {
       Serial.println("Device ID: " + deviceConfig.device_id);
   } else {
       Serial.println("ERROR: No valid device configuration found.");
+      return;
   }
 
   pendingConfig = deviceConfig;
@@ -178,6 +178,9 @@ void setup() {
 
 void loop() {
   handleSerialCommands(pendingConfig);
+  if (!configLoaded) {
+    return;
+  }
   if (WiFi.status() != WL_CONNECTED){
     Serial.print("WiFi status code: ");
     Serial.println(WiFi.status());

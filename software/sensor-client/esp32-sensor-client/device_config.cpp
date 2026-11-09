@@ -4,31 +4,12 @@
 
 constexpr char NVS_NAMESPACE[] = "faultdet";
 
-bool saveWifiSSID(const String& ssid){
-  if (ssid.length() == 0) {
-    return false;
-  } 
-  Preferences preferences;
-  if (!preferences.begin(NVS_NAMESPACE, false)) {
-    return false;
-  }
-  size_t bytesWritten = preferences.putString("ssid", ssid);
-  preferences.end();
-  return bytesWritten > 0;
-}
-
-bool loadWifiSSID(String& ssid){
-  Preferences preferences;
-  if (!preferences.begin(NVS_NAMESPACE, true)) {
-    return false;
-  }
-  ssid = preferences.getString("ssid", "");
-  preferences.end();
-  return ssid.length() > 0;
-}
-
 bool validateDeviceConfig(const DeviceConfig& config){
   if (config.wifi_ssid.length() == 0 || config.server_host.length() == 0 || config.device_id.length() == 0 || config.auth_token.length() == 0){
+    return false;
+  }
+
+  if(!validDeviceId(config.device_id)){
     return false;
   }
 
@@ -152,6 +133,27 @@ bool clearDeviceConfig(){
   return removed;
 }
 
+bool validDeviceId(const String& id) {
+    if (id.length() == 0 || id.length() > 64) {
+        return false;
+    }
+
+    for (size_t i = 0; i < id.length(); i++) {
+        char c = id[i];
+
+        bool valid =
+            (c >= 'A' && c <= 'Z') ||
+            (c >= 'a' && c <= 'z') ||
+            (c >= '0' && c <= '9') ||
+            c == '_' || c == '-';
+
+        if (!valid) {
+            return false;
+        }
+    }
+
+    return true;
+}
 
 
 

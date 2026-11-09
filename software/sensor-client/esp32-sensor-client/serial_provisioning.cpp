@@ -54,28 +54,6 @@ void printHelp() {
     Serial.println("RESET CONFIRM");
 }
 
-bool validDeviceId(const String& id) {
-    if (id.length() == 0 || id.length() > 64) {
-        return false;
-    }
-
-    for (size_t i = 0; i < id.length(); i++) {
-        char c = id[i];
-
-        bool valid =
-            (c >= 'A' && c <= 'Z') ||
-            (c >= 'a' && c <= 'z') ||
-            (c >= '0' && c <= '9') ||
-            c == '_' || c == '-';
-
-        if (!valid) {
-            return false;
-        }
-    }
-
-    return true;
-}
-
 void handleSerialCommands(DeviceConfig& pendingConfig) {
   if (Serial.available() <= 0) {
     return;

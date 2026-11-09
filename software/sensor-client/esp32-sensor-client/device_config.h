@@ -14,8 +14,7 @@ struct DeviceConfig {
     String auth_token;
 };
 
-bool saveWifiSSID(const String& ssid);
-bool loadWifiSSID(String& ssid);
+
 
 bool validateDeviceConfig(const DeviceConfig& config);
 bool serializeDeviceConfig(const DeviceConfig& config, String& output);
@@ -23,5 +22,5 @@ bool deserializeDeviceConfig(const String& json, DeviceConfig& config);
 
 bool saveDeviceConfig(const DeviceConfig& config);
 bool loadDeviceConfig(DeviceConfig& config);
-
+bool validDeviceId(const String& id);
 bool clearDeviceConfig();
