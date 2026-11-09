@@ -1,10 +1,11 @@
 #include <Arduino.h>
 #include "esp_camera.h"
 #include "board_config.h"
-#include "config.h"
 #include <WiFi.h>
 #include <HTTPClient.h>
 #include <atomic>
+#include "device_config.h"
+#include "serial_provisioning.h"
 
 std::atomic<bool> buzzerEnabled{false};
 
@@ -30,7 +31,10 @@ std::atomic<bool> buzzerEnabled{false};
 //                     const unsigned long* httpPostingTimes, uint32_t frameCount);
 // const uint32_t et = 600; //{400, 300, 200, 100};
 // const uint32_t gain = 0; //{1, 2, 3, 4};
-
+inline constexpr char FRAME_ENDPOINT[] = "/api/v1/frames"; // "/api/v1/frames";
+DeviceConfig deviceConfig;
+DeviceConfig pendingConfig;
+bool configLoaded = false;
 
 // volatile tells the compiler: This variable can change unexpectedly, so always read it from memory.
 volatile unsigned long lastEdgeMicros = 0;
@@ -102,10 +106,23 @@ void setup() {
   Serial.println("STARTING SERIAL INITIALIZATION TEST");
   Serial.setDebugOutput(true);
   Serial.println();
+
+  configLoaded = loadDeviceConfig(deviceConfig);
+
+  if (configLoaded) {
+      Serial.println("Device configuration loaded from NVS.");
+      Serial.println("Device ID: " + deviceConfig.device_id);
+  } else {
+      Serial.println("ERROR: No valid device configuration found.");
+      return;
+  }
+
+  pendingConfig = deviceConfig;
+
   setupWiFi();
 
   // construct the URL
-  url = "http://" + String(SERVER_HOST) + ":" + String(SERVER_PORT) + String(FRAME_ENDPOINT);
+  url = "http://" + String(deviceConfig.server_host) + ":" + String(deviceConfig.server_port) + String(FRAME_ENDPOINT);
 
   setupHTTP(url);
 
@@ -160,7 +177,10 @@ void setup() {
 
 
 void loop() {
-
+  handleSerialCommands(pendingConfig);
+  if (!configLoaded) {
+    return;
+  }
   if (WiFi.status() != WL_CONNECTED){
     Serial.print("WiFi status code: ");
     Serial.println(WiFi.status());
@@ -493,10 +513,13 @@ void setupWiFi()
   WiFi.setAutoReconnect(true);
 
   Serial.print("WiFi connecting");
-
+  if (!configLoaded) {
+    Serial.println("ERROR: Device not configured.");
+    return;
+  }
   WiFi.begin(
-      WIFI_SSID,
-      WIFI_PASSWORD
+    deviceConfig.wifi_ssid.c_str(),
+    deviceConfig.wifi_password.c_str()
   );
 
   const uint32_t startMs = millis();
@@ -561,8 +584,7 @@ bool sendFullData(
     const FilamentSensorStatus& status,
     const camera_fb_t* frame,
     uint32_t frameId,
-    unsigned long capture_up_time_Ms)
-{
+    unsigned long capture_up_time_Ms){
     if (WiFi.status() != WL_CONNECTED) {
         Serial.println("Wi-Fi disconnected");
         return false;
@@ -570,7 +592,7 @@ bool sendFullData(
 
     // Request-specific headers.
     http.addHeader("Content-Type", "image/jpeg");
-    http.addHeader("X-Device-ID", DEVICE_ID);
+    http.addHeader("X-Device-ID", deviceConfig.device_id);
     http.addHeader("X-Boot-ID", bootId);
     http.addHeader("X-Frame-ID", String(frameId));
     http.addHeader("X-Capture-Uptime-Ms", String(capture_up_time_Ms));
@@ -614,5 +636,6 @@ bool sendFullData(
     }
     return httpCode == HTTP_CODE_OK;
 }
+
 
 
