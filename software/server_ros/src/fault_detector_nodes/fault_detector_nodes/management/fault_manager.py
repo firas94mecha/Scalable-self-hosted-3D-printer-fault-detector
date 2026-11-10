@@ -1,4 +1,4 @@
-import numpy
+import copy
 
 
 class FaultManager:
@@ -75,4 +75,8 @@ class FaultManager:
             self.fault_state[key] = False
         self.spaghetti_frame_buffer = []
         self.publish_fault_event_callback("ALL", False)
+
+    def get_active_faults(self):
+        return self.active_faults.copy()
+
 

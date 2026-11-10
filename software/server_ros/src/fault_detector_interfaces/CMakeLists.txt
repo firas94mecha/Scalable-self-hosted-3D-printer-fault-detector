@@ -24,6 +24,8 @@ rosidl_generate_interfaces(${PROJECT_NAME}
  "srv/EspAlarmAcknowledge.srv"
  "srv/GetPrinterStatus.srv"
  "srv/ResumePrinting.srv"
+ "srv/GetActiveFaults.srv"
+ "srv/GetAlarmStatus.srv"
 )
 
 if(BUILD_TESTING)

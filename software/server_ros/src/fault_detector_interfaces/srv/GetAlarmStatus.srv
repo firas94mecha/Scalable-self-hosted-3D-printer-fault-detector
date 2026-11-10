@@ -1,0 +1,8 @@
+string printer_id
+---
+bool known
+bool spaghetti_alarm_active
+bool runout_alarm_active
+bool tangle_alarm_active
+bool stuck_alarm_active
+bool acknowledged
