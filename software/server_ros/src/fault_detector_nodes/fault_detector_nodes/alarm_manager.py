@@ -19,12 +19,17 @@ class AlarmManagerNode(Node):
         alarm_settings = json.loads(self.get_parameter("alarm_settings").value)
         registry = json.loads(registry_json)
         self.device_to_printer = registry
+        self.printer_to_device = {
+            printer_id: device_id
+            for device_id, printer_id in registry.items()
+        }
 
         self.fault_subscriptions = dict()
         self.esp_alarm_acknowledge_servers = dict()
         self.fault_reset_clients = dict()
         self.alarm_publishers = dict()
         self.get_alarm_status_server = self.create_service(GetAlarmStatus,'get_alarm_status', self.get_alarm_status)
+        self.acknowledge_alarm_server = self.create_service(AcknowledgeFault,"acknowledge_alarm",self.acknowledge_alarm_callback)
         alarm_qos = QoSProfile(history=HistoryPolicy.KEEP_LAST,
                                depth=1,
                                reliability=ReliabilityPolicy.RELIABLE,
@@ -91,6 +96,32 @@ class AlarmManagerNode(Node):
         response.stuck_alarm_active = alarms_status["active_alarms"]["stuck"]
         response.acknowledged = alarms_status["acknowledged"]
         return response
+
+    def acknowledge_alarm_callback(self, request, response):
+        printer_id = request.printer_id
+
+        if printer_id not in self.printer_to_device:
+            response.success = False
+            response.message = f"Unknown printer: {printer_id}"
+            return response
+
+        device_id = self.printer_to_device[printer_id]
+
+        acknowledged = self.alarm_manager.deactivate_alarm(
+            device_id,
+            printer_id,
+            acknowledged=True
+        )
+
+        response.success = acknowledged
+
+        if acknowledged:
+            response.message = f"Alarms acknowledged for {printer_id}"
+        else:
+            response.message = f"No active alarms to acknowledge for {printer_id}"
+
+        return response
+
 
 
 def main(args=None):
