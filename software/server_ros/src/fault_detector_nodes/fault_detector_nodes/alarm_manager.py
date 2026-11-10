@@ -2,9 +2,10 @@ import rclpy
 from rclpy.qos import QoSProfile, ReliabilityPolicy, DurabilityPolicy, HistoryPolicy
 from rclpy.node import Node
 from fault_detector_interfaces.msg import FaultEvent, AlarmEnabled
-from fault_detector_interfaces.srv import AcknowledgeFault, ResetFault, EspAlarmAcknowledge
+from fault_detector_interfaces.srv import AcknowledgeFault, ResetFault, EspAlarmAcknowledge, GetAlarmStatus
 from fault_detector_nodes.management import AlarmManager
 import json
+
 
 class AlarmManagerNode(Node):
     def __init__(self):
@@ -18,26 +19,33 @@ class AlarmManagerNode(Node):
         alarm_settings = json.loads(self.get_parameter("alarm_settings").value)
         registry = json.loads(registry_json)
         self.device_to_printer = registry
+        self.printer_to_device = {
+            printer_id: device_id
+            for device_id, printer_id in registry.items()
+        }
 
         self.fault_subscriptions = dict()
         self.esp_alarm_acknowledge_servers = dict()
         self.fault_reset_clients = dict()
         self.alarm_publishers = dict()
+        self.get_alarm_status_server = self.create_service(GetAlarmStatus,'get_alarm_status', self.get_alarm_status)
+        self.acknowledge_alarm_server = self.create_service(AcknowledgeFault,"acknowledge_alarm",self.acknowledge_alarm_callback)
         alarm_qos = QoSProfile(history=HistoryPolicy.KEEP_LAST,
-                                depth=1,
-                                reliability=ReliabilityPolicy.RELIABLE,
-                                durability=DurabilityPolicy.TRANSIENT_LOCAL)
+                               depth=1,
+                               reliability=ReliabilityPolicy.RELIABLE,
+                               durability=DurabilityPolicy.TRANSIENT_LOCAL)
         for printer_id in set(self.device_to_printer.values()):
-            self.fault_subscriptions[printer_id] = self.create_subscription(FaultEvent, f'/{printer_id}/fault/event', 
-                                                        lambda msg, printer_id=printer_id: self.on_fault_event_receive_callback(msg, printer_id),
-                                                        10)
+            self.fault_subscriptions[printer_id] = self.create_subscription(FaultEvent, f'/{printer_id}/fault/event',
+                                                                            lambda msg, printer_id=printer_id: self.on_fault_event_receive_callback(msg, printer_id),
+                                                                            10)
 
-            self.esp_alarm_acknowledge_servers[printer_id] = self.create_service(EspAlarmAcknowledge, 
-                                                        f'/{printer_id}/esp/alarm/ack',
-                                                        lambda request, response, printer_id=printer_id: self.acknowledge_fault(request, response, printer_id))
+            self.esp_alarm_acknowledge_servers[printer_id] = self.create_service(EspAlarmAcknowledge,
+                                                                                 f'/{printer_id}/esp/alarm/ack',
+                                                                                 lambda request, response, printer_id=printer_id: self.acknowledge_fault(request, response, printer_id))
             self.fault_reset_clients[printer_id] = self.create_client(ResetFault, f'/{printer_id}/fault_reset')
 
-            self.alarm_publishers[printer_id] = self.create_publisher(AlarmEnabled, f'/{printer_id}/alarm/enabled', alarm_qos)
+            self.alarm_publishers[printer_id] = self.create_publisher(AlarmEnabled, f'/{printer_id}/alarm/enabled',
+                                                                      alarm_qos)
 
         self.alarm_manager = AlarmManager(registry,
                                           alarm_settings=alarm_settings,
@@ -53,10 +61,10 @@ class AlarmManagerNode(Node):
         self.alarm_manager.get_fault_event_msg(frame_id, device_id, fault_type, active, printer_id)
 
     def acknowledge_fault(self, request, response, printer_id):
-        response.alarm_acknowledged = self.alarm_manager.deactivate_alarm(request.device_id, printer_id)
+        response.alarm_acknowledged = self.alarm_manager.deactivate_alarm(request.device_id, printer_id,
+                                                                          acknowledged=True)
         # response.message = f"acknowledge printer's {request.device_id} fault"
         return response
-        
 
     def request_fault_reset(self, printer_id):
         reset_request = ResetFault.Request()
@@ -73,6 +81,47 @@ class AlarmManagerNode(Node):
         msg = AlarmEnabled()
         msg.alarm_enabled = enable_alarm
         self.alarm_publishers[printer_id].publish(msg)
+
+    def get_alarm_status(self, request, response):
+        printer_id = request.printer_id
+        try:
+            alarms_status = self.alarm_manager.get_alarm_status(printer_id)
+        except KeyError:
+            response.known = False
+            return response
+        response.known = True
+        response.spaghetti_alarm_active = alarms_status["active_alarms"]["spaghetti"]
+        response.runout_alarm_active = alarms_status["active_alarms"]["runout"]
+        response.tangle_alarm_active = alarms_status["active_alarms"]["tangle"]
+        response.stuck_alarm_active = alarms_status["active_alarms"]["stuck"]
+        response.acknowledged = alarms_status["acknowledged"]
+        return response
+
+    def acknowledge_alarm_callback(self, request, response):
+        printer_id = request.printer_id
+
+        if printer_id not in self.printer_to_device:
+            response.success = False
+            response.message = f"Unknown printer: {printer_id}"
+            return response
+
+        device_id = self.printer_to_device[printer_id]
+
+        acknowledged = self.alarm_manager.deactivate_alarm(
+            device_id,
+            printer_id,
+            acknowledged=True
+        )
+
+        response.success = acknowledged
+
+        if acknowledged:
+            response.message = f"Alarms acknowledged for {printer_id}"
+        else:
+            response.message = f"No active alarms to acknowledge for {printer_id}"
+
+        return response
+
 
 
 def main(args=None):

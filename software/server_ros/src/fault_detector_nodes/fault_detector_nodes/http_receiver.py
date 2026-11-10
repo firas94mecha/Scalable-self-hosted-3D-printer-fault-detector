@@ -2,7 +2,7 @@ import rclpy
 from rclpy.qos import QoSProfile, ReliabilityPolicy, DurabilityPolicy, HistoryPolicy
 from rclpy.node import Node
 from fault_detector_interfaces.msg import CompressedImage, FilamentTelemetry, AlarmEnabled
-from fault_detector_interfaces.srv import EspAlarmAcknowledge
+from fault_detector_interfaces.srv import EspAlarmAcknowledge, GetClientStatus
 from fault_detector_nodes.receiver import HTTPReceiver
 from waitress import serve
 import threading
@@ -32,6 +32,9 @@ class HTTPReceiverNode(Node):
         self.filament_publishers = dict()
         self.fault_subscriptions = dict()
         self.esp_alarm_acknowledge_clients = dict()
+
+        self.get_client_status_server = self.create_service(GetClientStatus,'get_client_status', self.get_client_status)
+
         alarm_qos = QoSProfile(history=HistoryPolicy.KEEP_LAST,
                                        depth=1,
                                        reliability=ReliabilityPolicy.RELIABLE,
@@ -78,6 +81,19 @@ class HTTPReceiverNode(Node):
 
     def alarm_callback(self, alarm_msg, printer_id):
         self.receiver.alarm_enabled[printer_id] = alarm_msg.alarm_enabled
+
+    def get_client_status(self, request, response):
+        device_id = request.device_id
+        try:
+            client_status = self.receiver.get_client_status(device_id)
+        except KeyError:
+            response.known = False
+            response.status = "unknown"
+            return response
+        
+        response.known = True
+        response.status = client_status
+        return response
 
 
 def main(args=None):

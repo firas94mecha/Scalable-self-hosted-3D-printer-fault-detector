@@ -1,7 +1,7 @@
 import rclpy
 from rclpy.node import Node
 from fault_detector_interfaces.msg import VisionResult, FilamentResult, FaultEvent
-from fault_detector_interfaces.srv import PrinterMotion, ResetFault
+from fault_detector_interfaces.srv import PrinterMotion, ResetFault, GetActiveFaults
 from fault_detector_nodes.management import FaultManager
 
 
@@ -26,6 +26,8 @@ class FaultManagerNode(Node):
         self.printer_motion_check_request = PrinterMotion.Request()
 
         self.user_reset_fault_server = self.create_service(ResetFault, "fault_reset", self.reset_fault)
+
+        self.get_active_faults_server = self.create_service(GetActiveFaults, "get_active_faults", self.get_active_faults)
 
         self.last_processed_vision_frame = None
         self.last_processed_filament_frame = None
@@ -95,6 +97,14 @@ class FaultManagerNode(Node):
         self.fault_manager.reset_active_fault_state()
         response.success = True
         response.message = "reseted fault"
+        return response
+
+    def get_active_faults(self, request, response):
+        active_faults = self.fault_manager.get_active_faults()
+        response.spaghetti_active = active_faults["spaghetti"]
+        response.runout_active = active_faults["runout"]
+        response.tangle_active = active_faults["tangle"]
+        response.stuck_active = active_faults["stuck"]
         return response
 
 

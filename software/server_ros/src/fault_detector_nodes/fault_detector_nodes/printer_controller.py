@@ -2,7 +2,11 @@ import rclpy
 from rclpy.node import Node
 from fault_detector_interfaces.msg import FaultEvent
 from fault_detector_interfaces.srv import GetPrinterStatus, ResumePrinting, ResetFault
-from fault_detector_nodes.management import MockPrinterController, PrinterStatus, PrinterControllerError, PrinterBackend
+from fault_detector_nodes.management import (MockPrinterController, 
+                                             PrinterStatus,
+                                             ConnectionStatus, 
+                                             PrinterControllerError, 
+                                             PrinterBackend)
 from fault_detector_nodes.management import MarlinController
 
 
@@ -54,9 +58,10 @@ class PrinterControllerNode(Node):
     def check_printer_status(self, request, response):
         try:
             status = self.printer_controller.get_printer_status()
-
+            connection_status = self.printer_controller.get_connection_status()
             response.known = status != PrinterStatus.UNKNOWN
             response.status = status.value
+            response.connection_status = connection_status.value
 
             if response.known:
                 response.message = "Printer status retrieved"
@@ -66,6 +71,7 @@ class PrinterControllerNode(Node):
         except PrinterControllerError as error:
             response.known = False
             response.status = PrinterStatus.UNKNOWN.value
+            response.connection_status = ConnectionStatus.UNKNOWN.value
             response.message = str(error)
 
         return response

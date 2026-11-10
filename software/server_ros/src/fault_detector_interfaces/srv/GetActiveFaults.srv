@@ -1,0 +1,5 @@
+---
+bool spaghetti_active
+bool runout_active
+bool tangle_active
+bool stuck_active

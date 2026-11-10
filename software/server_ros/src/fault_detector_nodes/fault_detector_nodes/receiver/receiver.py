@@ -1,7 +1,8 @@
 from flask import Flask, request
 import re
 from dataclasses import dataclass
-
+import time
+import threading
 
 
 @dataclass
@@ -28,7 +29,6 @@ def validate_registry(registry: dict):
     printer_ids = list(registry.values())
     if len(printer_ids) != len(set(printer_ids)):
         raise ValueError("Multiple clients assigned to the same printer")
-
 
 
 class HTTPReceiver:
@@ -70,13 +70,19 @@ class HTTPReceiver:
         self.device_to_printer = registry
         self.on_frame_received_callback = on_frame_received_callback
 
+        self.last_received_at = {
+            device_id: None
+            for device_id in registry
+        }
+        self.client_status_lock = threading.Lock()
+
         self.app = Flask(__name__)  # app represents the HTTP application.
 
         self.app.config[
             "MAX_CONTENT_LENGTH"] = self.MAX_IMAGE_BYTES  # Flask provides MAX_CONTENT_LENGTH to limit how much request data it will read;
 
         # oversized requests can be rejected as 413 Payload Too Large.
-        
+
         self.alarm_enabled = dict()
         for printer_id in set(registry.values()):
             self.alarm_enabled[printer_id] = "OFF"
@@ -234,6 +240,9 @@ class HTTPReceiver:
             if self.on_frame_received_callback is not None:
                 self.on_frame_received_callback(received_frame)
 
+            with self.client_status_lock:
+                self.last_received_at[device_id] = time.monotonic()
+
             return {
                 "status": "accepted",
                 "device_id": device_id,
@@ -249,6 +258,19 @@ class HTTPReceiver:
                 "error": "image_too_large",
             }, 413
 
+    def get_client_status(self, device_id):
+        if device_id not in self.device_to_printer:
+            raise KeyError("Devise is unknown")
+        with self.client_status_lock:
+            last_seen_at = self.last_received_at[device_id]
+        if last_seen_at is None:
+            return "never_seen"
+        elapsed_time = time.monotonic() - last_seen_at
+        if elapsed_time <= 15:
+            return "receiving"
+
+        return "stale"
+
     def error_response(self, error_name: str, status_code: int):
         """Return one consistent JSON error format."""
         # TODO
@@ -257,11 +279,13 @@ class HTTPReceiver:
 if __name__ == "__main__":
     from waitress import serve
     import time
+
     registery = {
         "printer-client-01": "printer01",
         "printer-client-02": "printer02"
     }
-    
+
+
     def on_frame_received(frame):
         print(
             f"Time: {time.time()} | "
@@ -271,6 +295,8 @@ if __name__ == "__main__":
             f"Bytes: {len(frame.image_bytes)}",
             flush=True
         )
+
+
     http_receiver = HTTPReceiver(registery, on_frame_received)
     # client = http_receiver.app.test_client()
     serve(
