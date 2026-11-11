@@ -55,8 +55,8 @@ class FaultManager:
             self.react_to_detected_fault("tangle")
 
         if filament_stuck_detected and not self.active_faults["stuck"] and not self.printer_motion_check_pending:
-            self.printer_motion_check_pending = True
-            self.send_printer_motion_check_request_callback()
+            self.printer_motion_check_pending = self.send_printer_motion_check_request_callback()
+            
 
     def react_to_detected_fault(self, fault: str):
         self.fault_state[fault] = True
@@ -78,5 +78,8 @@ class FaultManager:
 
     def get_active_faults(self):
         return self.active_faults.copy()
+
+    def reset_pending_printer_motion_check(self):
+        self.printer_motion_check_pending = False
 
 

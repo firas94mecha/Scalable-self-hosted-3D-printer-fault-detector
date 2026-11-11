@@ -19,16 +19,14 @@ class ReceivedFrame:
 
 
 def validate_registry(registry: dict):
-    if not registry:
-        raise ValueError("Registry is empty")
-    values = []
+    if not isinstance(registry, dict):
+        raise TypeError("Registry must be a dictionary")
     for key in registry:
         if key is None or registry[key] is None or not len(key) or not len(registry[key]):
             raise ValueError("Registry contains invalid identifiers")
-        values.append(registry[key])
-    printer_ids = list(registry.values())
-    if len(printer_ids) != len(set(printer_ids)):
-        raise ValueError("Multiple clients assigned to the same printer")
+    monitor_ids = list(registry.values())
+    if len(monitor_ids) != len(set(monitor_ids)):
+        raise ValueError("Multiple clients assigned to the same monitor")
 
 
 class HTTPReceiver:
@@ -40,11 +38,7 @@ class HTTPReceiver:
         "present",
         "absent",
     }
-    # ALLOWED_MOTION_STATES = {
-    #     "unknown",
-    #     "moving",
-    #     "stall"
-    # }
+
     ALLOWED_TANGLE_STATES = {
         "unknown",
         "normal",
@@ -67,7 +61,7 @@ class HTTPReceiver:
 
     def __init__(self, registry, on_frame_received_callback=None):
         validate_registry(registry)
-        self.device_to_printer = registry
+        self.device_to_monitor = registry
         self.on_frame_received_callback = on_frame_received_callback
 
         self.last_received_at = {
@@ -84,8 +78,8 @@ class HTTPReceiver:
         # oversized requests can be rejected as 413 Payload Too Large.
 
         self.alarm_enabled = dict()
-        for printer_id in set(registry.values()):
-            self.alarm_enabled[printer_id] = "OFF"
+        for monitor_id in set(registry.values()):
+            self.alarm_enabled[monitor_id] = "OFF"
 
         @self.app.post(
             self.FRAME_ENDPOINT)  # The decorator means: When the server receives POST /api/v1/frames, call receive_frame().
@@ -160,7 +154,7 @@ class HTTPReceiver:
                     "error": "invalid_device_id",
                 }, 422
 
-            if device_id not in self.device_to_printer:
+            if device_id not in self.device_to_monitor:
                 return {
                     "status": "rejected",
                     "error": f"The device {device_id} is not registered",
@@ -248,7 +242,7 @@ class HTTPReceiver:
                 "device_id": device_id,
                 "boot_id": boot_id,
                 "frame_id": frame_id,
-            }, 200, {"X-Buzzer": self.alarm_enabled[self.device_to_printer[device_id]]}
+            }, 200, {"X-Buzzer": self.alarm_enabled[self.device_to_monitor[device_id]]}
 
         # This ensures the ESP32 receives JSON rather than Flask’s default HTML error page.
         @self.app.errorhandler(413)
@@ -259,7 +253,7 @@ class HTTPReceiver:
             }, 413
 
     def get_client_status(self, device_id):
-        if device_id not in self.device_to_printer:
+        if device_id not in self.device_to_monitor:
             raise KeyError("Devise is unknown")
         with self.client_status_lock:
             last_seen_at = self.last_received_at[device_id]

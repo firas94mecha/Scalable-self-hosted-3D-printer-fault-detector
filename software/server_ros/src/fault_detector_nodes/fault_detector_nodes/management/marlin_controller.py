@@ -18,13 +18,13 @@ import re
 
 class MarlinController(PrinterController):
     def __init__(self,
-                 printer_id: str,
+                 monitor_id: str,
                  serial_port: str,
                  baud_rate: int = 250000,
                  timeout: float = 2.0,
                  on_printer_resume_callback=None):
 
-        super().__init__(printer_id)
+        super().__init__(monitor_id)
 
         self.on_printer_resume_callback = on_printer_resume_callback
 
@@ -92,7 +92,7 @@ class MarlinController(PrinterController):
 
         except serial.SerialException as error:
             self.disconnect()
-            raise PrinterConnectionError(f"Failed to connect to printer {self.printer_id}: {error}") from error
+            raise PrinterConnectionError(f"Failed to connect to printer {self.monitor_id}: {error}") from error
         except PrinterControllerError:
             self.disconnect()
             raise
@@ -499,7 +499,7 @@ class MarlinController(PrinterController):
             threading.Thread(
                 target=self._resume_sequence,
                 daemon=True,
-                name=f"{self.printer_id}-resume"
+                name=f"{self.monitor_id}-resume"
             ).start()
         except Exception:
             self._resume_lock.release()
@@ -608,7 +608,7 @@ class MarlinController(PrinterController):
 if __name__ == "__main__":
 
     printer = MarlinController(
-        printer_id="ender3_v2",
+        monitor_id="ender3_v2",
         serial_port="/dev/serial/by-id/usb-1a86_USB_Serial-if00-port0",
         baud_rate=250000
     )

@@ -18,7 +18,7 @@ class HTTPReceiverNode(Node):
 
         registry_json = self.get_parameter("device_registry").value
 
-        device_to_printer = json.loads(registry_json)
+        device_to_monitor = json.loads(registry_json)
 
         self.host = self.get_parameter("host").value
         self.port = self.get_parameter("port").value
@@ -26,7 +26,7 @@ class HTTPReceiverNode(Node):
         if not self.host or not self.port:
             raise ValueError("Missing HTTP receiver host or port")
 
-        self.device_to_printer = device_to_printer
+        self.device_to_monitor = device_to_monitor
 
         self.image_publishers = dict()
         self.filament_publishers = dict()
@@ -40,28 +40,28 @@ class HTTPReceiverNode(Node):
                                        reliability=ReliabilityPolicy.RELIABLE,
                                        durability=DurabilityPolicy.TRANSIENT_LOCAL)
         
-        for printer_id in set(device_to_printer.values()):
-            self.image_publishers[printer_id] = self.create_publisher(CompressedImage, 
-                                                                            f'/{printer_id}/image/compressed', 10)
-            self.filament_publishers[printer_id] = self.create_publisher(FilamentTelemetry, 
-                                                                               f'/{printer_id}/filament/telemetry', 10)
-            self.fault_subscriptions[printer_id] = self.create_subscription(AlarmEnabled, 
-                                                                                 f'/{printer_id}/alarm/enabled', 
-                                                                                 lambda msg, printer_id=printer_id: self.alarm_callback(msg, printer_id), 
+        for monitor_id in set(device_to_monitor.values()):
+            self.image_publishers[monitor_id] = self.create_publisher(CompressedImage, 
+                                                                            f'/{monitor_id}/image/compressed', 10)
+            self.filament_publishers[monitor_id] = self.create_publisher(FilamentTelemetry, 
+                                                                               f'/{monitor_id}/filament/telemetry', 10)
+            self.fault_subscriptions[monitor_id] = self.create_subscription(AlarmEnabled, 
+                                                                                 f'/{monitor_id}/alarm/enabled', 
+                                                                                 lambda msg, monitor_id=monitor_id: self.alarm_callback(msg, monitor_id), 
                                                                                  alarm_qos)
-            self.esp_alarm_acknowledge_clients[printer_id] = self.create_client(EspAlarmAcknowledge, 
-                                                                                     f'/{printer_id}/esp/alarm/ack')
+            self.esp_alarm_acknowledge_clients[monitor_id] = self.create_client(EspAlarmAcknowledge, 
+                                                                                     f'/{monitor_id}/esp/alarm/ack')
         
 
-        self.receiver = HTTPReceiver(device_to_printer, self.on_frame_received)
+        self.receiver = HTTPReceiver(device_to_monitor, self.on_frame_received)
 
     def on_frame_received(self, received_frame):
-        printer_id = self.device_to_printer[received_frame.device_id]
+        monitor_id = self.device_to_monitor[received_frame.device_id]
         image = CompressedImage()
         image.frame_id = received_frame.frame_id
         image.capture_uptime_ms = received_frame.capture_uptime_ms
         image.frame_body = received_frame.image_bytes
-        self.image_publishers[printer_id].publish(image)
+        self.image_publishers[monitor_id].publish(image)
 
         filament_telemetry = FilamentTelemetry()
         filament_telemetry.frame_id = received_frame.frame_id
@@ -69,18 +69,18 @@ class HTTPReceiverNode(Node):
         filament_telemetry.runout_sensor_activated = received_frame.runout_state
         filament_telemetry.filament_pulse_age_ms = received_frame.filament_pulse_age_ms
         filament_telemetry.tangle_sensor_activated = received_frame.tangle_state
-        self.filament_publishers[printer_id].publish(filament_telemetry)
+        self.filament_publishers[monitor_id].publish(filament_telemetry)
         if received_frame.alarm_acknowledged:
             self.request_alarm_acknowledge(received_frame.device_id)
 
     def request_alarm_acknowledge(self, device_id):
-        printer_id = self.device_to_printer[device_id]
+        monitor_id = self.device_to_monitor[device_id]
         ack_request = EspAlarmAcknowledge.Request()
         ack_request.device_id = device_id
-        future = self.esp_alarm_acknowledge_clients[printer_id].call_async(ack_request)
+        future = self.esp_alarm_acknowledge_clients[monitor_id].call_async(ack_request)
 
-    def alarm_callback(self, alarm_msg, printer_id):
-        self.receiver.alarm_enabled[printer_id] = alarm_msg.alarm_enabled
+    def alarm_callback(self, alarm_msg, monitor_id):
+        self.receiver.alarm_enabled[monitor_id] = alarm_msg.alarm_enabled
 
     def get_client_status(self, request, response):
         device_id = request.device_id
