@@ -22,6 +22,7 @@ log/
 *.swp
 *~
 .DS_Store
+.history
 
 # Uneccessary folders
 /home/test-user/Fault Detector/Documentation/ESP32-CAM/User Manual
