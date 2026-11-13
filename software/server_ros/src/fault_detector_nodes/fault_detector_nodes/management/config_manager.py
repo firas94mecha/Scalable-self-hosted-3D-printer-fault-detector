@@ -231,14 +231,22 @@ class ConfigManager:
                 os.fsync(file.fileno())
             os.replace(temp_path, self.config_path)
             self.config = copy.deepcopy(config)
-            directory_fd = os.open(self.config_path.parent, os.O_RDONLY | os.O_DIRECTORY)
-            try:
-                os.fsync(directory_fd)
-            finally:
-                os.close(directory_fd)
+            if hasattr(os, "O_DIRECTORY"):
+                directory_fd = os.open(self.config_path.parent, os.O_RDONLY | os.O_DIRECTORY)
+                try:
+                    os.fsync(directory_fd)
+                finally:
+                    os.close(directory_fd)
         finally:
             if temp_path is not None:
                 temp_path.unlink(missing_ok=True)
 
     def get_config(self):
         return copy.deepcopy(self.config)
+
+if __name__=="__main__":
+    manager = ConfigManager(r"E:\Scalable-self-hosted-3D-printer-fault-detector\software\server_ros\src\fault_detector_nodes\fault_detector_nodes\config-Copy.yaml")
+    config = manager.load()
+    manager.save(config)
+
+    print("Save passed!")
