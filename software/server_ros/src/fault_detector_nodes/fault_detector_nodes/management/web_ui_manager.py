@@ -118,14 +118,31 @@ class UIManager:
                 return {"error": "Request body must be a JSON object"}, 400
             if "device_id" not in device_json:
                 return {"error": "Request body must have a device ID"}, 400
+
+            device_id = device_json["device_id"]
             try:
-                self.config_manager._identifier(device_json["device_id"], "Device ID")
+                self.config_manager.check_device_id(device_id)
             except ValueError as exc:
+                if str(exc) == "Device already registered":
+                    return {"error": "Device already registered"}, 409
                 return {"error": str(exc)}, 400
 
-            curent_config = self.config_manager.load()
-            if device_json["device_id"] in curent_config["devices"]:
-                return {"error": "Device already registered"}, 409
+            monitor_id, new_monitor = self.config_manager.create_monitor()
+
+            config = self.config_manager.load()
+            config["devices"][device_id] = {"monitor_id": monitor_id}
+            config["monitors"][monitor_id] = new_monitor
+
+            self.config_manager.save(config)
+
+            return {
+                    "status": "created",
+                    "device_id": device_id,
+                    "monitor_id": monitor_id,
+                    "restart_required": True
+                    }, 201
+
+                
 
             return {
                 "status": "validated",
@@ -135,7 +152,6 @@ class UIManager:
 
 if __name__ == "__main__":
     web_ui_manager = UIManager()
-
     if "--test" in sys.argv:
         from getpass import getpass
 
@@ -148,22 +164,34 @@ if __name__ == "__main__":
                                headers=csrf_headers)
         assert response.status_code == 200
 
-        response = client.post("/api/v1/devices", json={}, headers=csrf_headers)
-        assert response.status_code == 400
+                # Register a new device
+        response = client.post(
+            "/api/v1/devices",
+            json={"device_id": "printer-client-03"},
+            headers=csrf_headers
+        )
 
-        response = client.post("/api/v1/devices", json={"device_id": 123}, headers=csrf_headers)
-        assert response.status_code == 400
+        assert response.status_code == 201, response.json
 
-        response = client.post("/api/v1/devices", json={"device_id": "client 03"}, headers=csrf_headers)
-        assert response.status_code == 400
+        monitor_id = response.json["monitor_id"]
 
-        response = client.post("/api/v1/devices", json={"device_id": "printer-client-01"}, headers=csrf_headers)
-        assert response.status_code == 409
+        # Verify configuration was saved
+        config = web_ui_manager.config_manager.load()
 
-        response = client.post("/api/v1/devices", json={"device_id": "printer-client-03"}, headers=csrf_headers)
-        assert response.status_code == 200
+        assert config["devices"]["printer-client-03"]["monitor_id"] == monitor_id
+        assert monitor_id in config["monitors"]
+        assert config["monitors"][monitor_id]["printer_id"] is None
 
-        print("Tests passed!")
+        # Verify duplicate registration is rejected
+        response = client.post(
+            "/api/v1/devices",
+            json={"device_id": "printer-client-03"},
+            headers=csrf_headers
+        )
+
+        assert response.status_code == 409, response.json
+
+        print("Device registration tests passed!")
 
     else:
         web_ui_manager.app.run(

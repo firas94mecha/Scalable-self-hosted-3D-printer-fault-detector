@@ -39,6 +39,15 @@ class ConfigManager:
         self.config = {}
         self.schema_version = 2
         self.config_top_fields = ("schema_version", "server", "devices", "monitors", "printers")
+        self.default_config_values = {
+            "critical_spaghetti_confidence": 0.8,
+            "spaghetti_frame_buffer_size": 5,
+            "critical_spaghetti_count": 3,
+            "filament_motion_timeout_ms": 15000,
+            "telegram": False,
+            "buzzer": True,
+            "pc": False
+        }
 
     def load(self):
         with self.config_path.open("r", encoding="utf-8") as file:
@@ -243,6 +252,43 @@ class ConfigManager:
 
     def get_config(self):
         return copy.deepcopy(self.config)
+
+    def check_device_id(self, device_id):
+        self._identifier(device_id, "Device ID")
+        curent_config = self.load()
+        if device_id in curent_config["devices"]:
+            raise ValueError("Device already registered")
+
+    def create_monitor(self):
+        config = self.load()
+        monitors = config["monitors"]
+        for i in range(len(monitors)+1):
+            monitor_id = f"monitor{i+1:02d}"
+            if monitor_id in monitors:
+                continue
+            else:
+                break
+
+        new_monitor = {
+            "printer_id": None,
+            "detection": {
+                "spaghetti": {
+                    "critical_spaghetti_confidence": self.default_config_values["critical_spaghetti_confidence"],
+                    "spaghetti_frame_buffer_size": self.default_config_values["spaghetti_frame_buffer_size"],
+                    "critical_spaghetti_count": self.default_config_values["critical_spaghetti_count"]
+                },
+                "filament": {
+                    "filament_motion_timeout_ms": self.default_config_values["filament_motion_timeout_ms"]
+                }
+            },
+            "alarms": {
+                "telegram": self.default_config_values["telegram"],
+                "buzzer": self.default_config_values["buzzer"],
+                "pc": self.default_config_values["pc"]
+            } 
+        }
+        return monitor_id, new_monitor
+
 
 if __name__=="__main__":
     manager = ConfigManager(r"E:\Scalable-self-hosted-3D-printer-fault-detector\software\server_ros\src\fault_detector_nodes\fault_detector_nodes\config-Copy.yaml")
