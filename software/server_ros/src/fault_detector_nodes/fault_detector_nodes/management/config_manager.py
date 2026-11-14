@@ -253,14 +253,25 @@ class ConfigManager:
     def get_config(self):
         return copy.deepcopy(self.config)
 
-    def check_device_id(self, device_id):
+    def register_device(self, device_id):
+        config = self.load()
+        self._check_device_id(device_id, config)
+        monitor_id, new_monitor = self._create_monitor(config)
+        config["devices"][device_id] = {"monitor_id": monitor_id}
+        config["monitors"][monitor_id] = new_monitor
+
+        self.save(config)
+
+        return config
+
+
+    def _check_device_id(self, device_id, config):
         self._identifier(device_id, "Device ID")
-        curent_config = self.load()
-        if device_id in curent_config["devices"]:
+        if device_id in config["devices"]:
             raise ValueError("Device already registered")
 
-    def create_monitor(self):
-        config = self.load()
+
+    def _create_monitor(self, config):
         monitors = config["monitors"]
         for i in range(len(monitors)+1):
             monitor_id = f"monitor{i+1:02d}"
@@ -289,10 +300,217 @@ class ConfigManager:
         }
         return monitor_id, new_monitor
 
+    def associate_printer(self, monitor_id, printer_id):
+        # Validate identifiers
+        self._identifier(monitor_id, "Monitor ID", monitor=True)
+
+        if printer_id is not None:
+            self._identifier(printer_id, "Printer ID")
+
+        config = self.load()
+
+        # Check monitor existence
+        if monitor_id not in config["monitors"]:
+            raise KeyError(f"Monitor {monitor_id} does not exist")
+
+        if printer_id is not None:
+            # Check printer existence
+            if printer_id not in config["printers"]:
+                raise KeyError(f"Printer {printer_id} does not exist")
+
+            # Check whether another monitor uses this printer
+            for other_monitor_id, monitor in config["monitors"].items():
+                if other_monitor_id != monitor_id and monitor["printer_id"] == printer_id:
+                    raise ValueError("Printer already associated with another monitor")
+
+        # Update configuration
+        changed = config["monitors"][monitor_id]["printer_id"] != printer_id
+
+        if changed:
+            config["monitors"][monitor_id]["printer_id"] = printer_id
+            self.save(config)
+
+        return changed
+
+    def register_printer(self, printer_id, printer_config):
+        # Validate printer ID
+        self._identifier(printer_id, "Printer ID")
+
+        # Load the current configuration
+        config = self.load()
+
+        # Prevent duplicate registrations
+        if printer_id in config["printers"]:
+            raise ValueError("Printer already registered")
+
+        # Validate printer configuration structure
+        self._mapping(printer_config, "Printer configuration")
+
+        # Register the printer
+        config["printers"][printer_id] = copy.deepcopy(printer_config)
+
+        # Validate the complete configuration and save atomically
+        self.save(config)
+
+        return copy.deepcopy(config["printers"][printer_id])
+
+    def update_monitor_alarms(self, monitor_id, updates):
+        # Validate monitor ID
+        self._identifier(monitor_id, "Monitor ID", monitor=True)
+
+        # Validate request structure
+        if not isinstance(updates, dict):
+            raise TypeError("Alarm updates must be a dictionary")
+
+        if not updates:
+            raise ValueError("At least one alarm setting is required")
+
+        # Validate alarm settings
+        allowed_settings = {"telegram", "buzzer", "pc"}
+
+        unknown_settings = updates.keys() - allowed_settings
+
+        if unknown_settings:
+            raise ValueError(
+                f"Unknown alarm settings: {', '.join(sorted(unknown_settings))}"
+            )
+
+        for alarm_type, value in updates.items():
+            if type(value) is not bool:
+                raise TypeError(f"{alarm_type} must be a boolean")
+
+        # Load configuration
+        config = self.load()
+
+        if monitor_id not in config["monitors"]:
+            raise KeyError(f"Monitor {monitor_id} does not exist")
+
+        current_alarms = config["monitors"][monitor_id]["alarms"]
+
+        # Check whether anything actually changed
+        changed = any(
+            current_alarms[key] != value
+            for key, value in updates.items()
+        )
+
+        if changed:
+            current_alarms.update(updates)
+            self.save(config)
+
+        return changed
+    
+    def update_monitor_detection(self, monitor_id, updates):
+        # Validate monitor ID
+        self._identifier(monitor_id, "Monitor ID", monitor=True)
+
+        # Validate request structure
+        self._mapping(updates, "Detection updates")
+
+        if not updates:
+            raise ValueError("At least one detection setting is required")
+
+        allowed_fields = {
+            "spaghetti": {
+                "critical_spaghetti_confidence",
+                "spaghetti_frame_buffer_size",
+                "critical_spaghetti_count"
+            },
+            "filament": {
+                "filament_motion_timeout_ms"
+            }
+        }
+
+        # Reject unknown detection sections
+        self._fields(
+            updates,
+            "Detection updates",
+            required=set(),
+            allowed=set(allowed_fields)
+        )
+
+        # Validate the structure of each supplied section
+        for section, section_updates in updates.items():
+            context = f"Detection updates.{section}"
+
+            self._mapping(section_updates, context)
+
+            if not section_updates:
+                raise ValueError(f"{context} must not be empty")
+
+            self._fields(
+                section_updates,
+                context,
+                required=set(),
+                allowed=allowed_fields[section]
+            )
+
+        # Load configuration
+        config = self.load()
+
+        if monitor_id not in config["monitors"]:
+            raise KeyError(f"Monitor {monitor_id} does not exist")
+
+        current_detection = config["monitors"][monitor_id]["detection"]
+
+        # Work on a copy to preserve unspecified settings
+        new_detection = copy.deepcopy(current_detection)
+
+        # Apply partial updates
+        for section, section_updates in updates.items():
+            new_detection[section].update(section_updates)
+
+        # Validate the complete resulting detection configuration
+        self._validate_detection(
+            new_detection,
+            f"monitors.{monitor_id}.detection"
+        )
+
+        # Check whether anything changed
+        changed = new_detection != current_detection
+
+        if changed:
+            config["monitors"][monitor_id]["detection"] = new_detection
+            self.save(config)
+
+        return changed
 
 if __name__=="__main__":
-    manager = ConfigManager(r"E:\Scalable-self-hosted-3D-printer-fault-detector\software\server_ros\src\fault_detector_nodes\fault_detector_nodes\config-Copy.yaml")
-    config = manager.load()
-    manager.save(config)
+    from tempfile import TemporaryDirectory
+    from pathlib import Path
 
-    print("Save passed!")
+    with TemporaryDirectory() as temp_dir:
+        test_manager = ConfigManager(Path(temp_dir) / "config.yaml")
+
+        # Create a fresh test configuration
+        test_manager.save({
+            "schema_version": 2,
+            "server": {
+                "receiver": {
+                    "host": "127.0.0.1",
+                    "port": 8080
+                }
+            },
+            "devices": {},
+            "monitors": {},
+            "printers": {
+                "printer01": {"backend": "none"},
+                "printer02": {"backend": "mock"}
+            }
+        })
+
+        test_manager.register_printer(
+            "printer03",
+            {
+                "backend": "marlin",
+                "connection": {
+                    "serial_port": "/dev/serial/by-id/usb-1a86_USB_Serial-if00-port0",
+                    "baud_rate": 250000
+                }
+            }
+        )
+
+        config = test_manager.load()
+
+        assert config["printers"]["printer03"]["backend"] == "marlin"
+
+        print("Printer registration passed!")
