@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>3D Fault Detector — Login</title>
+
+    <link rel="stylesheet"
+          href="{{ url_for('static', filename='css/style.css') }}">
+
+    <script src="{{ url_for('static', filename='js/login.js') }}" defer></script>
+</head>
+
+<body>
+    <h1>3D Fault Detector</h1>
+    <h2>Administrator Login</h2>
+
+    <form id="login-form">
+        <input
+            type="password"
+            id="password"
+            placeholder="Password"
+            autocomplete="current-password"
+            required
+        >
+
+        <button type="submit">Log In</button>
+    </form>
+
+    <p id="login-message" role="status" aria-live="polite"></p>
+</body>
+</html>

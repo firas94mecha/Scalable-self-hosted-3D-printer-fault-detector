@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>3D Fault Detector — Dashboard</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+  <script src="{{ url_for('static', filename='js/dashboard.js') }}" defer></script>
+</head>
+<body>
+  <h1>3D Fault Detector</h1>
+  <nav aria-label="Main navigation">
+    <a href="/dashboard" aria-current="page">Dashboard</a>
+    <a href="/configuration">Configuration</a>
+  </nav>
+  <main>
+    <h2>System Dashboard</h2>
+    <p>These are saved registrations, not live connection states.</p>
+    <p id="dashboard-message" role="status" aria-live="polite"></p>
+    <section>
+      <h3>Registered Devices</h3>
+      <table>
+        <thead><tr><th>Device ID</th><th>Monitor ID</th></tr></thead>
+        <tbody id="devices-table"></tbody>
+      </table>
+    </section>
+    <section>
+      <h3>Monitors</h3>
+      <table>
+        <thead><tr><th>Monitor ID</th><th>Printer ID</th></tr></thead>
+        <tbody id="monitors-table"></tbody>
+      </table>
+    </section>
+    <section>
+      <h3>Printers</h3>
+      <table>
+        <thead><tr><th>Printer ID</th><th>Backend</th></tr></thead>
+        <tbody id="printers-table"></tbody>
+      </table>
+    </section>
+  </main>
+</body>
+</html>

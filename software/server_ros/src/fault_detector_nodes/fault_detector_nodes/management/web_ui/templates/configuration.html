@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>3D Fault Detector — Configuration</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/configuration.css') }}">
+  <script src="{{ url_for('static', filename='js/configuration.js') }}" defer></script>
+</head>
+<body class="config-page">
+  <div class="page-shell">
+    <header class="page-header">
+      <div>
+        <p class="eyebrow">3D FAULT DETECTOR / M13</p>
+        <h1>System configuration</h1>
+        <p class="subtitle">Manage saved clients, printer connections, and monitoring settings.</p>
+      </div>
+      <nav class="page-nav" aria-label="Main navigation">
+        <a href="/dashboard">Dashboard</a>
+        <a href="/configuration" aria-current="page">Configuration</a>
+      </nav>
+    </header>
+
+    <div class="notice" role="note">
+      <strong>Saved configuration is not applied live.</strong>
+      Restart the ROS 2 system after changing devices, printer associations, or monitoring settings.
+    </div>
+    <p id="page-message" class="feedback" role="status" aria-live="polite">Loading configuration…</p>
+
+    <main class="panel-grid">
+      <section class="panel" aria-labelledby="device-title">
+        <div class="panel-heading">
+          <span class="step-number">01</span>
+          <div>
+            <h2 id="device-title">Register camera client</h2>
+            <p>Creates a monitor automatically. A physical printer is optional.</p>
+          </div>
+        </div>
+        <form id="device-form">
+          <label for="device-id">Device ID</label>
+          <input id="device-id" name="device_id" placeholder="printer-client-03"
+                 pattern="[A-Za-z0-9_-]{1,64}" maxlength="64" required autocomplete="off">
+          <button type="submit">Register device</button>
+          <p id="device-message" class="feedback" role="status" aria-live="polite"></p>
+        </form>
+      </section>
+
+      <section class="panel" aria-labelledby="printer-title">
+        <div class="panel-heading">
+          <span class="step-number">02</span>
+          <div>
+            <h2 id="printer-title">Register printer</h2>
+            <p>Add a printer definition before associating it with a monitor.</p>
+          </div>
+        </div>
+        <form id="printer-form">
+          <label for="new-printer-id">Printer ID</label>
+          <input id="new-printer-id" name="printer_id" placeholder="printer03"
+                 pattern="[A-Za-z0-9_-]{1,64}" maxlength="64" required autocomplete="off">
+          <label for="printer-backend">Controller backend</label>
+          <select id="printer-backend" name="backend">
+            <option value="none">None — monitoring only</option>
+            <option value="mock">Mock — testing</option>
+            <option value="marlin">Marlin — serial</option>
+          </select>
+          <fieldset id="marlin-fields" hidden>
+            <legend>Marlin connection</legend>
+            <label for="serial-port">Serial port</label>
+            <input id="serial-port" name="serial_port"
+                   placeholder="/dev/serial/by-id/…" autocomplete="off">
+            <label for="baud-rate">Baud rate</label>
+            <input id="baud-rate" name="baud_rate" type="number" min="1" step="1" value="250000">
+          </fieldset>
+          <button type="submit">Register printer</button>
+          <p id="printer-message" class="feedback" role="status" aria-live="polite"></p>
+        </form>
+      </section>
+
+      <section class="panel" aria-labelledby="association-title">
+        <div class="panel-heading">
+          <span class="step-number">03</span>
+          <div>
+            <h2 id="association-title">Associate printer</h2>
+            <p>Each monitor can control at most one configured printer.</p>
+          </div>
+        </div>
+        <form id="association-form">
+          <label for="association-monitor">Monitor</label>
+          <select id="association-monitor" required></select>
+          <label for="association-printer">Printer</label>
+          <select id="association-printer">
+            <option value="">No printer — monitoring only</option>
+          </select>
+          <button type="submit">Save association</button>
+          <p id="association-message" class="feedback" role="status" aria-live="polite"></p>
+        </form>
+      </section>
+
+      <section class="panel" aria-labelledby="alarms-title">
+        <div class="panel-heading">
+          <span class="step-number">04</span>
+          <div>
+            <h2 id="alarms-title">Alarm settings</h2>
+            <p>Choose notification channels for the selected monitor.</p>
+          </div>
+        </div>
+        <form id="alarms-form">
+          <label for="alarms-monitor">Monitor</label>
+          <select id="alarms-monitor" required></select>
+          <div class="checks">
+            <label><input id="alarm-telegram" type="checkbox"> Telegram</label>
+            <label><input id="alarm-buzzer" type="checkbox"> ESP32 buzzer</label>
+            <label><input id="alarm-pc" type="checkbox"> PC alarm</label>
+          </div>
+          <button type="submit">Save alarm settings</button>
+          <p id="alarms-message" class="feedback" role="status" aria-live="polite"></p>
+        </form>
+      </section>
+
+      <section class="panel panel-wide" aria-labelledby="detection-title">
+        <div class="panel-heading">
+          <span class="step-number">05</span>
+          <div>
+            <h2 id="detection-title">Detection settings</h2>
+            <p>Changes are validated against the same rules as your YAML configuration.</p>
+          </div>
+        </div>
+        <form id="detection-form">
+          <label for="detection-monitor">Monitor</label>
+          <select id="detection-monitor" required></select>
+          <div class="field-grid">
+            <div>
+              <label for="spaghetti-confidence">Spaghetti confidence threshold</label>
+              <input id="spaghetti-confidence" type="number" min="0.001" max="1" step="any" required>
+              <small>Greater than 0 and up to 1.</small>
+            </div>
+            <div>
+              <label for="spaghetti-buffer">Frame buffer size</label>
+              <input id="spaghetti-buffer" type="number" min="1" step="1" required>
+            </div>
+            <div>
+              <label for="spaghetti-count">Critical spaghetti count</label>
+              <input id="spaghetti-count" type="number" min="1" step="1" required>
+              <small>Must not exceed frame buffer size.</small>
+            </div>
+            <div>
+              <label for="filament-timeout">Filament motion timeout (ms)</label>
+              <input id="filament-timeout" type="number" min="1" step="1" required>
+            </div>
+          </div>
+          <button type="submit">Save detection settings</button>
+          <p id="detection-message" class="feedback" role="status" aria-live="polite"></p>
+        </form>
+      </section>
+    </main>
+  </div>
+</body>
+</html>
