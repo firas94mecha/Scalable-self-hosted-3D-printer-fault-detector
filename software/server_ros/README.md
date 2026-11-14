@@ -461,6 +461,65 @@ sudo ip -4 rule add priority 8999 to 10.42.0.0/24 lookup main
 ## check ros service 
 ros2 service echo <service_name>
 
+## creating and saving password hash and secret key for web ui
+### Ubuntu
+python3 -c "from werkzeug.security import generate_password_hash; import getpass; print(generate_password_hash(getpass.getpass('Admin password: ')))"
+python3 -c "import secrets; print(secrets.token_hex(32))"
+
+mkdir -p ~/.config/fault-detector
+chmod 700 ~/.config/fault-detector
+nano ~/.config/fault-detector/web.env
+put the following inside:
+FAULT_DETECTOR_ADMIN_PASSWORD_HASH='PASTE_YOUR_COMPLETE_SCRYPT_HASH_HERE'
+FAULT_DETECTOR_WEB_SECRET_KEY='PASTE_YOUR_GENERATED_SECRET_KEY_HERE'
+
+save and exit
+
+chmod 600 ~/.config/fault-detector/web.env
+
+set -a
+source ~/.config/fault-detector/web.env
+set +a
+
+- source reads the variables from your file.
+- set -a automatically exports them to programs started from your terminal.
+- set +a turns that automatic exporting off again.
+Now Python can retrieve them using:
+import os
+
+password_hash = os.environ.get("FAULT_DETECTOR_ADMIN_PASSWORD_HASH")
+secret_key = os.environ.get("FAULT_DETECTOR_WEB_SECRET_KEY")
+
+### Windows
+py -c "from werkzeug.security import generate_password_hash; import getpass; print(generate_password_hash(getpass.getpass('Admin password: ')))"
+py -c "import secrets; print(secrets.token_hex(32))"
+
+mkdir "%USERPROFILE%\.config\fault-detector"
+notepad "%USERPROFILE%\.config\fault-detector\web-secrets.cmd"
+put the following inside:
+@echo off
+set "FAULT_DETECTOR_ADMIN_PASSWORD_HASH=PASTE_COMPLETE_HASH_HERE"
+set "FAULT_DETECTOR_WEB_SECRET_KEY=PASTE_SECRET_KEY_HERE"
+save and exit
+
+## load password hash and secret key for web ui
+### Ubuntu
+set -a
+source ~/.config/fault-detector/web.env
+set +a
+
+### Windows
+call "%USERPROFILE%\.config\fault-detector\web-secrets.cmd"
+
+## add config.yaml path to environment
+### Ubuntu
 
 
+### Windows
+set "FAULT_DETECTOR_CONFIG_FILE=E:\path\to\config.yaml"
 
+## test
+### Ubuntu
+
+### Windows
+python web_ui_manager.py --test

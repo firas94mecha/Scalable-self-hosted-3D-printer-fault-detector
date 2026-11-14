@@ -1,41 +1,60 @@
-schema_version: 1
+schema_version: 2
 server:
   receiver:
-    host: '0.0.0.0'
+    host: 0.0.0.0
     port: 8080
-printers:
-  printer01:
-    backend: 'marlin'
-    connection:
-      serial_port: '/dev/serial/by-id/usb-1a86_USB_Serial-if00-port0'
-      baud_rate: 250000
-    detection:
-      spaghetti:
-        critical_spaghetti_confidence: 0.8
-        spaghetti_frame_buffer_size: 5
-        critical_spaghetti_count: 3
-      filament:
-        filament_motion_timeout_ms: 15000
-    alarms:
-      telegram: false
-      buzzer: true
-      pc: false
-  printer02:
-    backend: 'mock'
-    detection:
-      spaghetti:
-        critical_spaghetti_confidence: 0.8
-        spaghetti_frame_buffer_size: 5
-        critical_spaghetti_count: 3
-      filament:
-        filament_motion_timeout_ms: 15000
-    alarms:
-      telegram: false
-      buzzer: true
-      pc: false
-      
 devices:
   printer-client-01:
-    printer_id: printer01
+    monitor_id: monitor01
   printer-client-02:
+    monitor_id: monitor02
+  printer-client-03:
+    monitor_id: monitor03
+monitors:
+  monitor01:
+    printer_id: printer01
+    detection:
+      spaghetti:
+        critical_spaghetti_confidence: 0.8
+        spaghetti_frame_buffer_size: 5
+        critical_spaghetti_count: 3
+      filament:
+        filament_motion_timeout_ms: 15000
+    alarms:
+      telegram: false
+      buzzer: true
+      pc: false
+  monitor02:
     printer_id: printer02
+    detection:
+      spaghetti:
+        critical_spaghetti_confidence: 0.8
+        spaghetti_frame_buffer_size: 5
+        critical_spaghetti_count: 3
+      filament:
+        filament_motion_timeout_ms: 15000
+    alarms:
+      telegram: false
+      buzzer: true
+      pc: false
+  monitor03:
+    printer_id: null
+    detection:
+      spaghetti:
+        critical_spaghetti_confidence: 0.8
+        spaghetti_frame_buffer_size: 5
+        critical_spaghetti_count: 3
+      filament:
+        filament_motion_timeout_ms: 15000
+    alarms:
+      telegram: false
+      buzzer: true
+      pc: false
+printers:
+  printer01:
+    backend: marlin
+    connection:
+      serial_port: /dev/serial/by-id/usb-1a86_USB_Serial-if00-port0
+      baud_rate: 250000
+  printer02:
+    backend: mock

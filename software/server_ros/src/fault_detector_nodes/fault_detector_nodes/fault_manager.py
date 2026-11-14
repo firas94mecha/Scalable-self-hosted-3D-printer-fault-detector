@@ -84,13 +84,19 @@ class FaultManagerNode(Node):
     def send_printer_motion_check_request_callback(self, start_time=1):
         if not self.printer_motion_client.service_is_ready():
             self.get_logger().warning("Printer motion service unavailable")
-            return
+            return False
         self.printer_motion_check_request.start_time = start_time
         future = self.printer_motion_client.call_async(self.printer_motion_check_request)
         future.add_done_callback(self.handle_printer_motion_response)
+        return True
 
     def handle_printer_motion_response(self, future):
-        response = future.result()
+        try:
+            response = future.result()
+        except Exception as exc:
+            self.get_logger().error(f"Printer motion service request failed: {exc}")
+            self.fault_manager.reset_pending_printer_motion_check()
+            return
         self.fault_manager.on_printer_motion_check_response(response.printer_is_moving)
 
     def reset_fault(self, request, response):

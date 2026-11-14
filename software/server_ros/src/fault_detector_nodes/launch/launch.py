@@ -14,12 +14,13 @@ def launch_setup(context, *args, **kwargs):
     config_manager = ConfigManager(config_path)
     config = config_manager.load()
 
-    device_to_printer = {device_id: device_config["printer_id"] for device_id, device_config in config["devices"].items()}
-    registry_json = json.dumps(device_to_printer)
+    device_to_monitor = {device_id: device_config["monitor_id"] for device_id, device_config in config["devices"].items()}
+    registry_json = json.dumps(device_to_monitor)
     
-    printer_to_device = {printer_id: device_id for device_id, printer_id in device_to_printer.items()}
+    monitor_to_device = {monitor_id: device_id for device_id, monitor_id in device_to_monitor.items()}
 
-    alarm_settings = {printer_id: printer_config["alarms"]for printer_id, printer_config in config["printers"].items()}
+
+    alarm_settings = {monitor_id: monitor_config["alarms"]for monitor_id, monitor_config in config["monitors"].items()}
     alarm_settings_json = json.dumps(alarm_settings)
 
     actions = []
@@ -52,16 +53,16 @@ def launch_setup(context, *args, **kwargs):
         )
     )
     # Create printer-specific nodes.
-    for printer_id, printer_config in config["printers"].items():
+    for monitor_id, monitor_config in config["monitors"].items():
         node_parameters = {
             "filament_monitor": {
                 "filament_motion_timeout_ms":
-                    printer_config["detection"]["filament"]["filament_motion_timeout_ms"]
+                    monitor_config["detection"]["filament"]["filament_motion_timeout_ms"]
             },
 
             "fault_manager": {
-                **printer_config["detection"]["spaghetti"],
-                "device_id": ParameterValue(printer_to_device.get(printer_id, ""), value_type=str)
+                **monitor_config["detection"]["spaghetti"],
+                "device_id": ParameterValue(monitor_to_device.get(monitor_id, ""), value_type=str)
             }
         }
         for executable in (
@@ -75,20 +76,28 @@ def launch_setup(context, *args, **kwargs):
                     package="fault_detector_nodes",
                     executable=executable,
                     name=executable,
-                    namespace=printer_id,
+                    namespace=monitor_id,
                     parameters=[node_parameters.get(executable, {})]
                 )
             )
-        controller_params = {"backend": printer_config["backend"]}
 
-        if printer_config["backend"] == "marlin":
+        if monitor_config["printer_id"] is None:
+            continue
+    
+        printer_config = config["printers"][monitor_config["printer_id"]]
+        backend = printer_config["backend"]  
+        if backend == "none":
+            continue
+        
+        controller_params = {"backend": backend}
+        if backend == "marlin":
             controller_params.update(printer_config["connection"])
         actions.append(
             Node(
                 package="fault_detector_nodes",
                 executable='printer_controller',
                 name='printer_controller',
-                namespace=printer_id,
+                namespace=monitor_id,
                 parameters=[controller_params]
             )
         )

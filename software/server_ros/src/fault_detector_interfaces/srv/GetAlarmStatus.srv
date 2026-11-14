@@ -1,4 +1,4 @@
-string printer_id
+string monitor_id
 ---
 bool known
 bool spaghetti_alarm_active

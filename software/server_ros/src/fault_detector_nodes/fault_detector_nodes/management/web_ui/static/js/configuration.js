@@ -1,0 +1,243 @@
+"use strict";
+
+// This UI edits the saved schema-v2 YAML through the existing authenticated API.
+// Changes are not applied to running ROS 2 nodes until restart.
+
+let currentConfig = null;
+let csrfToken = null;
+
+const $ = (id) => document.getElementById(id);
+
+function message(id, text, kind = "info") {
+  const element = $(id);
+  element.textContent = text;
+  element.dataset.kind = kind;
+}
+
+async function api(path, options = {}) {
+  const headers = { ...options.headers };
+  if (options.body !== undefined) {
+    headers["Content-Type"] = "application/json";
+    headers["X-CSRF-Token"] = csrfToken;
+  }
+
+  const response = await fetch(path, {
+    ...options,
+    headers,
+    credentials: "same-origin",
+  });
+
+  if (response.status === 401) {
+    window.location.assign("/login");
+    throw new Error("Session expired. Please sign in again.");
+  }
+
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    throw new Error(data.error || data.status || `Request failed (HTTP ${response.status})`);
+  }
+  return data;
+}
+
+function fillSelect(selectId, items, { blankOption = null, defaultFirst = true } = {}) {
+  const select = $(selectId);
+  const previousValue = select.value;
+  select.replaceChildren();
+
+  if (blankOption !== null) {
+    select.add(new Option(blankOption, ""));
+  }
+
+  for (const name of [...items].sort()) {
+    select.add(new Option(name, name));
+  }
+
+  if ([...select.options].some((option) => option.value === previousValue)) {
+    select.value = previousValue;
+  } else if (defaultFirst && items.length > 0) {
+    select.value = [...items].sort()[0];
+  } else if (blankOption !== null) {
+    select.value = "";
+  }
+}
+
+function selectedMonitor(selectId) {
+  const monitorId = $(selectId).value;
+  return currentConfig?.monitors?.[monitorId] ?? null;
+}
+
+function showAssociation() {
+  const monitor = selectedMonitor("association-monitor");
+  $("association-printer").value = monitor?.printer_id ?? "";
+}
+
+function showAlarms() {
+  const alarms = selectedMonitor("alarms-monitor")?.alarms;
+  $("alarm-telegram").checked = Boolean(alarms?.telegram);
+  $("alarm-buzzer").checked = Boolean(alarms?.buzzer);
+  $("alarm-pc").checked = Boolean(alarms?.pc);
+}
+
+function showDetection() {
+  const detection = selectedMonitor("detection-monitor")?.detection;
+  $("spaghetti-confidence").value = detection?.spaghetti?.critical_spaghetti_confidence ?? "";
+  $("spaghetti-buffer").value = detection?.spaghetti?.spaghetti_frame_buffer_size ?? "";
+  $("spaghetti-count").value = detection?.spaghetti?.critical_spaghetti_count ?? "";
+  $("filament-timeout").value = detection?.filament?.filament_motion_timeout_ms ?? "";
+}
+
+function renderConfig() {
+  const monitorIds = Object.keys(currentConfig.monitors);
+  const printerIds = Object.keys(currentConfig.printers);
+
+  for (const id of ["association-monitor", "alarms-monitor", "detection-monitor"]) {
+    fillSelect(id, monitorIds);
+  }
+  fillSelect("association-printer", printerIds, {
+    blankOption: "No printer — monitoring only",
+    defaultFirst: false,
+  });
+
+  for (const formId of ["association-form", "alarms-form", "detection-form"]) {
+    $(formId).querySelector("button[type=submit]").disabled = monitorIds.length === 0;
+  }
+
+  showAssociation();
+  showAlarms();
+  showDetection();
+  message("page-message", `${Object.keys(currentConfig.devices).length} device(s), ${monitorIds.length} monitor(s), ${printerIds.length} printer(s) configured.`);
+}
+
+async function refreshConfig() {
+  const result = await api("/api/v1/config");
+  currentConfig = result.config;
+  renderConfig();
+}
+
+async function sendForm(form, feedbackId, path, method, body, description) {
+  const button = form.querySelector("button[type=submit]");
+  button.disabled = true;
+  message(feedbackId, "Saving…");
+
+  try {
+    const result = await api(path, {
+      method,
+      body: JSON.stringify(body),
+    });
+    await refreshConfig();
+    const detail = result.status === "unchanged" ? "No changes needed." : `${description} saved.`;
+    const restart = result.restart_required ? " Restart ROS 2 to apply." : "";
+    message(feedbackId, detail + restart, "success");
+    return true;
+  } catch (error) {
+    message(feedbackId, error.message, "error");
+    return false;
+  } finally {
+    // A zero-monitor form remains disabled even after a request has completed.
+    const needsMonitor = ["association-form", "alarms-form", "detection-form"].includes(form.id);
+    button.disabled = needsMonitor && Object.keys(currentConfig?.monitors ?? {}).length === 0;
+  }
+}
+
+function updateMarlinVisibility() {
+  const marlin = $("printer-backend").value === "marlin";
+  $("marlin-fields").hidden = !marlin;
+  $("serial-port").required = marlin;
+  $("baud-rate").required = marlin;
+}
+
+function installHandlers() {
+  $("printer-backend").addEventListener("change", updateMarlinVisibility);
+  $("association-monitor").addEventListener("change", showAssociation);
+  $("alarms-monitor").addEventListener("change", showAlarms);
+  $("detection-monitor").addEventListener("change", showDetection);
+
+  $("device-form").addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const deviceId = $("device-id").value.trim();
+    const success = await sendForm(
+      event.currentTarget, "device-message", "/api/v1/devices", "POST",
+      { device_id: deviceId }, `Device ${deviceId}`
+    );
+    if (success) $("device-id").value = "";
+  });
+
+  $("printer-form").addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const printerId = $("new-printer-id").value.trim();
+    const backend = $("printer-backend").value;
+    const body = { printer_id: printerId, backend };
+    if (backend === "marlin") {
+      body.connection = {
+        serial_port: $("serial-port").value.trim(),
+        baud_rate: Number($("baud-rate").value),
+      };
+    }
+    const success = await sendForm(
+      event.currentTarget, "printer-message", "/api/v1/printers", "POST",
+      body, `Printer ${printerId}`
+    );
+    if (success) $("new-printer-id").value = "";
+  });
+
+  $("association-form").addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const monitorId = $("association-monitor").value;
+    if (!monitorId) return;
+    await sendForm(
+      event.currentTarget, "association-message",
+      `/api/v1/monitors/${encodeURIComponent(monitorId)}/printer`, "PATCH",
+      { printer_id: $("association-printer").value || null }, "Printer association"
+    );
+  });
+
+  $("alarms-form").addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const monitorId = $("alarms-monitor").value;
+    if (!monitorId) return;
+    await sendForm(
+      event.currentTarget, "alarms-message",
+      `/api/v1/monitors/${encodeURIComponent(monitorId)}/alarms`, "PATCH",
+      {
+        telegram: $("alarm-telegram").checked,
+        buzzer: $("alarm-buzzer").checked,
+        pc: $("alarm-pc").checked,
+      }, "Alarm settings"
+    );
+  });
+
+  $("detection-form").addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const monitorId = $("detection-monitor").value;
+    if (!monitorId) return;
+    await sendForm(
+      event.currentTarget, "detection-message",
+      `/api/v1/monitors/${encodeURIComponent(monitorId)}/detection`, "PATCH",
+      {
+        spaghetti: {
+          critical_spaghetti_confidence: Number($("spaghetti-confidence").value),
+          spaghetti_frame_buffer_size: Number($("spaghetti-buffer").value),
+          critical_spaghetti_count: Number($("spaghetti-count").value),
+        },
+        filament: {
+          filament_motion_timeout_ms: Number($("filament-timeout").value),
+        },
+      }, "Detection settings"
+    );
+  });
+
+  updateMarlinVisibility();
+}
+
+async function initialize() {
+  installHandlers();
+  try {
+    const response = await api("/csrf-token");
+    csrfToken = response.csrf_token;
+    await refreshConfig();
+  } catch (error) {
+    message("page-message", error.message, "error");
+  }
+}
+
+initialize();

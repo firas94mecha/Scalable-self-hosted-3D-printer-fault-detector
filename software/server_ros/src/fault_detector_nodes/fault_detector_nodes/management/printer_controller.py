@@ -56,8 +56,8 @@ class PrinterTimeoutError(PrinterControllerError):
 
 
 class PrinterController(ABC):
-    def __init__(self, printer_id: str, on_printer_resume_callback=None):
-        self.printer_id = printer_id
+    def __init__(self, monitor_id: str, on_printer_resume_callback=None):
+        self.monitor_id = monitor_id
         self.connection_status = ConnectionStatus.CONNECTED
         self.printer_status = PrinterStatus.PRINTING
         self.on_printer_resume_callback = on_printer_resume_callback
@@ -257,7 +257,7 @@ class TestMockPrinterController(unittest.TestCase):
 
         callback = Mock()
 
-        printer = MockPrinterController(printer_id="printer02", on_printer_resume_callback=callback)
+        printer = MockPrinterController(monitor_id="printer02", on_printer_resume_callback=callback)
 
         result = printer.get_printer_status()
         

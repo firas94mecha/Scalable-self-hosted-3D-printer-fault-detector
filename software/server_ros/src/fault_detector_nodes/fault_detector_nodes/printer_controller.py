@@ -32,13 +32,13 @@ class PrinterControllerNode(Node):
 
         backend = self.get_parameter('backend').value
         if backend == PrinterBackend.MARLIN.value:
-            self.printer_controller = MarlinController(printer_id=self.get_namespace().strip('/'),
+            self.printer_controller = MarlinController(monitor_id=self.get_namespace().strip('/'),
                                                        serial_port=self.get_parameter('serial_port').value,    #"/dev/serial/by-id/usb-1a86_USB_Serial-if00-port0",
                                                        baud_rate=self.get_parameter('baud_rate').value,
                                                        on_printer_resume_callback=self.request_fault_reset)
             self.printer_controller.connect()
         elif backend == PrinterBackend.MOCK.value:
-            self.printer_controller = MockPrinterController(printer_id=self.get_namespace().strip('/'),
+            self.printer_controller = MockPrinterController(monitor_id=self.get_namespace().strip('/'),
                                                             on_printer_resume_callback=self.request_fault_reset)
         else:
             raise PrinterControllerError("Printer unknown")

@@ -8,7 +8,14 @@ setup(
     packages=find_packages(exclude=['test']),
     package_data={
         'fault_detector_nodes.vision': ['best.pt'],
+        "fault_detector_nodes.management": [
+        "web_ui/templates/*.html",
+        "web_ui/static/css/*.css",
+        "web_ui/static/js/*.js",
+        ],
+        
     },
+    # include_package_data=True
     data_files=[
         ('share/ament_index/resource_index/packages',
             ['resource/' + package_name]),
