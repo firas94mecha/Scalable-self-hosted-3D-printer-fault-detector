@@ -4,3 +4,4 @@ from .printer_controller import PrinterController, MockPrinterController, Printe
 from .marlin_controller import MarlinController
 from .config_manager import ConfigManager
 from .secrets_manager import SecretsManager
+from .dashboard_ros_adapter import DashboardROSAdapter

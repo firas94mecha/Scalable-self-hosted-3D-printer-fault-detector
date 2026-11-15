@@ -4,7 +4,7 @@ from werkzeug.security import check_password_hash
 from functools import wraps
 import sys
 import secrets
-from .config_manager import ConfigManager
+from config_manager import ConfigManager
 import re
 import threading
 
@@ -60,6 +60,8 @@ class UIManager:
         self.config = {}
 
         self.config_lock = threading.Lock()
+
+        self.ros_adapter = None
 
         @self.app.get("/health")
         def get_health():
@@ -291,6 +293,42 @@ class UIManager:
                 "restart_required": changed
             }, 200
 
+        @self.app.get("/api/v1/devices/<device_id>/status")
+        @require_login
+        def get_device_status(device_id):
+            config = self.config_manager.load()
+            if device_id not in config["devices"]:
+                return {
+                    "device_id": device_id,
+                    "status": f"Unknown device {device_id}"
+                }, 404
+            if self.ros_adapter is None:
+                return {
+                        "device_id": device_id,
+                        "status": f"{device_id} Monitoring backend unavailable"
+                    }, 503
+            try:
+                response = self.ros_adapter.get_client_status(device_id)
+            except Exception as exc:
+                if isinstance(exc, TimeoutError):
+                    error_code = 504
+                elif isinstance(exc, RuntimeError):
+                    error_code = 503
+                else:
+                    self.app.logger.exception("Failed to retrieve device status")
+                    error_code = 500
+                
+                return {
+                    "device_id": device_id,
+                    "status": str(exc)
+                }, error_code
+
+            return {
+                "device_id": device_id,
+                "known": response.known,
+                "status": response.status
+            }, 200
+
 
 
 if __name__ == "__main__":
@@ -312,7 +350,29 @@ if __name__ == "__main__":
         # assert response.status_code == 200
         
     else:
-        web_ui_manager.app.run(
-            host="127.0.0.1",
-            port=5000
-        )
+        import rclpy
+        from rclpy.executors import SingleThreadedExecutor
+        from dashboard_ros_adapter import DashboardROSAdapter
+        
+
+
+        rclpy.init(args=None)
+        dashboard_ros_adapter = DashboardROSAdapter()
+        ros_executor = SingleThreadedExecutor()
+        ros_executor.add_node(dashboard_ros_adapter)
+        web_ui_manager.ros_adapter = dashboard_ros_adapter
+        assert web_ui_manager.ros_adapter is dashboard_ros_adapter
+        thread = threading.Thread(target = ros_executor.spin)
+        thread.start()
+        try:
+            web_ui_manager.app.run(
+                host="127.0.0.1",
+                port=5000,
+                use_reloader=False
+            )
+        finally:
+            ros_executor.shutdown()
+            thread.join()
+            dashboard_ros_adapter.destroy_node()
+            rclpy.shutdown()
+       
