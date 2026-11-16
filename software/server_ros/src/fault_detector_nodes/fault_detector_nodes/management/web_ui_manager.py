@@ -51,12 +51,13 @@ class UIManager:
         self.password_hash = os.environ.get("FAULT_DETECTOR_ADMIN_PASSWORD_HASH")
         self.app.secret_key = os.environ.get("FAULT_DETECTOR_WEB_SECRET_KEY")
         self.config_yaml_path = os.environ.get(
-            "FAULT_DETECTOR_CONFIG_FILE_TEST")  # FAULT_DETECTOR_CONFIG_FILE_TEST #FAULT_DETECTOR_CONFIG_FILE
+            "FAULT_DETECTOR_CONFIG_FILE")  # FAULT_DETECTOR_CONFIG_FILE_TEST #FAULT_DETECTOR_CONFIG_FILE
         if self.password_hash is None or len(self.password_hash) == 0:
             raise RuntimeError("missing password hash")
         if self.app.secret_key is None or len(self.app.secret_key) == 0:
             raise RuntimeError("missing secret key")
         if self.config_yaml_path is None or len(self.config_yaml_path) == 0:
+            print(self.config_yaml_path)
             raise RuntimeError("Missing config.yaml")
 
         self.config_manager = ConfigManager(self.config_yaml_path)

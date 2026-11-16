@@ -14,7 +14,7 @@ devices:
     monitor_id: monitor04
 monitors:
   monitor01:
-    printer_id: printer01
+    printer_id: null
     detection:
       spaghetti:
         critical_spaghetti_confidence: 0.9
@@ -27,7 +27,7 @@ monitors:
       buzzer: true
       pc: true
   monitor02:
-    printer_id: printer02
+    printer_id: null
     detection:
       spaghetti:
         critical_spaghetti_confidence: 0.8
@@ -36,9 +36,9 @@ monitors:
       filament:
         filament_motion_timeout_ms: 15000
     alarms:
-      telegram: false
+      telegram: true
       buzzer: true
-      pc: false
+      pc: true
   monitor03:
     printer_id: null
     detection:
@@ -49,9 +49,9 @@ monitors:
       filament:
         filament_motion_timeout_ms: 15000
     alarms:
-      telegram: false
+      telegram: true
       buzzer: true
-      pc: false
+      pc: true
   monitor04:
     printer_id: null
     detection:
@@ -62,9 +62,9 @@ monitors:
       filament:
         filament_motion_timeout_ms: 15000
     alarms:
-      telegram: false
+      telegram: true
       buzzer: true
-      pc: false
+      pc: true
 printers:
   printer01:
     backend: marlin
