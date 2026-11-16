@@ -1,4 +1,4 @@
-from flask import Flask, request, session, render_template, redirect, url_for
+from flask import Flask, request, session, render_template, redirect, url_for, Response
 import os
 from werkzeug.security import check_password_hash
 from functools import wraps
@@ -7,7 +7,7 @@ import secrets
 from config_manager import ConfigManager
 import re
 import threading
-
+import time
 
 
 def require_login(func):
@@ -39,16 +39,19 @@ def require_csrf(func):
 
 
 class UIManager:
+    MAX_IMAGE_AGE_SECONDS = 15.0
+
     def __init__(self):
         self.app = Flask(__name__,
-                        template_folder="web_ui/templates",
-                        static_folder="web_ui/static")
+                         template_folder="web_ui/templates",
+                         static_folder="web_ui/static")
         self.app.config.update({"SESSION_COOKIE_HTTPONLY": True})
         self.app.config.update({"SESSION_COOKIE_SAMESITE": "Lax"})
         self.app.config.update({"SESSION_COOKIE_SECURE": False})
         self.password_hash = os.environ.get("FAULT_DETECTOR_ADMIN_PASSWORD_HASH")
         self.app.secret_key = os.environ.get("FAULT_DETECTOR_WEB_SECRET_KEY")
-        self.config_yaml_path = os.environ.get("FAULT_DETECTOR_CONFIG_FILE_TEST") # FAULT_DETECTOR_CONFIG_FILE_TEST #FAULT_DETECTOR_CONFIG_FILE
+        self.config_yaml_path = os.environ.get(
+            "FAULT_DETECTOR_CONFIG_FILE_TEST")  # FAULT_DETECTOR_CONFIG_FILE_TEST #FAULT_DETECTOR_CONFIG_FILE
         if self.password_hash is None or len(self.password_hash) == 0:
             raise RuntimeError("missing password hash")
         if self.app.secret_key is None or len(self.app.secret_key) == 0:
@@ -62,6 +65,7 @@ class UIManager:
         self.config_lock = threading.Lock()
 
         self.ros_adapter = None
+        self.runtime_config = None
 
         @self.app.get("/health")
         def get_health():
@@ -70,7 +74,6 @@ class UIManager:
         @self.app.get("/login")
         def get_login():
             return render_template("login.html")
-
 
         @self.app.get("/dashboard")
         def get_dashboard():
@@ -152,11 +155,11 @@ class UIManager:
                     return {"error": str(exc)}, 400
 
             return {
-                    "status": "created",
-                    "device_id": device_id,
-                    "monitor_id": config["devices"][device_id]["monitor_id"],
-                    "restart_required": True
-                    }, 201
+                "status": "created",
+                "device_id": device_id,
+                "monitor_id": config["devices"][device_id]["monitor_id"],
+                "restart_required": True
+            }, 201
 
         @self.app.patch("/api/v1/monitors/<monitor_id>/printer")
         @require_login
@@ -304,9 +307,9 @@ class UIManager:
                 }, 404
             if self.ros_adapter is None:
                 return {
-                        "device_id": device_id,
-                        "status": f"{device_id} Monitoring backend unavailable"
-                    }, 503
+                    "device_id": device_id,
+                    "status": f"{device_id} Monitoring backend unavailable"
+                }, 503
             try:
                 response = self.ros_adapter.get_client_status(device_id)
             except Exception as exc:
@@ -317,7 +320,7 @@ class UIManager:
                 else:
                     self.app.logger.exception("Failed to retrieve device status")
                     error_code = 500
-                
+
                 return {
                     "device_id": device_id,
                     "status": str(exc)
@@ -329,6 +332,386 @@ class UIManager:
                 "status": response.status
             }, 200
 
+        @self.app.get("/api/v1/monitors/<monitor_id>/image")
+        @require_login
+        def get_latest_image(monitor_id):
+            config = self.config_manager.load()
+            if monitor_id not in config["monitors"]:
+                return {
+                    "monitor_id": monitor_id,
+                    "status": f"Unknown monitor {monitor_id}"
+                }, 404
+            if self.ros_adapter is None:
+                return {
+                    "monitor_id": monitor_id,
+                    "status": f"{monitor_id} Monitoring backend unavailable"
+                }, 503
+            try:
+                latest_image = self.ros_adapter.get_latest_image(monitor_id)
+            except Exception as exc:
+                if isinstance(exc, KeyError):
+                    error_code = 503
+                else:
+                    self.app.logger.exception("Failed to retrieve device status")
+                    error_code = 500
+
+                return {
+                    "monitor_id": monitor_id,
+                    "status": str(exc)
+                }, error_code
+            if latest_image is None:
+                return "", 204
+            age_seconds = time.monotonic() - latest_image["received_monotonic"]
+            if age_seconds >= self.MAX_IMAGE_AGE_SECONDS:
+                return "", 204
+            response = Response(latest_image["image_bytes"], mimetype="image/jpeg")
+            response.headers["Cache-Control"] = "no-store"
+            # Flask automatically returns HTTP 200 for a successful Response
+
+            return response
+
+        @self.app.get("/api/v1/monitors/<monitor_id>/image/metadata")
+        @require_login
+        def get_image_metadata(monitor_id):
+            config = self.config_manager.load()
+            if monitor_id not in config["monitors"]:
+                return {
+                    "monitor_id": monitor_id,
+                    "status": f"Unknown monitor {monitor_id}"
+                }, 404
+            if self.ros_adapter is None:
+                return {
+                    "monitor_id": monitor_id,
+                    "status": f"{monitor_id} Monitoring backend unavailable"
+                }, 503
+            try:
+                latest_image = self.ros_adapter.get_latest_image(monitor_id)
+            except Exception as exc:
+                if isinstance(exc, KeyError):
+                    error_code = 503
+                else:
+                    self.app.logger.exception("Failed to retrieve device status")
+                    error_code = 500
+
+                return {
+                    "monitor_id": monitor_id,
+                    "status": str(exc)
+                }, error_code
+            if latest_image is None:
+                return {
+                    "monitor_id": monitor_id,
+                    "status": "never_seen",
+                    "frame_id": None,
+                    "capture_uptime_ms": None,
+                    "received_at": None,
+                    "age_seconds": None
+                }, 200
+
+            age_seconds = time.monotonic() - latest_image["received_monotonic"]
+            status = "stale" if age_seconds >= self.MAX_IMAGE_AGE_SECONDS else "fresh"
+            return {
+                "monitor_id": monitor_id,
+                "status": status,
+                "frame_id": latest_image["frame_id"],
+                "capture_uptime_ms": latest_image["capture_uptime_ms"],
+                "received_at": latest_image["received_at"],
+                "age_seconds": age_seconds
+            }, 200
+
+        @self.app.get("/api/v1/monitors/<monitor_id>/faults")
+        @require_login
+        def get_active_faults(monitor_id):
+            config = self.config_manager.load()
+            if monitor_id not in config["monitors"]:
+                return {
+                    "monitor_id": monitor_id,
+                    "status": f"Unknown monitor {monitor_id}"
+                }, 404
+            if self.ros_adapter is None:
+                return {
+                    "monitor_id": monitor_id,
+                    "status": f"{monitor_id} Monitoring backend unavailable"
+                }, 503
+            try:
+                response = self.ros_adapter.get_active_faults(monitor_id)
+            except Exception as exc:
+                if isinstance(exc, (KeyError, RuntimeError)):
+                    error_code = 503
+                elif isinstance(exc, TimeoutError):
+                    error_code = 504
+                else:
+                    self.app.logger.exception("Failed to retrieve active faults")
+                    error_code = 500
+                if error_code == 500:
+                    error_message = "Internal server error"
+                else:
+                    error_message = str(exc)
+                return {
+                    "monitor_id": monitor_id,
+                    "status": error_message
+                }, error_code
+            return {
+                "monitor_id": monitor_id,
+                "faults": {
+                    "spaghetti": response.spaghetti_active,
+                    "runout": response.runout_active,
+                    "tangle": response.tangle_active,
+                    "stuck": response.stuck_active
+                }
+            }, 200
+
+        @self.app.get("/api/v1/monitors/<monitor_id>/alarms")
+        @require_login
+        def get_alarm_status(monitor_id):
+            config = self.config_manager.load()
+            if monitor_id not in config["monitors"]:
+                return {
+                    "monitor_id": monitor_id,
+                    "status": f"Unknown monitor {monitor_id}"
+                }, 404
+            if self.ros_adapter is None:
+                return {
+                    "monitor_id": monitor_id,
+                    "status": f"{monitor_id} Monitoring backend unavailable"
+                }, 503
+            try:
+                response = self.ros_adapter.get_alarm_status(monitor_id)
+            except Exception as exc:
+                if isinstance(exc, (KeyError, RuntimeError)):
+                    error_code = 503
+                elif isinstance(exc, TimeoutError):
+                    error_code = 504
+                else:
+                    self.app.logger.exception("Failed to retrieve alarm status")
+                    error_code = 500
+                if error_code == 500:
+                    error_message = "Internal server error"
+                else:
+                    error_message = str(exc)
+                return {
+                    "monitor_id": monitor_id,
+                    "status": error_message
+                }, error_code
+            return {
+                "monitor_id": monitor_id,
+                "known": response.known,
+                "alarms": {
+                    "spaghetti": response.spaghetti_alarm_active,
+                    "runout": response.runout_alarm_active,
+                    "tangle": response.tangle_alarm_active,
+                    "stuck": response.stuck_alarm_active,
+                },
+                "acknowledged": response.acknowledged
+            }, 200
+
+        @self.app.post("/api/v1/monitors/<monitor_id>/alarms/acknowledge")
+        @require_login
+        @require_csrf
+        def acknowledge_alarm(monitor_id):
+            config = self.config_manager.load()
+            if monitor_id not in config["monitors"]:
+                return {
+                    "monitor_id": monitor_id,
+                    "status": f"Unknown monitor {monitor_id}"
+                }, 404
+            if self.ros_adapter is None:
+                return {
+                    "monitor_id": monitor_id,
+                    "status": f"{monitor_id} Monitoring backend unavailable"
+                }, 503
+            try:
+                response = self.ros_adapter.acknowledge_alarm(monitor_id)
+            except Exception as exc:
+                if isinstance(exc, (KeyError, RuntimeError)):
+                    error_code = 503
+                elif isinstance(exc, TimeoutError):
+                    error_code = 504
+                else:
+                    self.app.logger.exception("Failed to acknowledge alarm")
+                    error_code = 500
+                if error_code == 500:
+                    error_message = "Internal server error"
+                else:
+                    error_message = str(exc)
+                return {
+                    "monitor_id": monitor_id,
+                    "status": error_message
+                }, error_code
+            return {
+                "monitor_id": monitor_id,
+                "success": response.success,
+                "message": response.message
+            }, 200 if response.success else 409
+
+        @self.app.get("/api/v1/monitors/<monitor_id>/printer/status")
+        @require_login
+        def get_printer_status(monitor_id):
+            config = self.config_manager.load()
+
+            if monitor_id not in config["monitors"]:
+                return {
+                    "monitor_id": monitor_id,
+                    "status": f"Unknown monitor {monitor_id}"
+                }, 404
+
+            printer_id = config["monitors"][monitor_id]["printer_id"]
+
+            # Monitor-only device: no printer controller required.
+            if printer_id is None:
+                return {
+                    "monitor_id": monitor_id,
+                    "printer_id": None,
+                    "associated": False,
+                    "known": False,
+                    "status": None,
+                    "connection_status": None,
+                    "message": "No printer associated"
+                }, 200
+
+            if self.ros_adapter is None:
+                return {
+                    "monitor_id": monitor_id,
+                    "status": "Monitoring backend unavailable"
+                }, 503
+
+            try:
+                response = self.ros_adapter.get_printer_status(monitor_id)
+
+            except (KeyError, RuntimeError) as exc:
+                return {
+                    "monitor_id": monitor_id,
+                    "status": str(exc)
+                }, 503
+
+            except TimeoutError as exc:
+                return {
+                    "monitor_id": monitor_id,
+                    "status": str(exc)
+                }, 504
+
+            except Exception:
+                self.app.logger.exception(
+                    "Failed to retrieve printer status"
+                )
+                return {
+                    "monitor_id": monitor_id,
+                    "status": "Internal server error"
+                }, 500
+
+            return {
+                "monitor_id": monitor_id,
+                "printer_id": printer_id,
+                "associated": True,
+                "known": response.known,
+                "status": response.status,
+                "connection_status": response.connection_status,
+                "message": response.message
+            }, 200
+
+        @self.app.post("/api/v1/monitors/<monitor_id>/faults/reset")
+        @require_login
+        @require_csrf
+        def reset_monitor_faults(monitor_id):
+            config = self.config_manager.load()
+
+            if monitor_id not in config["monitors"]:
+                return {"monitor_id": monitor_id, "error": "Unknown monitor"}, 404
+
+            if self.ros_adapter is None:
+                return {"monitor_id": monitor_id, "error": "Monitoring backend unavailable"}, 503
+
+            try:
+                response = self.ros_adapter.reset_faults(monitor_id)
+
+            except (KeyError, RuntimeError) as exc:
+                return {"monitor_id": monitor_id, "error": str(exc)}, 503
+
+            except TimeoutError as exc:
+                return {"monitor_id": monitor_id, "error": str(exc)}, 504
+
+            except Exception:
+                self.app.logger.exception("Failed to reset monitor faults")
+                return {"monitor_id": monitor_id, "error": "Internal server error"}, 500
+
+            return {
+                "monitor_id": monitor_id,
+                "success": response.success,
+                "message": response.message
+            }, 200 if response.success else 409
+
+        @self.app.post("/api/v1/monitors/<monitor_id>/printer/resume")
+        @require_login
+        @require_csrf
+        def resume_printer(monitor_id):
+            config = self.config_manager.load()
+
+            if monitor_id not in config["monitors"]:
+                return {"monitor_id": monitor_id, "error": "Unknown monitor"}, 404
+
+            printer_id = config["monitors"][monitor_id]["printer_id"]
+
+            if printer_id is None:
+                return {
+                    "monitor_id": monitor_id,
+                    "error": "No printer associated"
+                }, 409
+
+            printer_config = config["printers"][printer_id]
+
+            if printer_config["backend"] == "none":
+                return {
+                    "monitor_id": monitor_id,
+                    "error": "Printer control is disabled"
+                }, 409
+
+            if self.ros_adapter is None or self.runtime_config is None:
+                return {
+                    "monitor_id": monitor_id,
+                    "error": "Monitoring backend unavailable"
+                }, 503
+
+            runtime_monitor = self.runtime_config["monitors"].get(monitor_id)
+            runtime_printer = self.runtime_config["printers"].get(printer_id)
+
+            if (
+                    runtime_monitor != config["monitors"][monitor_id]
+                    or runtime_printer != printer_config
+            ):
+                return {
+                    "monitor_id": monitor_id,
+                    "error": "Configuration changed; restart required before printer control"
+                }, 409
+
+            try:
+                response = self.ros_adapter.resume_printer(monitor_id)
+
+            except (KeyError, RuntimeError) as exc:
+                return {"monitor_id": monitor_id, "error": str(exc)}, 503
+
+            except TimeoutError as exc:
+                return {"monitor_id": monitor_id, "error": str(exc)}, 504
+
+            except Exception:
+                self.app.logger.exception("Failed to request printer resume")
+                return {"monitor_id": monitor_id, "error": "Internal server error"}, 500
+
+            outcome = response.outcome.lower()
+
+            if outcome == "accepted":
+                http_status = 202
+            elif outcome == "already_in_target_state":
+                http_status = 200
+            elif outcome in ("rejected", "unsupported"):
+                http_status = 409
+            else:
+                http_status = 502
+
+            return {
+                "monitor_id": monitor_id,
+                "printer_id": printer_id,
+                "outcome": response.outcome,
+                "message": response.message
+            }, http_status
 
 
 if __name__ == "__main__":
@@ -348,21 +731,22 @@ if __name__ == "__main__":
         #                        json={"password": getpass("Admin password: ")},
         #                        headers=csrf_headers)
         # assert response.status_code == 200
-        
+
     else:
         import rclpy
         from rclpy.executors import SingleThreadedExecutor
         from dashboard_ros_adapter import DashboardROSAdapter
-        
-
 
         rclpy.init(args=None)
-        dashboard_ros_adapter = DashboardROSAdapter()
+        config = web_ui_manager.config_manager.load()
+        web_ui_manager.runtime_config = config
+        monitor_ids = config["monitors"].keys()
+        dashboard_ros_adapter = DashboardROSAdapter(monitor_ids)
         ros_executor = SingleThreadedExecutor()
         ros_executor.add_node(dashboard_ros_adapter)
         web_ui_manager.ros_adapter = dashboard_ros_adapter
         assert web_ui_manager.ros_adapter is dashboard_ros_adapter
-        thread = threading.Thread(target = ros_executor.spin)
+        thread = threading.Thread(target=ros_executor.spin)
         thread.start()
         try:
             web_ui_manager.app.run(
@@ -375,4 +759,3 @@ if __name__ == "__main__":
             thread.join()
             dashboard_ros_adapter.destroy_node()
             rclpy.shutdown()
-       
