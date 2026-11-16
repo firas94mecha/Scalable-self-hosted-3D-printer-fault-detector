@@ -1,89 +1,439 @@
-async function loadDashboard() {
-    const message = document.getElementById("dashboard-message");
+"use strict";
 
-    try {
-        const response = await fetch("/api/v1/config");
+// Poll the read-only APIs. ROS access remains entirely on the Flask server.
+const POLL_INTERVAL_MS = 5000;
+const FAULT_NAMES = ["spaghetti", "runout", "tangle", "stuck"];
+const monitors = new Map();
+let csrfToken = null;
+let polling = false;
+let timer = null;
+let signedOut = false;
 
-        if (response.status === 401) {
-            window.location.assign("/login");
-            return;
-        }
+const byId = (id) => document.getElementById(id);
+const urlForMonitor = (id, suffix) => `/api/v1/monitors/${encodeURIComponent(id)}/${suffix}`;
 
-        if (!response.ok) {
-            throw new Error("Failed to load configuration");
-        }
-
-        const data = await response.json();
-        const config = data.config;
-
-        // Registered devices
-        renderTable(
-            "devices-table",
-            Object.entries(config.devices),
-            ([deviceId, device]) => [
-                deviceId,
-                device.monitor_id
-            ]
-        );
-
-        // Monitors
-        renderTable(
-            "monitors-table",
-            Object.entries(config.monitors),
-            ([monitorId, monitor]) => [
-                monitorId,
-                monitor.printer_id ?? "Not associated"
-            ]
-        );
-
-        // Printers
-        renderTable(
-            "printers-table",
-            Object.entries(config.printers),
-            ([printerId, printer]) => [
-                printerId,
-                printer.backend
-            ]
-        );
-
-        message.textContent = "Configuration loaded successfully.";
-
-    } catch (error) {
-        message.textContent = error.message;
-    }
+async function requestJSON(url, options = {}) {
+  const response = await fetch(url, {
+    credentials: "same-origin",
+    cache: "no-store",
+    ...options,
+  });
+  if (response.status === 401) {
+    signedOut = true;
+    window.location.assign("/login");
+    throw new Error("Session expired");
+  }
+  const data = await response.json().catch(() => null);
+  if (!response.ok) {
+    throw new Error(data?.error || data?.status || data?.message || `HTTP ${response.status}`);
+  }
+  return data;
 }
 
-
-function renderTable(tableId, entries, getColumns) {
-    const tableBody = document.getElementById(tableId);
-
-    tableBody.replaceChildren();
-
-    if (entries.length === 0) {
-        const row = document.createElement("tr");
-        const cell = document.createElement("td");
-
-        cell.textContent = "No entries configured";
-        cell.colSpan = 2;
-
-        row.appendChild(cell);
-        tableBody.appendChild(row);
-        return;
-    }
-
-    for (const entry of entries) {
-        const row = document.createElement("tr");
-        const columns = getColumns(entry);
-
-        for (const value of columns) {
-            const cell = document.createElement("td");
-            cell.textContent = value;
-            row.appendChild(cell);
-        }
-
-        tableBody.appendChild(row);
-    }
+function putText(root, selector, text) {
+  const element = root.querySelector(selector);
+  if (element) element.textContent = text;
 }
 
+function setBadge(root, selector, label, tone = "unknown") {
+  const element = root.querySelector(selector);
+  if (!element) return;
+  element.dataset.tone = tone;
+  const content = element.querySelector("span");
+  if (content) content.textContent = label;
+  else element.textContent = label;
+}
 
-loadDashboard();
+function showFeedback(state, text, kind = "info") {
+  const element = state.element.querySelector(".action-feedback");
+  element.textContent = text;
+  element.dataset.kind = kind;
+}
+
+function formatSeconds(value) {
+  if (typeof value !== "number" || !Number.isFinite(value)) return "Unknown age";
+  const seconds = Math.max(0, Math.floor(value));
+  if (seconds < 60) return `${seconds}s ago`;
+  if (seconds < 3600) return `${Math.floor(seconds / 60)}m ${seconds % 60}s ago`;
+  return `${Math.floor(seconds / 3600)}h ago`;
+}
+
+function anyActive(record) {
+  return FAULT_NAMES.some((key) => record?.[key] === true);
+}
+
+function activeCount(record) {
+  return FAULT_NAMES.filter((key) => record?.[key] === true).length;
+}
+
+function updateSignals(state, group, record) {
+  for (const element of state.element.querySelectorAll(`[data-group="${group}"] .signal`)) {
+    const key = element.dataset.key;
+    element.dataset.state = record && typeof record[key] === "boolean"
+      ? (record[key] ? "active" : "clear")
+      : "unknown";
+  }
+}
+
+function renderDevice(state) {
+  const result = state.live.device;
+  if (!state.deviceId) {
+    setBadge(state.element, '[data-role="device-status"]', "No device mapped", "unknown");
+    return;
+  }
+  if (result.error) {
+    setBadge(state.element, '[data-role="device-status"]', "Status unavailable", "error");
+    return;
+  }
+  const data = result.data;
+  if (!data) return;
+  if (data.known === false) {
+    setBadge(state.element, '[data-role="device-status"]', "Not loaded in ROS", "warn");
+    return;
+  }
+  const values = {
+    receiving: ["Receiving", "ok"],
+    stale: ["Not receiving", "warn"],
+    never_seen: ["Never seen", "unknown"],
+  };
+  const [label, tone] = values[data.status] || [data.status || "Unknown", "unknown"];
+  setBadge(state.element, '[data-role="device-status"]', label, tone);
+}
+
+function renderFaults(state) {
+  const result = state.live.faults;
+  if (result.error) {
+    setBadge(state.element, '[data-role="fault-summary"]', "Unavailable", "error");
+    updateSignals(state, "faults", null);
+    return;
+  }
+  const data = result.data?.faults;
+  if (!data) return;
+  const count = activeCount(data);
+  setBadge(state.element, '[data-role="fault-summary"]', count ? `${count} ACTIVE` : "CLEAR", count ? "error" : "ok");
+  updateSignals(state, "faults", data);
+}
+
+function renderAlarms(state) {
+  const result = state.live.alarms;
+  if (result.error) {
+    setBadge(state.element, '[data-role="alarm-summary"]', "Unavailable", "error");
+    updateSignals(state, "alarms", null);
+    return;
+  }
+  const data = result.data;
+  if (!data) return;
+  if (data.known === false) {
+    setBadge(state.element, '[data-role="alarm-summary"]', "Not loaded in ROS", "warn");
+    updateSignals(state, "alarms", null);
+    return;
+  }
+  updateSignals(state, "alarms", data.alarms);
+  if (!anyActive(data.alarms)) setBadge(state.element, '[data-role="alarm-summary"]', "NO ALARMS", "ok");
+  else if (data.acknowledged) setBadge(state.element, '[data-role="alarm-summary"]', "ACKNOWLEDGED", "ok");
+  else setBadge(state.element, '[data-role="alarm-summary"]', "ACTION NEEDED", "warn");
+}
+
+function renderPrinter(state) {
+  if (!state.hasController) {
+    setBadge(state.element, '[data-role="printer-badge"]', state.printerId ? "Control disabled" : "Monitor only", "muted");
+    putText(state.element, '[data-role="printer-operation"]', "Not applicable");
+    putText(state.element, '[data-role="printer-connection"]', "Not applicable");
+    putText(state.element, '[data-role="printer-message"]', state.printerId
+      ? "No printer controller is configured for this association."
+      : "Camera and fault detection remain available without a printer controller.");
+    return;
+  }
+  const result = state.live.printer;
+  if (result.error) {
+    setBadge(state.element, '[data-role="printer-badge"]', "Unavailable", "error");
+    putText(state.element, '[data-role="printer-operation"]', "Unknown");
+    putText(state.element, '[data-role="printer-connection"]', "Unknown");
+    putText(state.element, '[data-role="printer-message"]', result.error);
+    return;
+  }
+  const data = result.data;
+  if (!data) return;
+  putText(state.element, '[data-role="printer-operation"]', data.status || "Unknown");
+  putText(state.element, '[data-role="printer-connection"]', data.connection_status || "Unknown");
+  putText(state.element, '[data-role="printer-message"]', data.message || "");
+  const disconnected = data.connection_status === "disconnected";
+  setBadge(state.element, '[data-role="printer-badge"]',
+    disconnected ? "Disconnected" : data.known ? "Available" : "State unknown",
+    disconnected ? "warn" : data.known ? "ok" : "warn");
+}
+
+function clearImage(state, title, detail) {
+  if (state.imageURL) {
+    URL.revokeObjectURL(state.imageURL);
+    state.imageURL = null;
+  }
+  state.imageKey = null;
+  const image = state.element.querySelector(".camera-image");
+  image.hidden = true;
+  image.removeAttribute("src");
+  const placeholder = state.element.querySelector(".camera-placeholder");
+  placeholder.hidden = false;
+  putText(placeholder, ".camera-placeholder-title", title);
+  putText(placeholder, ".camera-placeholder-text", detail);
+}
+
+function renderCamera(state) {
+  const result = state.live.camera;
+  if (result.error) {
+    setBadge(state.element, '[data-role="camera-status"]', "Unavailable", "error");
+    clearImage(state, "Camera unavailable", result.error);
+    putText(state.element, '[data-role="frame-age"]', "Unable to check image age");
+    return;
+  }
+  const data = result.data;
+  if (!data) return;
+  putText(state.element, '[data-role="frame-id"]', data.frame_id == null ? "Frame —" : `Frame ${data.frame_id}`);
+  putText(state.element, '[data-role="frame-age"]', data.age_seconds == null ? "No recent frame" : formatSeconds(data.age_seconds));
+  if (data.status === "fresh") {
+    if (state.imageError) {
+      setBadge(state.element, '[data-role="camera-status"]', "NO IMAGE", "warn");
+    } else {
+      setBadge(state.element, '[data-role="camera-status"]', "LIVE FRAME", "ok");
+      if (!state.imageURL) clearImage(state, "Loading camera", "Retrieving the latest JPEG…");
+    }
+  } else if (data.status === "stale") {
+    state.imageError = null;
+    setBadge(state.element, '[data-role="camera-status"]', "STALE", "warn");
+    clearImage(state, "Camera feed stale", "The last JPEG is too old to display as live.");
+  } else {
+    state.imageError = null;
+    setBadge(state.element, '[data-role="camera-status"]', "NO FRAME", "unknown");
+    clearImage(state, "Awaiting image", "No JPEG received for this monitor yet.");
+  }
+}
+
+function renderControls(state) {
+  const alarms = state.live.alarms.data;
+  const faults = state.live.faults.data?.faults;
+  const printer = state.live.printer.data;
+  const ackButton = state.element.querySelector('[data-action="acknowledge"]');
+  const resetButton = state.element.querySelector('[data-action="reset"]');
+  const resumeButton = state.element.querySelector('[data-action="resume"]');
+  ackButton.disabled = state.busy || !(alarms?.known && anyActive(alarms.alarms) && !alarms.acknowledged);
+  resetButton.disabled = state.busy || !anyActive(faults);
+  resumeButton.hidden = !state.hasController;
+  resumeButton.disabled = state.busy || !state.hasController || !printer?.known || state.live.printer.error != null;
+}
+
+function renderMonitor(state) {
+  renderDevice(state);
+  renderFaults(state);
+  renderAlarms(state);
+  renderPrinter(state);
+  renderCamera(state);
+  renderControls(state);
+}
+
+async function readArea(state, key, url) {
+  try {
+    state.live[key] = { data: await requestJSON(url), error: null };
+  } catch (error) {
+    state.live[key] = { data: null, error: error.message };
+  }
+}
+
+async function fetchImage(state, key) {
+  try {
+    const response = await fetch(urlForMonitor(state.id, "image"), {
+      credentials: "same-origin", cache: "no-store",
+    });
+    if (response.status === 401) {
+      signedOut = true;
+      window.location.assign("/login");
+      throw new Error("Session expired");
+    }
+    if (response.status === 204) {
+      state.imageError = "Frame expired";
+      clearImage(state, "Frame expired", "Waiting for a newer JPEG.");
+      return;
+    }
+    if (!response.ok) throw new Error(`Image request returned HTTP ${response.status}`);
+    if (!(response.headers.get("Content-Type") || "").includes("image/jpeg")) {
+      throw new Error("Camera endpoint did not return a JPEG");
+    }
+    const blob = await response.blob();
+    if (blob.size === 0) throw new Error("Empty JPEG response");
+    const newURL = URL.createObjectURL(blob);
+    if (state.imageURL) URL.revokeObjectURL(state.imageURL);
+    state.imageURL = newURL;
+    state.imageKey = key;
+    state.imageError = null;
+    const image = state.element.querySelector(".camera-image");
+    image.src = newURL;
+    image.hidden = false;
+    state.element.querySelector(".camera-placeholder").hidden = true;
+  } catch (error) {
+    state.imageError = error.message;
+    clearImage(state, "Image unavailable", error.message);
+    setBadge(state.element, '[data-role="camera-status"]', "Unavailable", "error");
+  }
+}
+
+async function refreshCamera(state) {
+  await readArea(state, "camera", urlForMonitor(state.id, "image/metadata"));
+  const meta = state.live.camera.data;
+  if (meta?.status === "fresh") {
+    const key = `${meta.received_at}:${meta.frame_id}`;
+    if (state.imageKey !== key || !state.imageURL) await fetchImage(state, key);
+  }
+}
+
+async function refreshMonitor(state) {
+  const work = [
+    readArea(state, "faults", urlForMonitor(state.id, "faults")),
+    readArea(state, "alarms", urlForMonitor(state.id, "alarms")),
+    refreshCamera(state),
+  ];
+  if (state.deviceId) {
+    work.push(readArea(state, "device", `/api/v1/devices/${encodeURIComponent(state.deviceId)}/status`));
+  }
+  if (state.hasController) {
+    work.push(readArea(state, "printer", urlForMonitor(state.id, "printer/status")));
+  }
+  await Promise.all(work);
+  renderMonitor(state);
+}
+
+function updateSummary() {
+  const all = [...monitors.values()];
+  byId("metric-monitors").textContent = String(all.length);
+  byId("metric-cameras").textContent = String(all.filter((state) => state.live.camera.data?.status === "fresh").length);
+  const knownFaults = all.filter((state) => !!state.live.faults.data?.faults);
+  byId("metric-faults").textContent = knownFaults.length ? String(knownFaults.reduce((sum, state) => sum + activeCount(state.live.faults.data.faults), 0)) : "—";
+  const knownAlarms = all.filter((state) => state.live.alarms.data?.known === true);
+  byId("metric-alarms").textContent = knownAlarms.length ? String(knownAlarms.filter((state) => {
+    const alarm = state.live.alarms.data;
+    return anyActive(alarm.alarms) && !alarm.acknowledged;
+  }).length) : "—";
+}
+
+async function refreshAll() {
+  if (polling || signedOut) return;
+  polling = true;
+  byId("refresh-button").disabled = true;
+  setBadge(document, "#poll-indicator", "Updating", "unknown");
+  try {
+    await Promise.all([...monitors.values()].map(refreshMonitor));
+    updateSummary();
+    const updatedAt = new Date();
+    byId("last-update").textContent = `Updated ${updatedAt.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" })}`;
+    const anyError = [...monitors.values()].some((state) =>
+      Object.values(state.live).some((result) => result.error));
+    setBadge(document, "#poll-indicator", anyError ? "Partial data" : "Live updates", anyError ? "error" : "ok");
+    byId("dashboard-message").textContent = anyError
+      ? "Some monitoring services are unavailable. Available data is shown below."
+      : "";
+    byId("dashboard-message").dataset.kind = anyError ? "error" : "info";
+  } finally {
+    polling = false;
+    byId("refresh-button").disabled = false;
+    clearTimeout(timer);
+    if (!signedOut) timer = setTimeout(refreshAll, POLL_INTERVAL_MS);
+  }
+}
+
+async function performAction(state, action) {
+  if (state.busy || signedOut) return;
+  const id = state.id;
+  if (action === "reset") {
+    if (!confirm(`Reset detected faults for ${id}?\n\nThis will not fix the underlying fault or resume the printer. A persistent fault may immediately reappear.`)) return;
+  } else if (action === "resume") {
+    if (!state.hasController) return;
+    if (!confirm(`Request printer resume for ${id} (${state.printerId})?\n\nOnly resume after checking that the printer is safe. If a fault persists, the detector may pause it again. Acceptance is not confirmation of physical motion.`)) return;
+  }
+  const endpoints = {
+    acknowledge: "alarms/acknowledge",
+    reset: "faults/reset",
+    resume: "printer/resume",
+  };
+  const labels = {
+    acknowledge: "Acknowledging alarm",
+    reset: "Resetting faults",
+    resume: "Requesting resume",
+  };
+  state.busy = true;
+  renderControls(state);
+  showFeedback(state, `${labels[action]}…`);
+  try {
+    if (!csrfToken) csrfToken = (await requestJSON("/csrf-token")).csrf_token;
+    const result = await requestJSON(urlForMonitor(id, endpoints[action]), {
+      method: "POST", headers: { "X-CSRF-Token": csrfToken },
+    });
+    const text = result.message || result.outcome || "Request completed";
+    showFeedback(state, action === "resume" ? `${text} · Check printer status for confirmation.` : text, "success");
+  } catch (error) {
+    showFeedback(state, error.message, "error");
+  } finally {
+    state.busy = false;
+    await refreshMonitor(state);
+    updateSummary();
+  }
+}
+
+function createMonitor(id, monitorConfig, devices, printers) {
+  const element = byId("monitor-card-template").content.firstElementChild.cloneNode(true);
+  const deviceId = Object.entries(devices).find(([, value]) => value?.monitor_id === id)?.[0] || null;
+  const printerId = monitorConfig?.printer_id || null;
+  const backend = printerId ? (printers[printerId]?.backend || "unknown") : null;
+  const hasController = !!printerId && !["none", "unknown"].includes(backend);
+  const state = {
+    id, element, deviceId, printerId, backend, hasController,
+    live: { device: { data: null, error: null }, faults: { data: null, error: null },
+            alarms: { data: null, error: null }, camera: { data: null, error: null },
+            printer: { data: null, error: null } },
+    busy: false, imageURL: null, imageKey: null, imageError: null,
+  };
+  putText(element, ".monitor-title", id);
+  putText(element, ".device-name", deviceId || "No ESP32-CAM associated");
+  putText(element, ".backend-chip", backend ? `${printerId} · ${backend}` : "MONITOR ONLY");
+  putText(element, ".printer-label", printerId || "No printer associated");
+  element.querySelector(".camera-image").alt = `Latest camera frame from ${id}`;
+  for (const button of element.querySelectorAll("[data-action]")) {
+    button.addEventListener("click", () => performAction(state, button.dataset.action));
+  }
+  monitors.set(id, state);
+  return element;
+}
+
+async function initialize() {
+  byId("refresh-button").addEventListener("click", refreshAll);
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible" && !polling) {
+      clearTimeout(timer);
+      refreshAll();
+    }
+  });
+  window.addEventListener("pagehide", () => {
+    clearTimeout(timer);
+    for (const state of monitors.values()) if (state.imageURL) URL.revokeObjectURL(state.imageURL);
+  });
+  try {
+    const config = (await requestJSON("/api/v1/config")).config;
+    csrfToken = (await requestJSON("/csrf-token")).csrf_token;
+    const ids = Object.keys(config?.monitors || {}).sort();
+    const grid = byId("monitor-grid");
+    grid.replaceChildren();
+    byId("monitor-count").textContent = String(ids.length);
+    for (const id of ids) {
+      grid.appendChild(createMonitor(id, config.monitors[id], config.devices || {}, config.printers || {}));
+    }
+    if (!ids.length) {
+      byId("dashboard-message").textContent = "No monitors registered. Add an ESP32-CAM client from Configuration.";
+      updateSummary();
+      return;
+    }
+    await refreshAll();
+  } catch (error) {
+    byId("dashboard-message").textContent = `Unable to load dashboard: ${error.message}`;
+    byId("dashboard-message").dataset.kind = "error";
+    setBadge(document, "#poll-indicator", "Unavailable", "error");
+  }
+}
+
+initialize();

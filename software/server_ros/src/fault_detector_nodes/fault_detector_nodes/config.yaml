@@ -21,7 +21,7 @@ monitors:
       filament:
         filament_motion_timeout_ms: 15000
     alarms:
-      telegram: false
+      telegram: true
       buzzer: true
       pc: false
   monitor02:
