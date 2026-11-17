@@ -4,6 +4,7 @@ import copy
 import tempfile
 import os
 import stat
+import re
 
 
 class SecretsManager:
@@ -63,6 +64,12 @@ class SecretsManager:
 
             if not isinstance(value, str) or not value.strip():
                 raise ValueError(f"Invalid Telegram credential: {key}")
+
+        if not re.fullmatch(r"[0-9]+:[A-Za-z0-9_-]+", telegram["bot_token"]):
+            raise ValueError("Invalid Telegram bot token format")
+
+        if not re.fullmatch(r"-?[0-9]+", telegram["chat_id"]):
+            raise ValueError("Invalid Telegram chat ID format")
 
     def get_telegram_credentials(self):
         telegram = self.secrets["telegram"]

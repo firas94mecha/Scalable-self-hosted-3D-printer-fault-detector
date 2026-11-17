@@ -56,12 +56,13 @@ class UIManager:
         self.config_yaml_path = os.environ.get("FAULT_DETECTOR_CONFIG_FILE")
         # FAULT_DETECTOR_CONFIG_FILE_TEST #FAULT_DETECTOR_CONFIG_FILE
         self.secrets_yaml_path = os.environ.get("FAULT_DETECTOR_SECRETS_FILE")
+        if not self.secrets_yaml_path:
+            raise RuntimeError("Missing FAULT_DETECTOR_SECRETS_FILE environment variable")
         if self.password_hash is None or len(self.password_hash) == 0:
             raise RuntimeError("missing password hash")
         if self.app.secret_key is None or len(self.app.secret_key) == 0:
             raise RuntimeError("missing secret key")
         if self.config_yaml_path is None or len(self.config_yaml_path) == 0:
-            print(self.config_yaml_path)
             raise RuntimeError("Missing config.yaml")
 
         self.config_manager = ConfigManager(self.config_yaml_path)
@@ -735,6 +736,8 @@ class UIManager:
                 return {"error": "Invalid YAML syntax"}, 500
             except PermissionError:
                 return {"error": "Cannot access Telegram secrets file securely"}, 500
+            except OSError:
+                return {"error": "Failed to access Telegram secrets file"}, 500
 
         @self.app.patch("/api/v1/telegram/credentials")
         @require_login
