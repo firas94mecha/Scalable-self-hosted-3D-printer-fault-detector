@@ -5,9 +5,12 @@ from functools import wraps
 import sys
 import secrets
 from config_manager import ConfigManager
+from secrets_manager import SecretsManager
 import re
 import threading
 import time
+import yaml
+import requests
 
 
 def require_login(func):
@@ -50,20 +53,25 @@ class UIManager:
         self.app.config.update({"SESSION_COOKIE_SECURE": False})
         self.password_hash = os.environ.get("FAULT_DETECTOR_ADMIN_PASSWORD_HASH")
         self.app.secret_key = os.environ.get("FAULT_DETECTOR_WEB_SECRET_KEY")
-        self.config_yaml_path = os.environ.get(
-            "FAULT_DETECTOR_CONFIG_FILE")  # FAULT_DETECTOR_CONFIG_FILE_TEST #FAULT_DETECTOR_CONFIG_FILE
+        self.config_yaml_path = os.environ.get("FAULT_DETECTOR_CONFIG_FILE")
+        # FAULT_DETECTOR_CONFIG_FILE_TEST #FAULT_DETECTOR_CONFIG_FILE
+        self.secrets_yaml_path = os.environ.get("FAULT_DETECTOR_SECRETS_FILE")
+        if not self.secrets_yaml_path:
+            raise RuntimeError("Missing FAULT_DETECTOR_SECRETS_FILE environment variable")
         if self.password_hash is None or len(self.password_hash) == 0:
             raise RuntimeError("missing password hash")
         if self.app.secret_key is None or len(self.app.secret_key) == 0:
             raise RuntimeError("missing secret key")
         if self.config_yaml_path is None or len(self.config_yaml_path) == 0:
-            print(self.config_yaml_path)
             raise RuntimeError("Missing config.yaml")
 
         self.config_manager = ConfigManager(self.config_yaml_path)
-        self.config = {}
+        self.config = dict()
+        self.secrets_manager = SecretsManager(self.secrets_yaml_path)
+        self.secrets = dict()
 
         self.config_lock = threading.Lock()
+        self.secrets_lock = threading.Lock()
 
         self.ros_adapter = None
         self.runtime_config = None
@@ -714,24 +722,331 @@ class UIManager:
                 "message": response.message
             }, http_status
 
+        @self.app.get('/api/v1/telegram/credentials')
+        @require_login
+        def get_telegram_credentials_status():
+            try:
+                self.secrets_manager.load()
+                return {"configured": True}, 200
+            except FileNotFoundError:
+                return {"configured": False}, 200
+            except ValueError:
+                return {"error": "Invalid Telegram credentials configuration"}, 500
+            except yaml.YAMLError:
+                return {"error": "Invalid YAML syntax"}, 500
+            except PermissionError:
+                return {"error": "Cannot access Telegram secrets file securely"}, 500
+            except OSError:
+                return {"error": "Failed to access Telegram secrets file"}, 500
+
+        @self.app.patch("/api/v1/telegram/credentials")
+        @require_login
+        @require_csrf
+        def update_telegram_credentials():
+            data = request.get_json(silent=True)
+
+            if not isinstance(data, dict):
+                return {"error": "Request body must be a JSON object"}, 400
+
+            allowed_fields = {"bot_token", "chat_id"}
+
+            if set(data) - allowed_fields:
+                return {"error": "Unsupported credential fields"}, 400
+
+            if not data:
+                return {"error": "At least one credential field is required"}, 400
+
+            for field, value in data.items():
+                if not isinstance(value, str):
+                    return {"error": f"{field} must be a string"}, 400
+
+                if value and value != value.strip():
+                    return {"error": f"{field} contains surrounding or invalid whitespace"}, 400
+
+            with self.secrets_lock:
+                try:
+                    try:
+                        existing = self.secrets_manager.load()
+
+                    except FileNotFoundError:
+                        if not self.secrets_manager.config_path.parent.is_dir():
+                            return {"error": "Secrets directory does not exist"}, 500
+
+                        existing = {"token": "", "chat_id": ""}
+
+                    # Empty or omitted fields preserve the saved credentials.
+                    bot_token = data.get("bot_token") or existing["token"]
+                    chat_id = data.get("chat_id") or existing["chat_id"]
+
+                    if not bot_token or not chat_id:
+                        return {
+                            "error": "Both bot token and chat ID are required for initial setup"
+                        }, 400
+
+                    updated_secrets = {
+                        "telegram": {
+                            "bot_token": bot_token,
+                            "chat_id": chat_id
+                        }
+                    }
+
+                    # Reuse the existing validation logic.
+                    try:
+                        self.secrets_manager.validate(updated_secrets)
+                    except ValueError:
+                        return {"error": "Invalid Telegram credentials"}, 400
+
+                    changed = (
+                            bot_token != existing["token"]
+                            or chat_id != existing["chat_id"]
+                    )
+
+                    if changed:
+                        self.secrets_manager.save(updated_secrets)
+
+                    return {
+                        "status": "updated" if changed else "unchanged",
+                        "restart_required": changed
+                    }, 200
+
+                except PermissionError:
+                    return {"error": "Cannot access Telegram secrets file securely"}, 500
+
+                except (ValueError, yaml.YAMLError):
+                    return {"error": "Existing Telegram secrets configuration is invalid"}, 500
+
+                except OSError:
+                    return {"error": "Failed to access or save Telegram credentials"}, 500
+
+        @self.app.post("/api/v1/telegram/test")
+        @require_login
+        @require_csrf
+        def send_telegram_test():
+            # Load saved credentials.
+            try:
+                with self.secrets_lock:
+                    credentials = self.secrets_manager.load()
+
+            except FileNotFoundError:
+                return {"error": "Telegram credentials are not configured"}, 409
+
+            except (PermissionError, ValueError, yaml.YAMLError, OSError):
+                return {"error": "Cannot read Telegram credentials securely"}, 500
+
+            token = credentials["token"]
+            chat_id = credentials["chat_id"]
+
+            url = f"https://api.telegram.org/bot{token}/sendMessage"
+
+            payload = {
+                "chat_id": chat_id,
+                "text": "✅ 3D Fault Detector — Telegram test notification."
+            }
+
+            try:
+                response = requests.post(
+                    url,
+                    json=payload,
+                    timeout=(3, 5)
+                )
+
+            except requests.exceptions.Timeout:
+                return {"error": "Telegram request timed out"}, 504
+
+            except requests.exceptions.ConnectionError:
+                return {"error": "Cannot connect to Telegram"}, 503
+
+            except requests.exceptions.RequestException:
+                return {"error": "Telegram request failed"}, 502
+
+            # Check Telegram's HTTP response.
+            if response.status_code in (401, 404):
+                return {"error": "Telegram rejected the bot token"}, 422
+
+            if response.status_code == 400:
+                return {
+                    "error": "Telegram rejected the request. Check the chat ID and start the bot first."
+                }, 422
+
+            if response.status_code == 403:
+                return {
+                    "error": "The Telegram bot cannot send messages to this chat."
+                }, 422
+
+            if response.status_code == 429:
+                return {"error": "Telegram rate limit reached. Try again later."}, 503
+
+            if response.status_code != 200:
+                return {"error": "Telegram service returned an error"}, 502
+
+            # HTTP 200 alone is insufficient: verify Telegram's JSON result.
+            try:
+                result = response.json()
+            except ValueError:
+                return {"error": "Invalid response from Telegram"}, 502
+
+            if not isinstance(result, dict) or result.get("ok") is not True:
+                return {"error": "Telegram did not confirm the notification"}, 502
+
+            return {
+                "status": "sent",
+                "message": "Telegram accepted the test notification"
+            }, 200
+
 
 if __name__ == "__main__":
     web_ui_manager = UIManager()
     if "--test" in sys.argv:
-        from getpass import getpass
+
+        # ==========================================
+        # TEST — TELEGRAM TEST NOTIFICATION
+        # ==========================================
+
+        from tempfile import TemporaryDirectory
+        from pathlib import Path
+        from unittest.mock import Mock, patch
+        from contextlib import nullcontext
+        import stat
 
         client = web_ui_manager.app.test_client()
+        endpoint = "/api/v1/telegram/test"
 
-        token = client.get("/csrf-token").json["csrf_token"]
-        csrf_headers = {"X-CSRF-Token": token}
-        response = client.get("/login")
-        assert response.status_code == 200
-        assert response.content_type.startswith("text/html")
+        csrf_token = client.get("/csrf-token").json["csrf_token"]
+        headers = {"X-CSRF-Token": csrf_token}
 
-        # response = client.post("/login",
-        #                        json={"password": getpass("Admin password: ")},
-        #                        headers=csrf_headers)
-        # assert response.status_code == 200
+        with TemporaryDirectory() as temp_dir:
+            secrets_path = Path(temp_dir) / "secrets.yaml"
+
+            fake_token = "123456:FAKE_TEST_TOKEN"
+            fake_chat_id = "987654321"
+
+            secrets_path.write_text(
+                "telegram:\n"
+                f'  bot_token: "{fake_token}"\n'
+                f'  chat_id: "{fake_chat_id}"\n',
+                encoding="utf-8"
+            )
+            secrets_path.chmod(0o600)
+
+            original_manager = web_ui_manager.secrets_manager
+            web_ui_manager.secrets_manager = SecretsManager(str(secrets_path))
+
+            permission_context = (
+                patch.object(stat, "S_IMODE", return_value=0o600)
+                if os.name == "nt"
+                else nullcontext()
+            )
+
+            try:
+                with permission_context:
+
+                    # TEST 1 — Authentication
+                    with patch.object(requests, "post") as mock_post:
+                        response = client.post(endpoint, headers=headers)
+                        assert response.status_code == 401, response.json
+                        mock_post.assert_not_called()
+
+                    print("TEST 1 PASSED — Authentication required")
+
+                    # Simulate authenticated administrator
+                    with client.session_transaction() as sess:
+                        sess["admin_logged_in"] = True
+
+                    # TEST 2 — CSRF
+                    with patch.object(requests, "post") as mock_post:
+                        response = client.post(endpoint)
+                        assert response.status_code == 403, response.json
+                        mock_post.assert_not_called()
+
+                    print("TEST 2 PASSED — CSRF protection")
+
+                    # TEST 3 — Successful Telegram notification
+                    mock_response = Mock()
+                    mock_response.status_code = 200
+                    mock_response.json.return_value = {"ok": True}
+
+                    with patch.object(requests, "post", return_value=mock_response) as mock_post:
+                        response = client.post(endpoint, headers=headers)
+
+                        assert response.status_code == 200, response.json
+                        assert response.json["status"] == "sent"
+                        mock_post.assert_called_once()
+
+                        sent_payload = mock_post.call_args.kwargs["json"]
+                        assert sent_payload["chat_id"] == fake_chat_id
+                        assert "test notification" in sent_payload["text"]
+
+                    print("TEST 3 PASSED — Test notification sent")
+
+                    # TEST 4 — Invalid bot token
+                    mock_response.status_code = 401
+
+                    with patch.object(requests, "post", return_value=mock_response):
+                        response = client.post(endpoint, headers=headers)
+                        assert response.status_code == 422, response.json
+
+                    print("TEST 4 PASSED — Invalid bot token handled")
+
+                    # TEST 5 — Invalid chat ID
+                    mock_response.status_code = 400
+
+                    with patch.object(requests, "post", return_value=mock_response):
+                        response = client.post(endpoint, headers=headers)
+                        assert response.status_code == 422, response.json
+
+                    print("TEST 5 PASSED — Invalid chat ID handled")
+
+                    # TEST 6 — Network timeout
+                    with patch.object(
+                            requests,
+                            "post",
+                            side_effect=requests.exceptions.Timeout(
+                                f"https://api.telegram.org/bot{fake_token}/sendMessage"
+                            )
+                    ):
+                        response = client.post(endpoint, headers=headers)
+                        assert response.status_code == 504, response.json
+                        assert fake_token not in response.get_data(as_text=True)
+
+                    print("TEST 6 PASSED — Timeout handled without leaking token")
+
+                    # TEST 7 — Network connection failure
+                    with patch.object(
+                            requests,
+                            "post",
+                            side_effect=requests.exceptions.ConnectionError("Offline")
+                    ):
+                        response = client.post(endpoint, headers=headers)
+                        assert response.status_code == 503, response.json
+
+                    print("TEST 7 PASSED — Network failure handled")
+
+                    # TEST 8 — Invalid Telegram JSON
+                    mock_response.status_code = 200
+                    mock_response.json.side_effect = ValueError("Invalid JSON")
+
+                    with patch.object(requests, "post", return_value=mock_response):
+                        response = client.post(endpoint, headers=headers)
+                        assert response.status_code == 502, response.json
+
+                    print("TEST 8 PASSED — Invalid Telegram response handled")
+
+                    # TEST 9 — Missing credentials
+                    secrets_path.unlink()
+
+                    with patch.object(requests, "post") as mock_post:
+                        response = client.post(endpoint, headers=headers)
+                        assert response.status_code == 409, response.json
+                        mock_post.assert_not_called()
+
+                    print("TEST 9 PASSED — Missing credentials handled")
+
+                    print("\nALL TELEGRAM TEST NOTIFICATION TESTS PASSED!")
+
+            finally:
+                web_ui_manager.secrets_manager = original_manager
+
+
 
     else:
         import rclpy

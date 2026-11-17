@@ -56,3 +56,20 @@
   .config-page .page-shell { padding: 20px 14px 40px; }
   .config-page .panel { padding: 20px; }
 }
+
+/* Telegram credentials panel uses the existing form, input and feedback styles. */
+.config-page .telegram-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.config-page .telegram-actions button { margin-top: 13px; }
+.config-page #telegram-test-button { background: #475569; }
+.config-page #telegram-test-button:hover:not(:disabled) { background: #334155; }
+.config-page .telegram-restart-hint {
+  margin: 5px 0 0;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.55;
+}
