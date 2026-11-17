@@ -153,6 +153,52 @@
           <p id="detection-message" class="feedback" role="status" aria-live="polite"></p>
         </form>
       </section>
+
+      <!-- Global Telegram credentials (not tied to a specific monitor). -->
+      <section class="panel panel-wide" aria-labelledby="telegram-title">
+        <div class="panel-heading">
+          <span class="step-number">06</span>
+          <div>
+            <h2 id="telegram-title">Telegram Credentials</h2>
+            <p>Configure the bot used for Telegram fault notifications.</p>
+          </div>
+        </div>
+
+        <p id="telegram-status" class="feedback" role="status" aria-live="polite">
+          Checking Telegram credentials…
+        </p>
+
+        <form id="telegram-credentials-form" autocomplete="off">
+          <div class="field-grid">
+            <div>
+              <label for="telegram-bot-token">Bot token</label>
+              <input id="telegram-bot-token" name="bot_token" type="password"
+                     autocomplete="new-password" autocapitalize="off" spellcheck="false"
+                     placeholder="Enter a new bot token">
+              <small>Leave blank to keep the existing bot token. Saved tokens are never shown.</small>
+            </div>
+            <div>
+              <label for="telegram-chat-id">Chat ID</label>
+              <input id="telegram-chat-id" name="chat_id" type="text"
+                     autocomplete="off" autocapitalize="off" spellcheck="false"
+                     placeholder="Enter a chat ID">
+              <small>Leave blank to keep the existing chat ID.</small>
+            </div>
+          </div>
+
+          <div class="telegram-actions">
+            <button id="telegram-save-button" type="submit">Save Credentials</button>
+            <button id="telegram-test-button" type="button" disabled>Send Test Notification</button>
+          </div>
+
+          <small>Test notifications use saved credentials. Save changes before testing.</small>
+          <p id="telegram-message" class="feedback" role="status" aria-live="polite"></p>
+          <p class="telegram-restart-hint">
+            After changing credentials, restart the ROS AlarmManager to use them for fault notifications.
+            Sending a test does not restart the AlarmManager.
+          </p>
+        </form>
+      </section>
     </main>
   </div>
 </body>

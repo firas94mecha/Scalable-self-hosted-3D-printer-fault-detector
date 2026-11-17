@@ -5,6 +5,7 @@ import tempfile
 import os
 import stat
 
+
 class SecretsManager:
     def __init__(self, secrets_path: str):
         self.config_path = Path(secrets_path)
@@ -20,33 +21,34 @@ class SecretsManager:
                 )
             data = yaml.safe_load(file)
             self.validate(data)
-            
+
             self.secrets = copy.deepcopy(data)
 
         return self.get_telegram_credentials()
-        
 
     def save(self, secrets):
         self.validate(secrets)
         yaml_text = yaml.safe_dump(secrets, sort_keys=False)
-        temp_path=None
+        temp_path = None
         try:
-            with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", suffix=".tmp", delete=False, dir=self.config_path.parent) as file:
+            with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", suffix=".tmp", delete=False,
+                                             dir=self.config_path.parent) as file:
                 temp_path = Path(file.name)
                 file.write(yaml_text)
                 file.flush()
                 os.fsync(file.fileno())
             os.replace(temp_path, self.config_path)
-            self.secrets= copy.deepcopy(secrets)
-            directory_fd = os.open(self.config_path.parent,os.O_RDONLY | os.O_DIRECTORY)
-            try:
-                os.fsync(directory_fd)
-            finally:
-                os.close(directory_fd)
+            self.secrets = copy.deepcopy(secrets)
+            if os.name == "posix":
+                directory_fd = os.open(self.config_path.parent, os.O_RDONLY | os.O_DIRECTORY)
+                try:
+                    os.fsync(directory_fd)
+                finally:
+                    os.close(directory_fd)
         finally:
             if temp_path is not None:
                 temp_path.unlink(missing_ok=True)
-        
+
     def validate(self, secrets):
         if not isinstance(secrets, dict):
             raise ValueError("Invalid secrets configuration")
@@ -60,8 +62,8 @@ class SecretsManager:
             value = telegram.get(key)
 
             if not isinstance(value, str) or not value.strip():
-                raise ValueError(f"Invalid Telegram credential: {key}")   
-            
+                raise ValueError(f"Invalid Telegram credential: {key}")
+
     def get_telegram_credentials(self):
         telegram = self.secrets["telegram"]
 

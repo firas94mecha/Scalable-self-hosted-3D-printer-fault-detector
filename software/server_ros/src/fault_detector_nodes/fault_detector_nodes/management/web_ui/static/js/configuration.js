@@ -5,6 +5,7 @@
 
 let currentConfig = null;
 let csrfToken = null;
+let telegramConfigured = false;
 
 const $ = (id) => document.getElementById(id);
 
@@ -112,6 +113,92 @@ async function refreshConfig() {
   const result = await api("/api/v1/config");
   currentConfig = result.config;
   renderConfig();
+}
+
+// Load status without receiving the bot token or chat ID.
+async function refreshTelegramStatus() {
+  try {
+    const result = await api("/api/v1/telegram/credentials");
+    telegramConfigured = result.configured === true;
+
+    message(
+      "telegram-status",
+      telegramConfigured
+        ? "Telegram credentials are configured."
+        : "Telegram credentials are not configured.",
+      telegramConfigured ? "success" : "info"
+    );
+  } catch (error) {
+    telegramConfigured = false;
+    message("telegram-status", `Cannot check Telegram credentials: ${error.message}`, "error");
+  }
+
+  $("telegram-test-button").disabled = !telegramConfigured;
+}
+
+// Empty fields mean: keep the currently saved credential.
+async function saveTelegramCredentials(event) {
+  event.preventDefault();
+
+  const saveButton = $("telegram-save-button");
+  const testButton = $("telegram-test-button");
+  const tokenInput = $("telegram-bot-token");
+  const chatInput = $("telegram-chat-id");
+
+  saveButton.disabled = true;
+  testButton.disabled = true;
+  message("telegram-message", "Saving credentials…");
+
+  try {
+    const result = await api("/api/v1/telegram/credentials", {
+      method: "PATCH",
+      body: JSON.stringify({
+        bot_token: tokenInput.value,
+        chat_id: chatInput.value,
+      }),
+    });
+
+    // Clear submitted credentials after a successful save.
+    tokenInput.value = "";
+    chatInput.value = "";
+    await refreshTelegramStatus();
+
+    const detail = result.status === "unchanged"
+      ? "No credential changes needed."
+      : "Telegram credentials saved successfully.";
+    const restart = result.restart_required
+      ? " Restart the ROS AlarmManager to apply the new credentials to fault notifications."
+      : "";
+    message("telegram-message", detail + restart, "success");
+  } catch (error) {
+    message("telegram-message", error.message, "error");
+  } finally {
+    saveButton.disabled = false;
+    testButton.disabled = !telegramConfigured;
+  }
+}
+
+// Do not create another TelegramAlarm: this endpoint sends one direct test message.
+async function sendTelegramTest() {
+  const testButton = $("telegram-test-button");
+  const saveButton = $("telegram-save-button");
+  testButton.disabled = true;
+  saveButton.disabled = true;
+  message("telegram-message", "Sending test notification…");
+
+  try {
+    // The existing api() helper attaches CSRF for requests that include a body.
+    const result = await api("/api/v1/telegram/test", {
+      method: "POST",
+      body: JSON.stringify({}),
+    });
+    message("telegram-message", result.message || "Telegram accepted the test notification.", "success");
+  } catch (error) {
+    message("telegram-message", error.message, "error");
+  } finally {
+    testButton.disabled = !telegramConfigured;
+    saveButton.disabled = false;
+  }
 }
 
 async function sendForm(form, feedbackId, path, method, body, description) {
@@ -226,6 +313,9 @@ function installHandlers() {
     );
   });
 
+  $("telegram-credentials-form").addEventListener("submit", saveTelegramCredentials);
+  $("telegram-test-button").addEventListener("click", sendTelegramTest);
+
   updateMarlinVisibility();
 }
 
@@ -234,9 +324,16 @@ async function initialize() {
   try {
     const response = await api("/csrf-token");
     csrfToken = response.csrf_token;
-    await refreshConfig();
+    try {
+      await refreshConfig();
+    } catch (error) {
+      message("page-message", error.message, "error");
+    }
+    // Check Telegram status even when loading the other configuration fails.
+    await refreshTelegramStatus();
   } catch (error) {
     message("page-message", error.message, "error");
+    message("telegram-status", "Could not initialize the configuration page.", "error");
   }
 }
 
