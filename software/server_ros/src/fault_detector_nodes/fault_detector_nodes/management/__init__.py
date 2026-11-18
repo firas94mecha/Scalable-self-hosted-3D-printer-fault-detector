@@ -5,3 +5,4 @@ from .marlin_controller import MarlinController
 from .config_manager import ConfigManager
 from .secrets_manager import SecretsManager
 from .dashboard_ros_adapter import DashboardROSAdapter
+from .device_credential_manager import DeviceCredentialManager

@@ -12,6 +12,7 @@ from fault_detector_nodes.management import ConfigManager
 def launch_setup(context, *args, **kwargs):
     config_path = LaunchConfiguration("config_file").perform(context)
     secrets_path = LaunchConfiguration("secrets_file").perform(context)
+    credentials_path = LaunchConfiguration("device_credentials_file").perform(context)
     config_manager = ConfigManager(config_path)
     config = config_manager.load()
 
@@ -37,6 +38,7 @@ def launch_setup(context, *args, **kwargs):
                 "device_registry": ParameterValue(registry_json, value_type=str),
                 "host": config["server"]["receiver"]["host"],
                 "port": config["server"]["receiver"]["port"],
+                "device_credentials_file": credentials_path
             }]
         )
     )
@@ -112,7 +114,7 @@ def generate_launch_description():
 
     config_file = config_dir / "config.yaml"
     secrets_file = config_dir / "secrets.yaml"
-
+    credentials_file = config_dir / "device_credentials.json"
     return LaunchDescription([
         DeclareLaunchArgument(
             "config_file",
@@ -123,6 +125,11 @@ def generate_launch_description():
             "secrets_file",
             default_value=str(secrets_file),
             description="Path to protected secrets.yaml"
+        ),
+        DeclareLaunchArgument(
+            "device_credentials_file",
+            default_value=str(credentials_file),
+            description="Path to device credentials.json"
         ),
         OpaqueFunction(function=launch_setup),
     ])

@@ -232,110 +232,6 @@ String generateBootId(){
   return String(id);
 }
 
-void setupCamera(){
-  
-  camera_config_t config; 
-
-  // The ESP32 camera driver uses the LEDC hardware peripheral to generate the camera’s external clock, called XCLK. 
-  // The camera_config_t structure explicitly identifies the LEDC timer and channel used for this clock.
-  config.ledc_channel = LEDC_CHANNEL_0;
-  config.ledc_timer = LEDC_TIMER_0;
-
-  // The camera sends each pixel over an 8-bit parallel bus
-  config.pin_d0 = Y2_GPIO_NUM;
-  config.pin_d1 = Y3_GPIO_NUM;
-  config.pin_d2 = Y4_GPIO_NUM;
-  config.pin_d3 = Y5_GPIO_NUM;
-  config.pin_d4 = Y6_GPIO_NUM;
-  config.pin_d5 = Y7_GPIO_NUM;
-  config.pin_d6 = Y8_GPIO_NUM;
-  config.pin_d7 = Y9_GPIO_NUM;
-
-  config.pin_xclk = XCLK_GPIO_NUM;
-  config.xclk_freq_hz = 20000000; // The ESP32 generates a 20 MHz clock on GPIO 0. 
-  //The camera sensor requires this clock to operate.
-
-  config.pin_pclk = PCLK_GPIO_NUM; // The camera generates the pixel clock. 
-  //The ESP32 uses its transitions to know when each byte of image data is available.
-  
-  config.pin_vsync = VSYNC_GPIO_NUM; // VSYNC indicates frame boundaries—conceptually, 
-  // where one complete image begins or ends.
-
-  config.pin_href = HREF_GPIO_NUM; // HREF indicates when the data bus contains valid pixels for a row of the image.
-  /*
-    VSYNC → new frame
-    HREF  → valid image row
-    PCLK  → sample next pixel byte
-    D0–D7 → pixel data
-  */
-
-  config.pin_sccb_sda = SIOD_GPIO_NUM;
-  config.pin_sccb_scl = SIOC_GPIO_NUM;
-  /*
-    SCCB is the camera-control bus used to configure sensor registers. 
-    It is similar in purpose and behavior to I²C.
-    The image itself does not travel over SCCB. SCCB is used for control operations such as:
-    Detecting the sensor; Selecting resolution; Setting JPEG mode; Brightness; Exposure; Gain; White balance
-  */
-
-  config.pin_pwdn = PWDN_GPIO_NUM;
-
-  config.pin_reset = RESET_GPIO_NUM; // The reset member is disabled 
-  // because the board does not use a separately controlled reset line.
-
-
-  config.frame_size = FRAMESIZE_XGA; // for the bad ESP use  FRAMESIZE_VGA , for he good use FRAMESIZE_XGA
-  //FRAMESIZE_UXGA 1600×1200
-  // FRAMESIZE_SXGA 1280×1024 
-  // FRAMESIZE_XGA 1024×768
-  // FRAMESIZE_SVGA 800×600
-  // FRAMESIZE_VGA 640× 480
-  // FRAMESIZE_HVGA 480×320 
-  // FRAMESIZE_QVGA 320×240 
-  // FRAMESIZE_QQVGA 160×120 
-
-  config.pixel_format = PIXFORMAT_JPEG;  // for streaming
-  //config.pixel_format = PIXFORMAT_RGB565; // for face detection/recognition
-
-  config.grab_mode = CAMERA_GRAB_WHEN_EMPTY;
-  /*
-    CAMERA_GRAB_WHEN_EMPTY
-    Fill an empty buffer
-    Wait until it is returned
-    Fill it again
-
-    CAMERA_GRAB_LATEST
-    Camera captures continuously
-    Queue contains recent frames
-    Application retrieves a recent frame
-
-    This is useful for video streaming 
-    because the application usually prefers the newest image rather than an older queued frame. 
-    The official camera header defines these two behaviors.
-  */
-
-  config.fb_location = CAMERA_FB_IN_PSRAM;//for good ESP CAMERA_FB_IN_PSRAM; for bad ESP CAMERA_FB_IN_DRAM
-  // The AI-Thinker module normally has external PSRAM, 
-  //which provides substantially more storage for images than internal ESP32 RAM.
-
-  config.jpeg_quality = 12; // The camera library uses values from 0 to 63, 
-  // where: A lower number means higher JPEG quality.
-  // The camera library supports: CAMERA_FB_IN_PSRAM, CAMERA_FB_IN_DRAM
-
-  config.fb_count = 1; // A frame buffer is memory where one captured image is stored.
-
-// camera init
-  esp_err_t err = esp_camera_init(&config);
-  if (err != ESP_OK) {
-    Serial.printf("Camera init failed with error 0x%x", err);
-    return;
-  }
-
-  Serial.println("Camera initialized successfully!");
-  sensor_t *s = esp_camera_sensor_get(); // This returns a pointer to a sensor-control structure.
-  // initial sensors are flipped vertically and colors are a bit saturated
-}
-
 void setupHTTP(const String& url){
   http.begin(networkClient, url);
   http.setReuse(true);
@@ -580,6 +476,111 @@ const char* tangleStateToProtocol(TangleSensorState state){
 void IRAM_ATTR resetAlarm(){
   alarmAcknowledged = true;
 }
+
+void setupCamera(){
+  
+  camera_config_t config; 
+
+  // The ESP32 camera driver uses the LEDC hardware peripheral to generate the camera’s external clock, called XCLK. 
+  // The camera_config_t structure explicitly identifies the LEDC timer and channel used for this clock.
+  config.ledc_channel = LEDC_CHANNEL_0;
+  config.ledc_timer = LEDC_TIMER_0;
+
+  // The camera sends each pixel over an 8-bit parallel bus
+  config.pin_d0 = Y2_GPIO_NUM;
+  config.pin_d1 = Y3_GPIO_NUM;
+  config.pin_d2 = Y4_GPIO_NUM;
+  config.pin_d3 = Y5_GPIO_NUM;
+  config.pin_d4 = Y6_GPIO_NUM;
+  config.pin_d5 = Y7_GPIO_NUM;
+  config.pin_d6 = Y8_GPIO_NUM;
+  config.pin_d7 = Y9_GPIO_NUM;
+
+  config.pin_xclk = XCLK_GPIO_NUM;
+  config.xclk_freq_hz = 20000000; // The ESP32 generates a 20 MHz clock on GPIO 0. 
+  //The camera sensor requires this clock to operate.
+
+  config.pin_pclk = PCLK_GPIO_NUM; // The camera generates the pixel clock. 
+  //The ESP32 uses its transitions to know when each byte of image data is available.
+  
+  config.pin_vsync = VSYNC_GPIO_NUM; // VSYNC indicates frame boundaries—conceptually, 
+  // where one complete image begins or ends.
+
+  config.pin_href = HREF_GPIO_NUM; // HREF indicates when the data bus contains valid pixels for a row of the image.
+  /*
+    VSYNC → new frame
+    HREF  → valid image row
+    PCLK  → sample next pixel byte
+    D0–D7 → pixel data
+  */
+
+  config.pin_sccb_sda = SIOD_GPIO_NUM;
+  config.pin_sccb_scl = SIOC_GPIO_NUM;
+  /*
+    SCCB is the camera-control bus used to configure sensor registers. 
+    It is similar in purpose and behavior to I²C.
+    The image itself does not travel over SCCB. SCCB is used for control operations such as:
+    Detecting the sensor; Selecting resolution; Setting JPEG mode; Brightness; Exposure; Gain; White balance
+  */
+
+  config.pin_pwdn = PWDN_GPIO_NUM;
+
+  config.pin_reset = RESET_GPIO_NUM; // The reset member is disabled 
+  // because the board does not use a separately controlled reset line.
+
+
+  config.frame_size = FRAMESIZE_VGA; // for the bad ESP use  FRAMESIZE_VGA , for he good use FRAMESIZE_XGA
+  //FRAMESIZE_UXGA 1600×1200
+  // FRAMESIZE_SXGA 1280×1024 
+  // FRAMESIZE_XGA 1024×768
+  // FRAMESIZE_SVGA 800×600
+  // FRAMESIZE_VGA 640× 480
+  // FRAMESIZE_HVGA 480×320 
+  // FRAMESIZE_QVGA 320×240 
+  // FRAMESIZE_QQVGA 160×120 
+
+  config.pixel_format = PIXFORMAT_JPEG;  // for streaming
+  //config.pixel_format = PIXFORMAT_RGB565; // for face detection/recognition
+
+  config.grab_mode = CAMERA_GRAB_WHEN_EMPTY;
+  /*
+    CAMERA_GRAB_WHEN_EMPTY
+    Fill an empty buffer
+    Wait until it is returned
+    Fill it again
+
+    CAMERA_GRAB_LATEST
+    Camera captures continuously
+    Queue contains recent frames
+    Application retrieves a recent frame
+
+    This is useful for video streaming 
+    because the application usually prefers the newest image rather than an older queued frame. 
+    The official camera header defines these two behaviors.
+  */
+
+  config.fb_location = CAMERA_FB_IN_DRAM;//for good ESP CAMERA_FB_IN_PSRAM; for bad ESP CAMERA_FB_IN_DRAM
+  // The AI-Thinker module normally has external PSRAM, 
+  //which provides substantially more storage for images than internal ESP32 RAM.
+
+  config.jpeg_quality = 12; // The camera library uses values from 0 to 63, 
+  // where: A lower number means higher JPEG quality.
+  // The camera library supports: CAMERA_FB_IN_PSRAM, CAMERA_FB_IN_DRAM
+
+  config.fb_count = 1; // A frame buffer is memory where one captured image is stored.
+
+// camera init
+  esp_err_t err = esp_camera_init(&config);
+  if (err != ESP_OK) {
+    Serial.printf("Camera init failed with error 0x%x", err);
+    return;
+  }
+
+  Serial.println("Camera initialized successfully!");
+  sensor_t *s = esp_camera_sensor_get(); // This returns a pointer to a sensor-control structure.
+  // initial sensors are flipped vertically and colors are a bit saturated
+}
+
 bool sendFullData(
     const FilamentSensorStatus& status,
     const camera_fb_t* frame,
@@ -593,6 +594,7 @@ bool sendFullData(
     // Request-specific headers.
     http.addHeader("Content-Type", "image/jpeg");
     http.addHeader("X-Device-ID", deviceConfig.device_id);
+    http.addHeader("X-Authorization", "Bearer " + deviceConfig.auth_token);
     http.addHeader("X-Boot-ID", bootId);
     http.addHeader("X-Frame-ID", String(frameId));
     http.addHeader("X-Capture-Uptime-Ms", String(capture_up_time_Ms));
@@ -608,15 +610,47 @@ bool sendFullData(
 
 
     if (httpCode <= 0) {
+      Serial.print("HTTP transport error: ");
+      Serial.println(http.errorToString(httpCode));
 
-        Serial.print("HTTP transport error: ");
-        Serial.println(http.errorToString(httpCode));
+      http.end();
+      delay(100);
+      setupHTTP(url);
 
-        http.end();
-        delay(100);
-        setupHTTP(url);
+      return false;
+    }
 
-        return false;
+    if (httpCode == 401) {
+      Serial.print("Authentication failed: ");
+      Serial.println(http.errorToString(httpCode));
+
+      http.end();
+      delay(100);
+      setupHTTP(url);
+
+      return false;
+    }
+
+    if (httpCode == 503) {
+      Serial.print("Authentication service temporarily unavailable: ");
+      Serial.println(http.errorToString(httpCode));
+
+      http.end();
+      delay(100);
+      setupHTTP(url);
+
+      return false;
+    }
+
+    if (httpCode != 200) {
+      Serial.print("Unexpected HTTP code: ");
+      Serial.println(http.errorToString(httpCode));
+
+      http.end();
+      delay(100);
+      setupHTTP(url);
+
+      return false;
     }
     String buzzerCommand = http.header("X-Buzzer");
 

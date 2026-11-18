@@ -25,6 +25,7 @@
     <div class="notice" role="note">
       <strong>Saved configuration is not applied live.</strong>
       Restart the ROS 2 system after changing devices, printer associations, or monitoring settings.
+      Credential changes for already registered devices are applied immediately.
     </div>
     <p id="page-message" class="feedback" role="status" aria-live="polite">Loading configuration…</p>
 
@@ -199,6 +200,48 @@
           </p>
         </form>
       </section>
+      <!-- Device-first credential lifecycle: token is never retrievable after creation. -->
+      <section class="panel panel-wide" aria-labelledby="credential-title">
+        <div class="panel-heading">
+          <span class="step-number">07</span>
+          <div>
+            <h2 id="credential-title">ESP32-CAM device security</h2>
+            <p>Issue, rotate or revoke a device's authentication token. Each camera has its own token.</p>
+          </div>
+        </div>
+        <label for="security-device" class="security-label">Registered device</label>
+        <select id="security-device" aria-describedby="security-hint"></select>
+        <p id="security-hint" class="telegram-restart-hint">
+          Register the device above before issuing a token. Newly registered devices still need a
+          ROS receiver restart to join its device registry; credential changes for existing devices take effect immediately.
+        </p>
+        <p id="credential-status" class="feedback" role="status" aria-live="polite">
+          Select a registered device to check its credential status.
+        </p>
+        <div class="security-actions">
+          <button id="credential-issue" type="button" disabled>Issue token</button>
+          <button id="credential-rotate" type="button" disabled>Rotate token</button>
+          <button id="credential-revoke" type="button" class="danger-button" disabled>Revoke token</button>
+        </div>
+        <p id="credential-message" class="feedback" role="status" aria-live="polite"></p>
+
+        <div id="credential-reveal" class="credential-reveal" hidden>
+          <h3>New token — shown only once</h3>
+          <p>Copy it now, then provision this device over serial using <code>SET TOKEN &lt;token&gt;</code> and <code>SAVE</code>. Restart the ESP32-CAM.</p>
+          <label for="credential-new-token">Device token</label>
+          <input id="credential-new-token" type="text" readonly autocomplete="off"
+                 spellcheck="false" aria-describedby="credential-once-note">
+          <p id="credential-once-note" class="telegram-restart-hint">
+            The server stores only its hash. Closing this panel or refreshing the page discards this copy.
+          </p>
+          <div class="security-actions">
+            <button id="credential-copy" type="button">Copy token</button>
+            <button id="credential-dismiss" type="button" class="secondary-button">I've saved it — hide token</button>
+          </div>
+          <p id="credential-copy-message" class="feedback" role="status" aria-live="polite"></p>
+        </div>
+      </section>
+
     </main>
   </div>
 </body>

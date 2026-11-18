@@ -59,8 +59,12 @@ class HTTPReceiver:
     JPEG_END = b"\xFF\xD9"
     IDENTIFIER_PATTERN = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
 
-    def __init__(self, registry, on_frame_received_callback=None):
+    def __init__(self, registry, on_frame_received_callback=None, credential_manager=None):
         validate_registry(registry)
+        if credential_manager is None:
+            raise ValueError("Device credential manager is required")
+
+        self.credential_manager = credential_manager
         self.device_to_monitor = registry
         self.on_frame_received_callback = on_frame_received_callback
 
@@ -84,6 +88,66 @@ class HTTPReceiver:
         @self.app.post(self.FRAME_ENDPOINT)  
         # The decorator means: When the server receives POST /api/v1/frames, call receive_frame().
         def receive_frame():
+
+            # read header values
+            device_id = request.headers.get("X-Device-ID")
+
+            if not self.IDENTIFIER_PATTERN.fullmatch(device_id):
+                return {
+                    "status": "error",
+                    "error": "invalid_device_id",
+                }, 422
+
+            if device_id not in self.device_to_monitor:
+                return {
+                    "status": "rejected",
+                    "error": "unauthorized device",
+                }, 401
+            
+            authorization = request.headers.get("X-Authorization")
+
+            if authorization is None or len(authorization) == 0:
+                return{
+                    "status": "error",
+                    "error": "invalid authorization header",
+                }, 401
+            
+            parts = authorization.split(maxsplit=1)
+            if len(parts) < 2:
+                return{
+                    "status": "error",
+                    "error": "invalid authorization header (missing authorization parts)",
+                }, 401
+            scheme = parts[0]
+            token = parts[1]
+            if scheme != "Bearer":
+                return{
+                    "status": "error",
+                    "error": "invalid authorization scheme",
+                }, 401
+
+            if not token.strip():
+                return{
+                    "status": "error",
+                    "error": "invalid authorization token",
+                }, 401
+
+            try:
+                certified = self.credential_manager.authenticate(device_id, token)
+
+            except (OSError, ValueError):
+                return{
+                    "status": "error",
+                    "error": "authentication unavailable",
+                }, 503
+
+            if not certified:
+                return{
+                    "status": "rejected",
+                    "error": "unauthorized device",
+                }, 401
+
+
             # check for missing headers
             missing_headers = [name for name in self.REQUIRED_HEADERS if request.headers.get(name) is None]
             if missing_headers:
@@ -100,9 +164,7 @@ class HTTPReceiver:
                     "status": "error",
                     "error": "unsupported_media_type",
                 }, 415
-
-            # read header values
-            device_id = request.headers.get("X-Device-ID")
+            
             boot_id = request.headers.get("X-Boot-ID")
             frame_id_text = request.headers.get("X-Frame-ID")
             uptime_text = request.headers.get("X-Capture-Uptime-Ms")
@@ -110,6 +172,9 @@ class HTTPReceiver:
             filament_pulse_age_ms_text = request.headers.get("X-Filament-Pulse-Age-Ms")
             tangle_state = request.headers.get("X-Tangle-State")
             alarm_acknowledged = request.headers.get("X-alarm-acknowledged")
+            
+
+            
 
             # parse numeric values
             try:
@@ -148,17 +213,7 @@ class HTTPReceiver:
                 }, 422
             # Your filenames may contain the device and boot identifiers, so validate them before using them.
 
-            if not self.IDENTIFIER_PATTERN.fullmatch(device_id):
-                return {
-                    "status": "error",
-                    "error": "invalid_device_id",
-                }, 422
-
-            if device_id not in self.device_to_monitor:
-                return {
-                    "status": "rejected",
-                    "error": f"The device {device_id} is not registered",
-                }, 403
+            
 
             if not self.IDENTIFIER_PATTERN.fullmatch(boot_id):
                 return {
