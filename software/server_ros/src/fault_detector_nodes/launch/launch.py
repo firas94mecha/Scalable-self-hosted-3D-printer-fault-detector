@@ -4,6 +4,7 @@ from launch.actions import DeclareLaunchArgument, OpaqueFunction
 from launch.substitutions import LaunchConfiguration
 from launch_ros.parameter_descriptions import ParameterValue
 import json
+from pathlib import Path
 
 from fault_detector_nodes.management import ConfigManager
 
@@ -105,15 +106,22 @@ def launch_setup(context, *args, **kwargs):
     return actions
 
 def generate_launch_description():
+
+    package_dir = Path(__file__).resolve().parent.parent
+
+    config_file = package_dir / "fault_detector_nodes" / "config.yaml"
+
+    secrets_file = package_dir / "fault_detector_nodes" / "alarms" / "secrets.yaml"
+
     return LaunchDescription([
         DeclareLaunchArgument(
             "config_file",
-            default_value="/home/test-user/Fault-Detector/software/server_ros/src/fault_detector_nodes/fault_detector_nodes/config.yaml",
+            default_value=str(config_file),
             description="Path to system configuration file"
         ),
         DeclareLaunchArgument(
             "secrets_file",
-            default_value="/home/test-user/Fault-Detector/software/server_ros/src/fault_detector_nodes/fault_detector_nodes/alarms/secrets.yaml",
+            default_value=str(secrets_file),
             description="Path to protected secrets.yaml"
         ),
         OpaqueFunction(function=launch_setup),

@@ -3,8 +3,8 @@
 source .venv/bin/activate
 export PYTHONPATH="/usr/lib/python3/dist-packages${PYTHONPATH:+:$PYTHONPATH}"
 export PYTHONPATH="$VIRTUAL_ENV/lib/python3.12/site-packages:$PYTHONPATH"
-python3 -m colcon build
-source /home/test-user/Fault-Detector/software/server_ros/install/setup.bash
+python3 -m colcon build --symlink-install
+source install/setup.bash
 set -a
 source ~/.config/fault-detector/web.env
 set +a

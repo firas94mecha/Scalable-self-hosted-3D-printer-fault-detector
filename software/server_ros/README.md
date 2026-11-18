@@ -521,6 +521,7 @@ set "FAULT_DETECTOR_CONFIG_FILE=E:\path\to\config.yaml"
 
 ## test
 ### Ubuntu
+python3 web_ui_manager.py --test
 
 ### Windows
 python web_ui_manager.py --test
