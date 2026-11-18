@@ -6,6 +6,8 @@
 let currentConfig = null;
 let csrfToken = null;
 let telegramConfigured = false;
+let credentialBusy = false;
+let credentialStatus = null;
 
 const $ = (id) => document.getElementById(id);
 
@@ -90,6 +92,9 @@ function showDetection() {
 function renderConfig() {
   const monitorIds = Object.keys(currentConfig.monitors);
   const printerIds = Object.keys(currentConfig.printers);
+  const oldSecurityDevice = $("security-device").value;
+  fillSelect("security-device", Object.keys(currentConfig.devices));
+  if ($("security-device").value !== oldSecurityDevice) hideCredentialToken();
 
   for (const id of ["association-monitor", "alarms-monitor", "detection-monitor"]) {
     fillSelect(id, monitorIds);
@@ -113,6 +118,7 @@ async function refreshConfig() {
   const result = await api("/api/v1/config");
   currentConfig = result.config;
   renderConfig();
+  await refreshCredentialStatus();
 }
 
 // Load status without receiving the bot token or chat ID.
@@ -226,6 +232,112 @@ async function sendForm(form, feedbackId, path, method, body, description) {
   }
 }
 
+// Device credential management uses the existing admin session and CSRF token.
+// We never store device tokens in localStorage, sessionStorage, or a cookie.
+function hideCredentialToken() {
+  $("credential-new-token").value = "";
+  $("credential-reveal").hidden = true;
+  message("credential-copy-message", "");
+}
+
+function renderCredentialStatus() {
+  const deviceId = $("security-device").value;
+  const configured = credentialStatus?.configured === true;
+  const revoked = credentialStatus?.revoked === true;
+  $("credential-issue").disabled = credentialBusy || !deviceId || configured;
+  $("credential-rotate").disabled = credentialBusy || !deviceId || !configured;
+  $("credential-revoke").disabled = credentialBusy || !deviceId || !configured || revoked;
+  if (!deviceId) {
+    message("credential-status", "Register a device to manage credentials.");
+  } else if (!credentialStatus) {
+    message("credential-status", "Credential status unavailable.", "error");
+  } else if (!configured) {
+    message("credential-status", `${deviceId}: no credential issued yet.`);
+  } else if (revoked) {
+    message("credential-status", `${deviceId}: credential revoked — frames are rejected.`, "error");
+  } else {
+    message("credential-status", `${deviceId}: credential active.`, "success");
+  }
+}
+
+async function refreshCredentialStatus() {
+  const deviceId = $("security-device").value;
+  credentialStatus = null;
+  if (!deviceId) {
+    renderCredentialStatus();
+    return;
+  }
+  try {
+    const result = await api(`/api/v1/devices/${encodeURIComponent(deviceId)}/credentials`);
+    // Ignore responses for a device that is no longer selected.
+    if ($("security-device").value !== deviceId) return;
+    credentialStatus = result;
+  } catch (error) {
+    if ($("security-device").value !== deviceId) return;
+    message("credential-message", error.message, "error");
+  }
+  renderCredentialStatus();
+}
+
+async function changeDeviceCredential(action) {
+  const deviceId = $("security-device").value;
+  if (!deviceId || credentialBusy) return;
+  const id = encodeURIComponent(deviceId);
+  if (action === "rotate" && !window.confirm(
+    `Rotate ${deviceId}'s credential? Its current token stops working immediately, until you provision the replacement.`
+  )) return;
+  if (action === "revoke" && !window.confirm(
+    `Revoke ${deviceId}'s credential? This immediately blocks frames from that ESP32-CAM.`
+  )) return;
+
+  const suffix = action === "issue" ? "" : `/${action}`;
+  credentialBusy = true;
+  hideCredentialToken();
+  renderCredentialStatus();
+  message("credential-message", `${action === "issue" ? "Issuing" : action === "rotate" ? "Rotating" : "Revoking"} credential…`);
+  try {
+    const result = await api(`/api/v1/devices/${id}/credentials${suffix}`, {
+      method: "POST", body: JSON.stringify({}),
+    });
+    if (result.token) {
+      // A secret exists in DOM only while the one-time reveal panel is open.
+      // Never log it or persist it to browser storage.
+      $("credential-new-token").value = result.token;
+      $("credential-reveal").hidden = false;
+      message("credential-message", `Token ${action === "issue" ? "issued" : "rotated"}. Copy and provision it now.`, "success");
+    } else {
+      message("credential-message", `Credential ${result.status}.`, "success");
+    }
+    if ($("security-device").value === deviceId) {
+      credentialStatus = { configured: result.configured, revoked: result.revoked };
+    } else {
+      // Device changed while request was in flight: do not show a secret for
+      // the wrong device; administrator must rotate it to recover.
+      hideCredentialToken();
+      await refreshCredentialStatus();
+    }
+  } catch (error) {
+    message("credential-message", error.message, "error");
+    await refreshCredentialStatus();
+  } finally {
+    credentialBusy = false;
+    renderCredentialStatus();
+  }
+}
+
+async function copyDeviceCredential() {
+  const input = $("credential-new-token");
+  if (!input.value) return;
+  try {
+    await navigator.clipboard.writeText(input.value);
+    message("credential-copy-message", "Token copied. Provision it over serial and clear the clipboard afterward.", "success");
+  } catch {
+    input.focus();
+    input.select();
+    message("credential-copy-message", "Clipboard permission denied: copy the selected token manually.", "error");
+  }
+}
+
 function updateMarlinVisibility() {
   const marlin = $("printer-backend").value === "marlin";
   $("marlin-fields").hidden = !marlin;
@@ -312,6 +424,17 @@ function installHandlers() {
       }, "Detection settings"
     );
   });
+
+  $("security-device").addEventListener("change", () => {
+    hideCredentialToken();
+    message("credential-message", "");
+    void refreshCredentialStatus();
+  });
+  $("credential-issue").addEventListener("click", () => changeDeviceCredential("issue"));
+  $("credential-rotate").addEventListener("click", () => changeDeviceCredential("rotate"));
+  $("credential-revoke").addEventListener("click", () => changeDeviceCredential("revoke"));
+  $("credential-copy").addEventListener("click", copyDeviceCredential);
+  $("credential-dismiss").addEventListener("click", hideCredentialToken);
 
   $("telegram-credentials-form").addEventListener("submit", saveTelegramCredentials);
   $("telegram-test-button").addEventListener("click", sendTelegramTest);

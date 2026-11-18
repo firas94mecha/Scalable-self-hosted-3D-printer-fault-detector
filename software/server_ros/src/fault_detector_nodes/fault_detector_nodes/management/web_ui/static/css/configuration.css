@@ -73,3 +73,18 @@
   font-size: 13px;
   line-height: 1.55;
 }
+
+/* ESP32-CAM credential controls. Tokens are rendered once, never persisted. */
+.config-page .security-label { display: block; margin: 2px 0 8px; font-weight: 700; }
+.config-page .security-actions { display: flex; gap: 10px; flex-wrap: wrap; }
+.config-page .security-actions button { margin-top: 10px; }
+.config-page .security-actions .danger-button { background: #b42318; }
+.config-page .security-actions .danger-button:hover:not(:disabled) { background: #912018; }
+.config-page .security-actions .secondary-button { background: #475569; }
+.config-page .security-actions .secondary-button:hover:not(:disabled) { background: #334155; }
+.config-page .credential-reveal { margin-top: 20px; padding: 18px; border: 1px solid #b7c9e6; border-radius: 10px; background: #f0f6ff; }
+.config-page .credential-reveal[hidden] { display: none; }
+.config-page .credential-reveal h3 { margin: 0 0 8px; font-size: 17px; }
+.config-page .credential-reveal p { line-height: 1.5; }
+.config-page .credential-reveal label { display: block; margin: 10px 0 8px; font-weight: 700; }
+.config-page #credential-new-token { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; }

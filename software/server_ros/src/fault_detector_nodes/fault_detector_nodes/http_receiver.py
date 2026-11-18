@@ -4,6 +4,7 @@ from rclpy.node import Node
 from fault_detector_interfaces.msg import CompressedImage, FilamentTelemetry, AlarmEnabled
 from fault_detector_interfaces.srv import EspAlarmAcknowledge, GetClientStatus
 from fault_detector_nodes.receiver import HTTPReceiver
+from fault_detector_nodes.management import DeviceCredentialManager
 from waitress import serve
 import threading
 import json
@@ -15,6 +16,7 @@ class HTTPReceiverNode(Node):
         self.declare_parameter("device_registry", "{}")
         self.declare_parameter("host", "")
         self.declare_parameter("port", 0)
+        self.declare_parameter("device_credentials_file", "")
 
         registry_json = self.get_parameter("device_registry").value
 
@@ -22,6 +24,8 @@ class HTTPReceiverNode(Node):
 
         self.host = self.get_parameter("host").value
         self.port = self.get_parameter("port").value
+
+        
 
         if not self.host or not self.port:
             raise ValueError("Missing HTTP receiver host or port")
@@ -52,8 +56,12 @@ class HTTPReceiverNode(Node):
             self.esp_alarm_acknowledge_clients[monitor_id] = self.create_client(EspAlarmAcknowledge, 
                                                                                      f'/{monitor_id}/esp/alarm/ack')
         
-
-        self.receiver = HTTPReceiver(device_to_monitor, self.on_frame_received)
+        device_credentials_file_path = self.get_parameter("device_credentials_file").value
+        if not device_credentials_file_path:
+            raise ValueError("Missing device credentials file path")
+        
+        credential_manager = DeviceCredentialManager(device_credentials_file_path)
+        self.receiver = HTTPReceiver(device_to_monitor, self.on_frame_received, credential_manager=credential_manager)
 
     def on_frame_received(self, received_frame):
         monitor_id = self.device_to_monitor[received_frame.device_id]

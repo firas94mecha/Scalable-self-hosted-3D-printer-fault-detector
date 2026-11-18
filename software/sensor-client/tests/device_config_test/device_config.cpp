@@ -27,15 +27,55 @@ bool loadWifiSSID(String& ssid){
   return ssid.length() > 0;
 }
 
-bool validateDeviceConfig(const DeviceConfig& config){
-  if (config.wifi_ssid.length() == 0 || config.server_host.length() == 0 || config.device_id.length() == 0 || config.auth_token.length() == 0){
-    return false;
-  }
+bool validateDeviceConfig(const DeviceConfig& config) {
 
-  if (config.server_port == 0){
-    return false;
-  }
-  return true;
+    // Wi-Fi SSID: 1–32 bytes.
+    if (config.wifi_ssid.length() == 0 ||
+        config.wifi_ssid.length() > 32) {
+        return false;
+    }
+
+    // Empty password is allowed for open networks.
+    // Otherwise, require a standard WPA passphrase.
+    if (config.wifi_password.length() > 0 &&
+        (config.wifi_password.length() < 8 ||
+         config.wifi_password.length() > 63)) {
+        return false;
+    }
+
+    // Server hostname or IPv4 address.
+    if (config.server_host.length() == 0 ||
+        config.server_host.length() > 253) {
+        return false;
+    }
+
+    for (size_t i = 0; i < config.server_host.length(); i++) {
+        char c = config.server_host[i];
+
+        if (c == ' ' || c == '\t' ||
+            c == '\r' || c == '\n' ||
+            c == '/' || c == ':') {
+            return false;
+        }
+    }
+
+    // HTTP port.
+    if (config.server_port == 0) {
+        return false;
+    }
+
+    // Device identifier.
+    if (!validDeviceId(config.device_id)) {
+        return false;
+    }
+
+    // Authentication token.
+    if (config.auth_token.length() == 0 ||
+        config.auth_token.length() > 128) {
+        return false;
+    }
+
+    return true;
 }
 
 bool serializeDeviceConfig(const DeviceConfig& config, String& output) {

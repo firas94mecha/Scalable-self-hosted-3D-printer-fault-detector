@@ -1,4 +1,4 @@
-from flask import Flask, request, session, render_template, redirect, url_for, Response
+from flask import Flask, request, session, render_template, redirect, url_for, Response, make_response
 import os
 from werkzeug.security import check_password_hash
 from functools import wraps
@@ -11,6 +11,8 @@ import threading
 import time
 import yaml
 import requests
+from pathlib import Path
+from device_credential_manager import DeviceCredentialManager
 
 
 def require_login(func):
@@ -69,6 +71,15 @@ class UIManager:
         self.config = dict()
         self.secrets_manager = SecretsManager(self.secrets_yaml_path)
         self.secrets = dict()
+
+        credentials_file = os.environ.get("FAULT_DETECTOR_DEVICE_CREDENTIALS_FILE")
+
+        if not credentials_file:
+            credentials_file = str(
+                Path(self.config_yaml_path).parent / "device_credentials.json"
+            )
+
+        self.device_credential_manager = DeviceCredentialManager(credentials_file)
 
         self.config_lock = threading.Lock()
         self.secrets_lock = threading.Lock()
@@ -143,6 +154,181 @@ class UIManager:
         def get_configuration():
             self.config = self.config_manager.load()
             return {"config": self.config}, 200
+
+        # =========================================================
+        # DEVICE CREDENTIAL MANAGEMENT
+        # =========================================================
+
+        def credentials_response(payload, code=200):
+            response = make_response(payload, code)
+
+            response.headers["Cache-Control"] = "no-store, private"
+            response.headers["Pragma"] = "no-cache"
+            response.headers["X-Content-Type-Options"] = "nosniff"
+            response.headers["Referrer-Policy"] = "no-referrer"
+
+            return response
+
+        def registered_device(device_id):
+            if DeviceCredentialManager.DEVICE_ID_PATTERN.fullmatch(device_id) is None:
+                return False
+
+            config = self.config_manager.load()
+            return device_id in config["devices"]
+
+        # ---------------------------------------------------------
+        # GET — Credential status
+        # ---------------------------------------------------------
+
+        @self.app.get("/api/v1/devices/<device_id>/credentials")
+        @require_login
+        def get_device_credential_status(device_id):
+            try:
+                with self.config_lock:
+                    if not registered_device(device_id):
+                        return credentials_response(
+                            {"error": "Unknown device"}, 404
+                        )
+
+                status = self.device_credential_manager.credential_status(
+                    device_id
+                )
+
+            except (OSError, ValueError, TypeError):
+                self.app.logger.exception("Credential status lookup failed")
+
+                return credentials_response(
+                    {"error": "Credential store unavailable"}, 503
+                )
+
+            return credentials_response({
+                "device_id": device_id,
+                **status
+            })
+
+        # ---------------------------------------------------------
+        # POST — Issue first token
+        # ---------------------------------------------------------
+
+        @self.app.post("/api/v1/devices/<device_id>/credentials")
+        @require_login
+        @require_csrf
+        def issue_device_credential(device_id):
+            try:
+                with self.config_lock:
+                    if not registered_device(device_id):
+                        return credentials_response(
+                            {"error": "Unknown device"}, 404
+                        )
+
+                    token = self.device_credential_manager.issue_token(
+                        device_id
+                    )
+
+            except ValueError as exc:
+                if str(exc) == "Device already has a credential; rotate explicitly":
+                    return credentials_response(
+                        {"error": "Credential already exists; rotate instead"},
+                        409
+                    )
+
+                self.app.logger.exception("Credential issue failed")
+
+                return credentials_response(
+                    {"error": "Credential store unavailable"}, 503
+                )
+
+            except (OSError, TypeError):
+                self.app.logger.exception("Credential issue failed")
+
+                return credentials_response(
+                    {"error": "Credential store unavailable"}, 503
+                )
+
+            return credentials_response({
+                "status": "created",
+                "device_id": device_id,
+                "configured": True,
+                "revoked": False,
+                "token": token
+            }, 201)
+
+        # ---------------------------------------------------------
+        # POST — Rotate token
+        # ---------------------------------------------------------
+
+        @self.app.post("/api/v1/devices/<device_id>/credentials/rotate")
+        @require_login
+        @require_csrf
+        def rotate_device_credential(device_id):
+            try:
+                with self.config_lock:
+                    if not registered_device(device_id):
+                        return credentials_response(
+                            {"error": "Unknown device"}, 404
+                        )
+
+                    token = self.device_credential_manager.rotate_token(
+                        device_id
+                    )
+
+            except KeyError:
+                return credentials_response(
+                    {"error": "No credential to rotate"}, 404
+                )
+
+            except (OSError, ValueError, TypeError):
+                self.app.logger.exception("Credential rotation failed")
+
+                return credentials_response(
+                    {"error": "Credential store unavailable"}, 503
+                )
+
+            return credentials_response({
+                "status": "rotated",
+                "device_id": device_id,
+                "configured": True,
+                "revoked": False,
+                "token": token
+            })
+
+        # ---------------------------------------------------------
+        # POST — Revoke token
+        # ---------------------------------------------------------
+
+        @self.app.post("/api/v1/devices/<device_id>/credentials/revoke")
+        @require_login
+        @require_csrf
+        def revoke_device_credential(device_id):
+            try:
+                with self.config_lock:
+                    if not registered_device(device_id):
+                        return credentials_response(
+                            {"error": "Unknown device"}, 404
+                        )
+
+                    changed = self.device_credential_manager.revoke_token(
+                        device_id
+                    )
+
+            except KeyError:
+                return credentials_response(
+                    {"error": "No credential to revoke"}, 404
+                )
+
+            except (OSError, ValueError, TypeError):
+                self.app.logger.exception("Credential revocation failed")
+
+                return credentials_response(
+                    {"error": "Credential store unavailable"}, 503
+                )
+
+            return credentials_response({
+                "status": "revoked" if changed else "unchanged",
+                "device_id": device_id,
+                "configured": True,
+                "revoked": True
+            })
 
         @self.app.post("/api/v1/devices")
         @require_login

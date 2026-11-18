@@ -287,8 +287,17 @@ class TelegramAlarm:
                     if callback_id:
                         self._answer_callback(callback_id, message)
             except (requests.exceptions.RequestException, ValueError, KeyError) as exc:
-                self.logger.warning("Telegram polling failed: %s", type(exc).__name__)
-                self._stop_event.wait(5)
+                status_code = getattr(exc, "code", None)
+
+                if status_code is None:
+                    response = getattr(exc, "response", None)
+                    status_code = getattr(response, "status_code", None)
+
+                self.logger.warning(
+                    "Telegram polling failed: %s (HTTP %s)",
+                    type(exc).__name__,
+                    status_code
+    )
             except Exception:
                 self.logger.exception("Unexpected Telegram polling failure")
                 self._stop_event.wait(5)
