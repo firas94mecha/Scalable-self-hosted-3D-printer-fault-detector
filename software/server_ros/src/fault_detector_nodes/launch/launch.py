@@ -105,13 +105,13 @@ def launch_setup(context, *args, **kwargs):
 
     return actions
 
+
 def generate_launch_description():
 
-    package_dir = Path(__file__).resolve().parent.parent
+    config_dir = Path.home() / ".config" / "fault-detector"
 
-    config_file = package_dir / "fault_detector_nodes" / "config.yaml"
-
-    secrets_file = package_dir / "fault_detector_nodes" / "alarms" / "secrets.yaml"
+    config_file = config_dir / "config.yaml"
+    secrets_file = config_dir / "secrets.yaml"
 
     return LaunchDescription([
         DeclareLaunchArgument(
