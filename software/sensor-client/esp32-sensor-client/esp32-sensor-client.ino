@@ -284,7 +284,7 @@ void setupCamera(){
   // because the board does not use a separately controlled reset line.
 
 
-  config.frame_size = FRAMESIZE_VGA; // for the bad ESP use  FRAMESIZE_VGA , for he good use FRAMESIZE_XGA
+  config.frame_size = FRAMESIZE_XGA; // for the bad ESP use  FRAMESIZE_VGA , for he good use FRAMESIZE_XGA
   //FRAMESIZE_UXGA 1600×1200
   // FRAMESIZE_SXGA 1280×1024 
   // FRAMESIZE_XGA 1024×768
@@ -314,7 +314,7 @@ void setupCamera(){
     The official camera header defines these two behaviors.
   */
 
-  config.fb_location = CAMERA_FB_IN_DRAM;//for good ESP CAMERA_FB_IN_PSRAM; for bad ESP CAMERA_FB_IN_DRAM
+  config.fb_location = CAMERA_FB_IN_PSRAM;//for good ESP CAMERA_FB_IN_PSRAM; for bad ESP CAMERA_FB_IN_DRAM
   // The AI-Thinker module normally has external PSRAM, 
   //which provides substantially more storage for images than internal ESP32 RAM.
 
