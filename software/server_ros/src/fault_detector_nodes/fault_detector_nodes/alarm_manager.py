@@ -53,6 +53,7 @@ class AlarmManagerNode(Node):
                                           publish_buzzer_state_msg=self.publish_buzzer_state_msg,
                                           secrets_path=self.get_parameter("secrets_file").value)
 
+
     def on_fault_event_receive_callback(self, fault_msg, monitor_id):
         frame_id = fault_msg.frame_id
         device_id = fault_msg.device_id
@@ -121,6 +122,7 @@ class AlarmManagerNode(Node):
             response.message = f"No active alarms to acknowledge for {monitor_id}"
 
         return response
+
 
 
 

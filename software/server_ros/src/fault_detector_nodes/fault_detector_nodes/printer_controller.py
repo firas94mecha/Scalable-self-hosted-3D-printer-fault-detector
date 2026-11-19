@@ -45,9 +45,6 @@ class PrinterControllerNode(Node):
 
 
     def on_fault_event_receive_callback(self, msg):
-        if not msg.active:
-            return
-
         try:
             result = self.printer_controller.pause_print()
             self.get_logger().info(f"Pause result: {result.outcome.value}, {result.message}")
@@ -95,6 +92,7 @@ class PrinterControllerNode(Node):
         # reset_request.fault_type = fault_type
         future = self.fault_reset_client.call_async(reset_request)
         # future.add_done_callback(self.handle_fault_reset_response)
+
 
 
 def main(args=None):

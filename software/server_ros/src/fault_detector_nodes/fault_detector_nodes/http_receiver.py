@@ -2,12 +2,15 @@ import rclpy
 from rclpy.qos import QoSProfile, ReliabilityPolicy, DurabilityPolicy, HistoryPolicy
 from rclpy.node import Node
 from fault_detector_interfaces.msg import CompressedImage, FilamentTelemetry, AlarmEnabled
-from fault_detector_interfaces.srv import EspAlarmAcknowledge, GetClientStatus
+from fault_detector_interfaces.srv import EspAlarmAcknowledge, GetClientStatus, GetMonitoringStatus, ResetFault
+from std_srvs.srv import Trigger, SetBool
 from fault_detector_nodes.receiver import HTTPReceiver
 from fault_detector_nodes.management import DeviceCredentialManager
 from waitress import serve
 import threading
 import json
+
+
 
 class HTTPReceiverNode(Node):
     def __init__(self):
@@ -36,6 +39,10 @@ class HTTPReceiverNode(Node):
         self.filament_publishers = dict()
         self.fault_subscriptions = dict()
         self.esp_alarm_acknowledge_clients = dict()
+        self.monitoring_start_servers = dict()
+        self.monitoring_status_servers = dict()
+        self.monitoring_end_servers = dict()
+        self.fault_reset_clients = dict()
 
         self.get_client_status_server = self.create_service(GetClientStatus,'get_client_status', self.get_client_status)
 
@@ -55,6 +62,26 @@ class HTTPReceiverNode(Node):
                                                                                  alarm_qos)
             self.esp_alarm_acknowledge_clients[monitor_id] = self.create_client(EspAlarmAcknowledge, 
                                                                                      f'/{monitor_id}/esp/alarm/ack')
+            self.monitoring_start_servers[monitor_id] = self.create_service(
+                Trigger,
+                f"/{monitor_id}/monitoring/start",
+                lambda request, response, mid=monitor_id: self.start_monitoring(request, response, mid)
+            )
+
+            self.monitoring_status_servers[monitor_id] = self.create_service(
+                GetMonitoringStatus,
+                f"/{monitor_id}/monitoring/status",
+                lambda request, response, mid=monitor_id: self.get_monitoring_status(request, response, mid)
+            )
+            self.monitoring_end_servers[monitor_id] = self.create_service(
+                Trigger,
+                f"/{monitor_id}/monitoring/end",
+                lambda request, response, mid=monitor_id: self.end_monitoring(request, response, mid)
+            )
+            self.fault_reset_clients[monitor_id] = self.create_client(
+                ResetFault,
+                f"/{monitor_id}/fault_reset"
+            )
         
         device_credentials_file_path = self.get_parameter("device_credentials_file").value
         if not device_credentials_file_path:
@@ -62,6 +89,20 @@ class HTTPReceiverNode(Node):
         
         credential_manager = DeviceCredentialManager(device_credentials_file_path)
         self.receiver = HTTPReceiver(device_to_monitor, self.on_frame_received, credential_manager=credential_manager)
+
+        self.declare_parameter("printer_monitors", "[]")
+
+        self.printer_monitors = set(
+            json.loads(self.get_parameter("printer_monitors").value)
+        )
+
+        monitor_ids = set(self.device_to_monitor.values())
+
+        if not self.printer_monitors.issubset(monitor_ids):
+            raise ValueError("Unknown monitor in printer_monitors")
+
+
+                    
 
     def on_frame_received(self, received_frame):
         monitor_id = self.device_to_monitor[received_frame.device_id]
@@ -103,6 +144,87 @@ class HTTPReceiverNode(Node):
         response.status = client_status
         return response
 
+    def start_monitoring(self, request, response, monitor_id):
+        changed = self.receiver.set_monitoring_state(monitor_id, True)
+
+        response.success = True
+        response.message = (
+            f"Monitoring started for {monitor_id}"
+            if changed
+            else f"Monitoring already active for {monitor_id}"
+        )
+        return response
+
+    def get_monitoring_status(self, request, response, monitor_id):
+        response.active = self.receiver.get_monitoring_state(monitor_id)
+        return response
+
+    def end_monitoring(self, request, response, monitor_id):
+
+        # Stop accepting new frames immediately.
+        changed = self.receiver.set_monitoring_state(monitor_id, False)
+
+        # Request fault reset.
+        client = self.fault_reset_clients[monitor_id]
+
+        if not client.service_is_ready():
+            response.success = False
+            response.message = (
+                f"Monitoring stopped for {monitor_id}, "
+                "but fault reset service is unavailable"
+            )
+            return response
+
+        try:
+            future = client.call_async(ResetFault.Request())
+
+            future.add_done_callback(
+                lambda future, mid=monitor_id:
+                    self.handle_monitoring_reset_response(future, mid)
+            )
+
+        except Exception as exc:
+            self.get_logger().error(
+                f"Failed to request fault reset for {monitor_id}: {exc}"
+            )
+
+            response.success = False
+            response.message = (
+                f"Monitoring stopped for {monitor_id}, "
+                "but fault reset request failed"
+            )
+            return response
+
+        response.success = True
+
+        response.message = (
+            f"Monitoring stopped for {monitor_id}; fault reset requested"
+            if changed
+            else f"Monitoring already stopped for {monitor_id}; fault reset requested"
+        )
+
+        return response
+
+
+    def handle_monitoring_reset_response(self, future, monitor_id):
+
+        try:
+            result = future.result()
+
+        except Exception as exc:
+            self.get_logger().error(
+                f"Fault reset failed for {monitor_id}: {exc}"
+            )
+            return
+
+        if result.success:
+            self.get_logger().info(
+                f"Fault reset completed for {monitor_id}: {result.message}"
+            )
+        else:
+            self.get_logger().error(
+                f"Fault reset rejected for {monitor_id}: {result.message}"
+            )
 
 def main(args=None):
     rclpy.init(args=args)

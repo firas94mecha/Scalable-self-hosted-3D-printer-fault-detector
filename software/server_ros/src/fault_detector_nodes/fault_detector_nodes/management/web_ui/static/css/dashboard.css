@@ -114,6 +114,11 @@
 .action-button { color: #3c5069; background: #fff; border: 1px solid #dbe3ed; padding: 9px 13px; border-radius: 8px; font-size: 11px !important; font-weight: 800 !important; cursor: pointer; }
 .action-button:not(:disabled):hover { background: #f2f6fc; }
 .action-button:disabled { cursor: not-allowed; opacity: .45; }
+.session-buttons { display: inline-flex; gap: 8px; padding-right: 14px; margin-right: 5px; border-right: 1px solid #dbe3ed; flex-wrap: wrap; }
+.action-start:not(:disabled) { background: #e8f8f0; border-color: #a8dec2; color: #12744f; }
+.action-start:not(:disabled):hover { background: #d8f3e5; }
+.action-end:not(:disabled) { background: #fff0ed; border-color: #efbcb3; color: #ac4637; }
+.action-end:not(:disabled):hover { background: #ffe1db; }
 .action-ack:not(:disabled) { background: #fff6df; border-color: #f0d9a3; color: #906013; }
 .action-ack:not(:disabled):hover { background: #ffefc9; }
 .action-reset:not(:disabled) { color: #af513c; border-color: #f0c9c0; }
@@ -152,6 +157,7 @@
   .status-panels { grid-template-columns: 1fr; }
   .printer-panel { grid-column: auto; }
   .card-footer { padding: 14px 15px; align-items: flex-start; flex-direction: column; }
+  .session-buttons { padding-right: 0; margin-right: 0; border-right: 0; width: 100%; }
   .action-feedback { text-align: left; }
   .signal-grid { grid-template-columns: repeat(2, minmax(0,1fr)); }
 }

@@ -3,8 +3,16 @@ from rclpy.node import Node
 from rclpy.qos import QoSProfile, ReliabilityPolicy, DurabilityPolicy
 import threading
 from rclpy.executors import SingleThreadedExecutor
-from fault_detector_interfaces.srv import GetClientStatus, GetActiveFaults, GetAlarmStatus, AcknowledgeFault, GetPrinterStatus, ResetFault, ResumePrinting
+from fault_detector_interfaces.srv import (GetClientStatus, 
+                                           GetActiveFaults, 
+                                           GetAlarmStatus, 
+                                           AcknowledgeFault, 
+                                           GetPrinterStatus, 
+                                           ResetFault, 
+                                           ResumePrinting,
+                                           GetMonitoringStatus)
 from fault_detector_interfaces.msg import CompressedImage
+from std_srvs.srv import Trigger
 import time
 import copy
 
@@ -25,6 +33,9 @@ class DashboardROSAdapter(Node):
             durability=DurabilityPolicy.VOLATILE
         )
         self.active_faults_clients = dict()
+        self.monitoring_start_clients = dict()
+        self.monitoring_end_clients = dict()
+        self.monitoring_status_clients = dict()
 
         for monitor_id in monitor_ids:
             self.image_subscriptions[monitor_id] = self.create_subscription(
@@ -54,6 +65,20 @@ class DashboardROSAdapter(Node):
 
             self.resume_printer_clients[monitor_id] = self.create_client(
                 ResumePrinting, f"/{monitor_id}/resume_printer"
+            )
+            self.monitoring_start_clients[monitor_id] = self.create_client(
+                Trigger,
+                f"/{monitor_id}/monitoring/start"
+            )
+
+            self.monitoring_end_clients[monitor_id] = self.create_client(
+                Trigger,
+                f"/{monitor_id}/monitoring/end"
+            )
+
+            self.monitoring_status_clients[monitor_id] = self.create_client(
+                GetMonitoringStatus,
+                f"/{monitor_id}/monitoring/status"
             )
         self.image_lock = threading.Lock()
         self.alarm_status_client = self.create_client(GetAlarmStatus, '/get_alarm_status')
@@ -192,6 +217,50 @@ class DashboardROSAdapter(Node):
         future = client.call_async(request)
 
         return self.wait_for_response(client, future, timeout)
+
+    def start_monitoring(self, monitor_id, timeout=2.0):
+        if monitor_id not in self.monitoring_start_clients:
+            raise KeyError(f"Unknown monitor {monitor_id}")
+
+        client = self.monitoring_start_clients[monitor_id]
+
+        if not client.wait_for_service(timeout_sec=timeout):
+            raise RuntimeError(f"Monitoring start service unavailable for {monitor_id}")
+
+        request = Trigger.Request()
+        future = client.call_async(request)
+
+        return self.wait_for_response(client, future, timeout)
+
+    def end_monitoring(self, monitor_id, timeout=2.0):
+        if monitor_id not in self.monitoring_end_clients:
+            raise KeyError(f"Unknown monitor {monitor_id}")
+
+        client = self.monitoring_end_clients[monitor_id]
+
+        if not client.wait_for_service(timeout_sec=timeout):
+            raise RuntimeError(f"Monitoring end service unavailable for {monitor_id}")
+
+        request = Trigger.Request()
+        future = client.call_async(request)
+
+        return self.wait_for_response(client, future, timeout)
+
+    def get_monitoring_status(self, monitor_id, timeout=2.0):
+        if monitor_id not in self.monitoring_status_clients:
+            raise KeyError(f"Unknown monitor {monitor_id}")
+
+        client = self.monitoring_status_clients[monitor_id]
+
+        if not client.wait_for_service(timeout_sec=timeout):
+            raise RuntimeError(f"Monitoring status service unavailable for {monitor_id}")
+
+        request = GetMonitoringStatus.Request()
+        future = client.call_async(request)
+
+        return self.wait_for_response(client, future, timeout)
+
+    
 
 def main(args=None):
     rclpy.init(args=args)

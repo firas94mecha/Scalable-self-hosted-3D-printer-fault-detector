@@ -65,7 +65,11 @@ class FaultManager:
             self.publish_fault_event_callback(fault, self.active_faults[fault])
 
     def on_printer_motion_check_response(self, printer_is_printing):
+        if not self.printer_motion_check_pending:
+            return
+
         self.printer_motion_check_pending = False
+
         if printer_is_printing:
             self.react_to_detected_fault("stuck")
 
@@ -74,6 +78,7 @@ class FaultManager:
             self.active_faults[key] = False
             self.fault_state[key] = False
         self.spaghetti_frame_buffer = []
+        self.printer_motion_check_pending = False
         self.publish_fault_event_callback("ALL", False)
 
     def get_active_faults(self):

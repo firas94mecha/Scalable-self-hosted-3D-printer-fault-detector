@@ -21,6 +21,15 @@ def launch_setup(context, *args, **kwargs):
     
     monitor_to_device = {monitor_id: device_id for device_id, monitor_id in device_to_monitor.items()}
 
+    printer_monitors = [
+        monitor_id
+        for monitor_id, monitor_config in config["monitors"].items()
+        if (
+                monitor_config["printer_id"] is not None
+                and config["printers"][monitor_config["printer_id"]]["backend"] != "none"
+        )
+    ]
+
 
     alarm_settings = {monitor_id: monitor_config["alarms"]for monitor_id, monitor_config in config["monitors"].items()}
     alarm_settings_json = json.dumps(alarm_settings)
@@ -38,7 +47,11 @@ def launch_setup(context, *args, **kwargs):
                 "device_registry": ParameterValue(registry_json, value_type=str),
                 "host": config["server"]["receiver"]["host"],
                 "port": config["server"]["receiver"]["port"],
-                "device_credentials_file": credentials_path
+                "device_credentials_file": credentials_path,
+                "printer_monitors": ParameterValue(
+                    json.dumps(printer_monitors),
+                    value_type=str
+                ),
             }]
         )
     )

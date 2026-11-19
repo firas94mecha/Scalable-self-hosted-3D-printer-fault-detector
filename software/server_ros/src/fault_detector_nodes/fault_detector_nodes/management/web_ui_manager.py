@@ -1200,34 +1200,129 @@ class UIManager:
                 "message": "Telegram accepted the test notification"
             }, 200
 
+        @self.app.get("/api/v1/monitors/<monitor_id>/monitoring/status")
+        @require_login
+        def get_monitoring_status(monitor_id):
+
+            config = self.config_manager.load()
+
+            if monitor_id not in config["monitors"]:
+                return {"error": "Unknown monitor"}, 404
+
+            if self.ros_adapter is None:
+                return {"error": "Monitoring backend unavailable"}, 503
+
+            try:
+                response = self.ros_adapter.get_monitoring_status(monitor_id)
+
+            except (KeyError, RuntimeError):
+                return {"error": "Monitoring service unavailable"}, 503
+
+            except TimeoutError:
+                return {"error": "Monitoring service timed out"}, 504
+
+            except Exception:
+                self.app.logger.exception("Failed to retrieve monitoring status")
+                return {"error": "Internal server error"}, 500
+
+            return {
+                "monitor_id": monitor_id,
+                "active": response.active
+            }, 200
+
+        @self.app.post("/api/v1/monitors/<monitor_id>/monitoring/start")
+        @require_login
+        @require_csrf
+        def start_monitoring(monitor_id):
+            config = self.config_manager.load()
+            if monitor_id not in config["monitors"]:
+                return {"error": "Unknown monitor"}, 404
+
+            if self.ros_adapter is None:
+                return {"error": "Monitoring backend unavailable"}, 503
+
+            try:
+                response = self.ros_adapter.start_monitoring(monitor_id)
+
+            except (KeyError, RuntimeError):
+                return {"error": "Monitoring service unavailable"}, 503
+
+            except TimeoutError:
+                return {"error": "Monitoring service timed out"}, 504
+
+            except Exception:
+                self.app.logger.exception("Failed to retrieve monitoring status")
+                return {"error": "Internal server error"}, 500
+
+            return {
+                "monitor_id": monitor_id,
+                "success": response.success,
+                "message": response.message
+            }, 200 if response.success else 409
+
+        @self.app.post("/api/v1/monitors/<monitor_id>/monitoring/end")
+        @require_login
+        @require_csrf
+        def end_monitoring(monitor_id):
+            config = self.config_manager.load()
+            if monitor_id not in config["monitors"]:
+                return {"error": "Unknown monitor"}, 404
+
+            if self.ros_adapter is None:
+                return {"error": "Monitoring backend unavailable"}, 503
+
+            try:
+                response = self.ros_adapter.end_monitoring(monitor_id)
+
+            except (KeyError, RuntimeError):
+                return {"error": "Monitoring service unavailable"}, 503
+
+            except TimeoutError:
+                return {"error": "Monitoring service timed out"}, 504
+
+            except Exception:
+                self.app.logger.exception("Failed to retrieve monitoring status")
+                return {"error": "Internal server error"}, 500
+
+            return {
+                "monitor_id": monitor_id,
+                "success": response.success,
+                "message": response.message
+            }, 200 if response.success else 409
+
+
+
+        
+
 
 if __name__ == "__main__":
     web_ui_manager = UIManager()
+
     if "--test" in sys.argv:
-
-        from pathlib import Path
         from tempfile import TemporaryDirectory
-
-        ui = UIManager()
-
         from unittest.mock import Mock
 
+        ui = web_ui_manager
         ui.ros_adapter = Mock()
-        # ui.ros_adapter.get_node_names_and_namespaces.return_value = [
-        #     ("http_receiver", "/"),
-        #     ("fault_manager", "/monitor01")
-        # ]
         ui.ros_adapter.get_node_names_and_namespaces.return_value = []
 
         client = ui.app.test_client()
 
         with TemporaryDirectory() as temp_dir:
+
+            # =========================================================
+            # TEST CONFIGURATION
+            # =========================================================
+
             manager = ConfigManager(str(Path(temp_dir) / "config.yaml"))
 
             manager.save({
                 "schema_version": 2,
                 "server": {
-                    "receiver": {"host": "127.0.0.1", "port": 8080}
+                    "receiver": {
+                        "host": "127.0.0.1",
+                        "port": 8080
+                    }
                 },
                 "devices": {},
                 "monitors": {},
@@ -1239,24 +1334,30 @@ if __name__ == "__main__":
 
             registered = manager.register_device("device01")
             monitor_id = registered["devices"]["device01"]["monitor_id"]
-            manager.associate_printer(monitor_id, "printer01")
 
+            manager.associate_printer(monitor_id, "printer01")
             ui.config_manager = manager
 
-            with client.session_transaction() as session:
-                session["admin_logged_in"] = True
-                session["csrf_token"] = "test-csrf-token"
+            with client.session_transaction() as test_session:
+                test_session["admin_logged_in"] = True
+                test_session["csrf_token"] = "test-csrf-token"
 
             headers = {"X-CSRF-Token": "test-csrf-token"}
 
-            # Associated printer must not be deleted.
+            # =========================================================
+            # PRINTER DELETION API TESTS
+            # =========================================================
+
+            print("\nTesting Printer Deletion API...")
+
+            # TEST 1 — Associated printer cannot be deleted
             response = client.delete(
                 "/api/v1/printers/printer01",
                 headers=headers
             )
             assert response.status_code == 409, response.json
 
-            # Detach through the existing API.
+            # TEST 2 — Detach printer
             response = client.patch(
                 f"/api/v1/monitors/{monitor_id}/printer",
                 json={"printer_id": None},
@@ -1264,7 +1365,7 @@ if __name__ == "__main__":
             )
             assert response.status_code == 200, response.json
 
-            # Now deletion should succeed.
+            # TEST 3 — Delete detached printer
             response = client.delete(
                 "/api/v1/printers/printer01",
                 headers=headers
@@ -1272,7 +1373,7 @@ if __name__ == "__main__":
             assert response.status_code == 200, response.json
             assert response.json["restart_required"] is True
 
-            # Verify saved configuration.
+            # TEST 4 — Verify configuration
             config = manager.load()
 
             assert "printer01" not in config["printers"]
@@ -1280,53 +1381,326 @@ if __name__ == "__main__":
             assert "device01" in config["devices"]
             assert monitor_id in config["monitors"]
 
-            # Unknown printer.
+            # TEST 5 — Unknown printer
             response = client.delete(
                 "/api/v1/printers/unknown",
                 headers=headers
             )
             assert response.status_code == 404, response.json
 
-            # Invalid identifier.
+            # TEST 6 — Invalid printer ID
             response = client.delete(
                 "/api/v1/printers/invalid%20id",
                 headers=headers
             )
             assert response.status_code == 400, response.json
 
-            # CSRF protection.
+            # TEST 7 — CSRF protection
             response = client.delete("/api/v1/printers/printer02")
             assert response.status_code == 403, response.json
 
             print("All printer deletion API tests passed!")
 
+            # =========================================================
+            # MONITORING START / END / STATUS API TESTS
+            # =========================================================
 
+            print("\nTesting Monitoring Start/End API...")
 
+            base_url = f"/api/v1/monitors/{monitor_id}/monitoring"
+
+            status_url = f"{base_url}/status"
+            start_url = f"{base_url}/start"
+            end_url = f"{base_url}/end"
+
+            # Configure mocked ROS responses
+            ui.ros_adapter.get_monitoring_status.return_value = Mock(
+                active=False
+            )
+
+            ui.ros_adapter.start_monitoring.return_value = Mock(
+                success=True,
+                message="Monitoring started"
+            )
+
+            ui.ros_adapter.end_monitoring.return_value = Mock(
+                success=True,
+                message="Monitoring ended"
+            )
+
+            # ---------------------------------------------------------
+            # TEST 1 — Initial monitoring status
+            # ---------------------------------------------------------
+
+            response = client.get(status_url)
+
+            assert response.status_code == 200, response.json
+            assert response.json["monitor_id"] == monitor_id
+            assert response.json["active"] is False
+
+            ui.ros_adapter.get_monitoring_status.assert_called_with(
+                monitor_id
+            )
+
+            print("TEST 1 PASSED — Initial monitoring status")
+
+            # ---------------------------------------------------------
+            # TEST 2 — Start monitoring
+            # ---------------------------------------------------------
+
+            response = client.post(start_url, headers=headers)
+
+            assert response.status_code == 200, response.json
+            assert response.json["success"] is True
+
+            ui.ros_adapter.start_monitoring.assert_called_with(
+                monitor_id
+            )
+
+            print("TEST 2 PASSED — Start monitoring")
+
+            # ---------------------------------------------------------
+            # TEST 3 — End monitoring
+            # ---------------------------------------------------------
+
+            response = client.post(end_url, headers=headers)
+
+            assert response.status_code == 200, response.json
+            assert response.json["success"] is True
+
+            ui.ros_adapter.end_monitoring.assert_called_with(
+                monitor_id
+            )
+
+            print("TEST 3 PASSED — End monitoring")
+
+            # ---------------------------------------------------------
+            # TEST 4 — Unknown monitor
+            # ---------------------------------------------------------
+
+            unknown_urls = [
+                ("GET", "/api/v1/monitors/unknown/monitoring/status"),
+                ("POST", "/api/v1/monitors/unknown/monitoring/start"),
+                ("POST", "/api/v1/monitors/unknown/monitoring/end")
+            ]
+
+            for method, url in unknown_urls:
+
+                response = client.open(
+                    url,
+                    method=method,
+                    headers=headers
+                )
+
+                assert response.status_code == 404, response.json
+
+            print("TEST 4 PASSED — Unknown monitor")
+
+            # ---------------------------------------------------------
+            # TEST 5 — Missing CSRF
+            # ---------------------------------------------------------
+
+            response = client.post(start_url)
+            assert response.status_code == 403, response.json
+
+            response = client.post(end_url)
+            assert response.status_code == 403, response.json
+
+            print("TEST 5 PASSED — CSRF protection")
+
+            # ---------------------------------------------------------
+            # TEST 6 — Unauthenticated requests
+            # ---------------------------------------------------------
+
+            anonymous_client = ui.app.test_client()
+
+            for method, url in [
+                ("GET", status_url),
+                ("POST", start_url),
+                ("POST", end_url)
+            ]:
+
+                response = anonymous_client.open(
+                    url,
+                    method=method,
+                    headers=headers
+                )
+
+                assert response.status_code == 401, response.json
+
+            print("TEST 6 PASSED — Authentication required")
+
+            # ---------------------------------------------------------
+            # TEST 7 — ROS backend unavailable
+            # ---------------------------------------------------------
+
+            original_adapter = ui.ros_adapter
+            ui.ros_adapter = None
+
+            try:
+                response = client.get(status_url)
+                assert response.status_code == 503, response.json
+
+                response = client.post(start_url, headers=headers)
+                assert response.status_code == 503, response.json
+
+                response = client.post(end_url, headers=headers)
+                assert response.status_code == 503, response.json
+
+            finally:
+                ui.ros_adapter = original_adapter
+
+            print("TEST 7 PASSED — ROS backend unavailable")
+
+            # ---------------------------------------------------------
+            # TEST 8 — ROS service unavailable
+            # ---------------------------------------------------------
+
+            service_routes = [
+                ("get_monitoring_status", "GET", status_url),
+                ("start_monitoring", "POST", start_url),
+                ("end_monitoring", "POST", end_url)
+            ]
+
+            for method_name, http_method, url in service_routes:
+
+                mocked_method = getattr(
+                    ui.ros_adapter,
+                    method_name
+                )
+
+                mocked_method.side_effect = RuntimeError(
+                    "ROS monitoring service unavailable"
+                )
+
+                try:
+                    response = client.open(
+                        url,
+                        method=http_method,
+                        headers=headers
+                    )
+
+                    assert response.status_code == 503, response.json
+
+                finally:
+                    mocked_method.side_effect = None
+
+            print("TEST 8 PASSED — ROS service unavailable")
+
+            # ---------------------------------------------------------
+            # TEST 9 — ROS timeout
+            # ---------------------------------------------------------
+
+            for method_name, http_method, url in service_routes:
+
+                mocked_method = getattr(
+                    ui.ros_adapter,
+                    method_name
+                )
+
+                mocked_method.side_effect = TimeoutError(
+                    "ROS service request timed out"
+                )
+
+                try:
+                    response = client.open(
+                        url,
+                        method=http_method,
+                        headers=headers
+                    )
+
+                    assert response.status_code == 504, response.json
+
+                finally:
+                    mocked_method.side_effect = None
+
+            print("TEST 9 PASSED — ROS timeout")
+
+            # ---------------------------------------------------------
+            # TEST 10 — Start rejected
+            # ---------------------------------------------------------
+
+            ui.ros_adapter.start_monitoring.return_value = Mock(
+                success=False,
+                message="Monitoring start rejected"
+            )
+
+            response = client.post(start_url, headers=headers)
+
+            assert response.status_code == 409, response.json
+            assert response.json["success"] is False
+
+            print("TEST 10 PASSED — Start rejected")
+
+            # ---------------------------------------------------------
+            # TEST 11 — End rejected
+            # ---------------------------------------------------------
+
+            ui.ros_adapter.end_monitoring.return_value = Mock(
+                success=False,
+                message="Monitoring end rejected"
+            )
+
+            response = client.post(end_url, headers=headers)
+
+            assert response.status_code == 409, response.json
+            assert response.json["success"] is False
+
+            print("TEST 11 PASSED — End rejected")
+
+            # ---------------------------------------------------------
+            # TEST 12 — Active monitoring status
+            # ---------------------------------------------------------
+
+            ui.ros_adapter.get_monitoring_status.return_value = Mock(
+                active=True
+            )
+
+            response = client.get(status_url)
+
+            assert response.status_code == 200, response.json
+            assert response.json["active"] is True
+
+            print("TEST 12 PASSED — Active monitoring status")
+
+            print("\nALL MONITORING API TESTS PASSED!")
 
     else:
+        # =========================================================
+        # NORMAL WEB UI STARTUP
+        # =========================================================
+
         import rclpy
         from rclpy.executors import SingleThreadedExecutor
         from dashboard_ros_adapter import DashboardROSAdapter
 
         rclpy.init(args=None)
+
         config = web_ui_manager.config_manager.load()
         web_ui_manager.runtime_config = config
+
         monitor_ids = config["monitors"].keys()
+
         dashboard_ros_adapter = DashboardROSAdapter(monitor_ids)
+
         ros_executor = SingleThreadedExecutor()
         ros_executor.add_node(dashboard_ros_adapter)
+
         web_ui_manager.ros_adapter = dashboard_ros_adapter
-        assert web_ui_manager.ros_adapter is dashboard_ros_adapter
+
         thread = threading.Thread(target=ros_executor.spin)
         thread.start()
+
         try:
             web_ui_manager.app.run(
                 host="127.0.0.1",
                 port=5000,
                 use_reloader=False
             )
+
         finally:
             ros_executor.shutdown()
             thread.join()
+
             dashboard_ros_adapter.destroy_node()
             rclpy.shutdown()

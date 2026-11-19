@@ -42,6 +42,7 @@ class FaultManagerNode(Node):
             send_printer_motion_check_request_callback=self.send_printer_motion_check_request_callback
         )
 
+
     def vision_fault_callback(self, vision_result_msg):
         frame_id = vision_result_msg.frame_id
         detection_valid = vision_result_msg.detection_valid
@@ -73,10 +74,12 @@ class FaultManagerNode(Node):
     def publish_fault_event_callback(self, fault: str, active):
         msg = FaultEvent()
         msg.device_id = self.device_id
-        if fault == "spaghetti":
-            msg.frame_id = self.last_processed_vision_frame
-        else:
-            msg.frame_id = self.last_processed_filament_frame
+        frame_id = (
+            self.last_processed_vision_frame
+            if fault == "spaghetti"
+            else self.last_processed_filament_frame
+        )
+        msg.frame_id = frame_id if frame_id is not None else 0
         msg.fault_type = fault
         msg.active = active
         self.publisher.publish(msg)
@@ -112,6 +115,7 @@ class FaultManagerNode(Node):
         response.tangle_active = active_faults["tangle"]
         response.stuck_active = active_faults["stuck"]
         return response
+
 
 
 def main(args=None):

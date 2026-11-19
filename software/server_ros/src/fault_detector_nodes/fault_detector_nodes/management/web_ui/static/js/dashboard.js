@@ -75,6 +75,27 @@ function updateSignals(state, group, record) {
   }
 }
 
+function renderMonitoring(state) {
+  const result = state.live.monitoring;
+  if (result.error) {
+    setBadge(state.element, '[data-role="monitoring-status"]', "Unavailable", "error");
+    return;
+  }
+
+  const data = result.data;
+  if (!data || typeof data.active !== "boolean") {
+    setBadge(state.element, '[data-role="monitoring-status"]', "Unknown", "unknown");
+    return;
+  }
+
+  setBadge(
+    state.element,
+    '[data-role="monitoring-status"]',
+    data.active ? "MONITORING ACTIVE" : "MONITORING STOPPED",
+    data.active ? "ok" : "warn"
+  );
+}
+
 function renderDevice(state) {
   const result = state.live.device;
   if (!state.deviceId) {
@@ -93,7 +114,8 @@ function renderDevice(state) {
   }
   const values = {
     receiving: ["Receiving", "ok"],
-    stale: ["Not receiving", "warn"],
+    polling: ["Connected (idle)", "ok"],
+    stale: ["Offline", "warn"],
     never_seen: ["Never seen", "unknown"],
   };
   const [label, tone] = values[data.status] || [data.status || "Unknown", "unknown"];
@@ -215,6 +237,22 @@ function renderControls(state) {
   const ackButton = state.element.querySelector('[data-action="acknowledge"]');
   const resetButton = state.element.querySelector('[data-action="reset"]');
   const resumeButton = state.element.querySelector('[data-action="resume"]');
+  const startButton = state.element.querySelector('[data-action="start"]');
+  const endButton = state.element.querySelector('[data-action="end"]');
+  const monitoring = state.live.monitoring;
+  const device = state.live.device;
+  const known = !monitoring.error && typeof monitoring.data?.active === "boolean";
+  // Monitoring permission is not evidence that an ESP32 is actually online.
+  // The server reports "polling" when authenticated heartbeats arrive without frames.
+  const deviceOnline = state.deviceId !== null &&
+    !device.error &&
+    device.data?.known === true &&
+    ["receiving", "polling"].includes(device.data.status);
+  startButton.disabled = state.busy || !known || monitoring.data.active || !deviceOnline;
+  endButton.disabled = state.busy || !known || !monitoring.data.active;
+  startButton.title = !known ? "Monitoring status unavailable" :
+    monitoring.data.active ? "Monitoring is already active" :
+    !deviceOnline ? "Waiting for an ESP32 heartbeat" : "Start monitoring";
   ackButton.disabled = state.busy || !(alarms?.known && anyActive(alarms.alarms) && !alarms.acknowledged);
   resetButton.disabled = state.busy || !anyActive(faults);
   resumeButton.hidden = !state.hasController;
@@ -222,6 +260,7 @@ function renderControls(state) {
 }
 
 function renderMonitor(state) {
+  renderMonitoring(state);
   renderDevice(state);
   renderFaults(state);
   renderAlarms(state);
@@ -286,6 +325,7 @@ async function refreshCamera(state) {
 
 async function refreshMonitor(state) {
   const work = [
+    readArea(state, "monitoring", urlForMonitor(state.id, "monitoring/status")),
     readArea(state, "faults", urlForMonitor(state.id, "faults")),
     readArea(state, "alarms", urlForMonitor(state.id, "alarms")),
     refreshCamera(state),
@@ -346,17 +386,32 @@ async function performAction(state, action) {
   } else if (action === "resume") {
     if (!state.hasController) return;
     if (!confirm(`Request printer resume for ${id} (${state.printerId})?\n\nOnly resume after checking that the printer is safe. If a fault persists, the detector may pause it again. Acceptance is not confirmation of physical motion.`)) return;
+  } else if (action === "end") {
+    if (!confirm(`End monitoring for ${id}?\n\nThe receiver will stop accepting new frames and request a fault reset. Active alarms will be cleared when the reset completes. This does not cancel or resume the printer.`)) return;
   }
   const endpoints = {
+    start: "monitoring/start",
+    end: "monitoring/end",
     acknowledge: "alarms/acknowledge",
     reset: "faults/reset",
     resume: "printer/resume",
   };
   const labels = {
+    start: "Starting monitoring",
+    end: "Ending monitoring",
     acknowledge: "Acknowledging alarm",
     reset: "Resetting faults",
     resume: "Requesting resume",
   };
+  if (!(action in endpoints)) return;
+  // The status endpoint is the source of truth: don't send commands while it is unavailable.
+  if (action === "start") {
+    if (state.live.monitoring.error || state.live.monitoring.data?.active !== false) return;
+    const device = state.live.device;
+    if (state.deviceId === null || device.error || device.data?.known !== true ||
+        !["receiving", "polling"].includes(device.data.status)) return;
+  }
+  if (action === "end" && (state.live.monitoring.error || state.live.monitoring.data?.active !== true)) return;
   state.busy = true;
   renderControls(state);
   showFeedback(state, `${labels[action]}…`);
@@ -384,7 +439,7 @@ function createMonitor(id, monitorConfig, devices, printers) {
   const hasController = !!printerId && !["none", "unknown"].includes(backend);
   const state = {
     id, element, deviceId, printerId, backend, hasController,
-    live: { device: { data: null, error: null }, faults: { data: null, error: null },
+    live: { device: { data: null, error: null }, monitoring: { data: null, error: null }, faults: { data: null, error: null },
             alarms: { data: null, error: null }, camera: { data: null, error: null },
             printer: { data: null, error: null } },
     busy: false, imageURL: null, imageKey: null, imageError: null,

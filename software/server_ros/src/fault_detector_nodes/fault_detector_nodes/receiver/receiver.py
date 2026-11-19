@@ -32,6 +32,8 @@ def validate_registry(registry: dict):
 class HTTPReceiver:
     # according to communication contract
     FRAME_ENDPOINT = "/api/v1/frames"
+    MONITORING_ENDPOINT = "/api/v1/devices/<device_id>/monitoring"
+    POLL_INTERVAL_MS = 2000
     MAX_IMAGE_BYTES = 1_048_576
     ALLOWED_RUNOUT_STATES = {
         "unknown",
@@ -73,6 +75,17 @@ class HTTPReceiver:
             for device_id in registry
         }
         self.client_status_lock = threading.Lock()
+        self.monitoring_lock = threading.Lock()
+
+        self.monitoring_active = {
+            monitor_id: False
+            for monitor_id in set(registry.values())
+        }
+
+        self.last_poll_at = {
+            device_id: None
+            for device_id in registry
+        }
 
         self.app = Flask(__name__)  # app represents the HTTP application.
 
@@ -84,6 +97,48 @@ class HTTPReceiver:
         self.alarm_enabled = dict()
         for monitor_id in set(registry.values()):
             self.alarm_enabled[monitor_id] = "OFF"
+
+        @self.app.get(self.MONITORING_ENDPOINT)
+        def get_device_monitoring_state(device_id):
+
+            if (
+                    not self.IDENTIFIER_PATTERN.fullmatch(device_id)
+                    or device_id not in self.device_to_monitor
+            ):
+                return {"error": "unauthorized_device"}, 401
+
+            authorization = request.headers.get("X-Authorization", "")
+            parts = authorization.split(maxsplit=1)
+
+            if len(parts) != 2 or parts[0] != "Bearer" or not parts[1].strip():
+                return {"error": "invalid_authorization"}, 401
+
+            try:
+                authenticated = self.credential_manager.authenticate(
+                    device_id, parts[1]
+                )
+            except (OSError, ValueError):
+                return {"error": "authentication_unavailable"}, 503
+
+            if not authenticated:
+                return {"error": "unauthorized_device"}, 401
+
+            monitor_id = self.device_to_monitor[device_id]
+            active = self.get_monitoring_state(monitor_id)
+
+            with self.client_status_lock:
+                self.last_poll_at[device_id] = time.monotonic()
+
+            result = {
+                "monitoring": "active" if active else "inactive",
+                "poll_interval_ms": self.POLL_INTERVAL_MS,
+                "buzzer": self.alarm_enabled[monitor_id] if active else "OFF"
+            }
+
+            return result, 200, {
+                "Cache-Control": "no-store",
+                "X-Monitoring": result["monitoring"],
+            }
 
         @self.app.post(self.FRAME_ENDPOINT)  
         # The decorator means: When the server receives POST /api/v1/frames, call receive_frame().
@@ -147,6 +202,12 @@ class HTTPReceiver:
                     "error": "unauthorized device",
                 }, 401
 
+            monitor_id = self.device_to_monitor[device_id]
+            if not self.get_monitoring_state(monitor_id):
+                return {
+                    "status": "rejected",
+                    "error": "monitoring_inactive",
+                }, 409
 
             # check for missing headers
             missing_headers = [name for name in self.REQUIRED_HEADERS if request.headers.get(name) is None]
@@ -286,11 +347,19 @@ class HTTPReceiver:
                                            filament_pulse_age_ms=filament_pulse_age_ms,
                                            tangle_state=tangle_state, image_bytes=image_bytes,
                                            alarm_acknowledged=alarm_acknowledged)
-            if self.on_frame_received_callback is not None:
-                self.on_frame_received_callback(received_frame)
 
-            with self.client_status_lock:
-                self.last_received_at[device_id] = time.monotonic()
+            with self.monitoring_lock:
+                if not self.monitoring_active[monitor_id]:
+                    return {
+                        "status": "rejected",
+                        "error": "monitoring_inactive",
+                    }, 409
+
+                if self.on_frame_received_callback is not None:
+                    self.on_frame_received_callback(received_frame)
+
+                with self.client_status_lock:
+                    self.last_received_at[device_id] = time.monotonic()
 
             return {
                 "status": "accepted",
@@ -308,72 +377,134 @@ class HTTPReceiver:
             }, 413
 
     def get_client_status(self, device_id):
+
         if device_id not in self.device_to_monitor:
-            raise KeyError("Devise is unknown")
+            raise KeyError("Device is unknown")
+
         with self.client_status_lock:
-            last_seen_at = self.last_received_at[device_id]
-        if last_seen_at is None:
+            last_poll = self.last_poll_at[device_id]
+            last_frame = self.last_received_at[device_id]
+
+        now = time.monotonic()
+
+        # A successful authenticated poll indicates the ESP32 is online.
+        # Allow extra time for synchronous JPEG uploads.
+        if last_poll is not None and now - last_poll <= 20:
+
+            if last_frame is not None and now - last_frame <= 15:
+                return "receiving"
+
+            return "polling"
+
+        if last_poll is None and last_frame is None:
             return "never_seen"
-        elapsed_time = time.monotonic() - last_seen_at
-        if elapsed_time <= 15:
-            return "receiving"
 
         return "stale"
 
+    def get_monitoring_state(self, monitor_id):
+        with self.monitoring_lock:
+            return self.monitoring_active[monitor_id]
+
+    def set_monitoring_state(self, monitor_id, active):
+        if type(active) is not bool:
+            raise ValueError("Monitoring state must be boolean")
+
+        with self.monitoring_lock:
+            if monitor_id not in self.monitoring_active:
+                raise KeyError(f"Unknown monitor: {monitor_id}")
+
+            previous = self.monitoring_active[monitor_id]
+            self.monitoring_active[monitor_id] = active
+
+        return previous != active
     def error_response(self, error_name: str, status_code: int):
         """Return one consistent JSON error format."""
         # TODO
 
 
 if __name__ == "__main__":
-    from waitress import serve
-    import time
+    # from receiver import HTTPReceiver
 
-    registery = {
-        "printer-client-01": "printer01",
-        "printer-client-02": "printer02"
-    }
+    from receiver import HTTPReceiver
 
 
-    def on_frame_received(frame):
-        print(
-            f"Time: {time.time()} | "
-            f"Device: {frame.device_id} | "
-            f"Boot: {frame.boot_id} | "
-            f"Frame: {frame.frame_id} | "
-            f"Bytes: {len(frame.image_bytes)}",
-            flush=True
+    class FakeCredentials:
+        tokens = {
+            "client01": "token-one",
+            "client02": "token-two",
+        }
+
+        def authenticate(self, device_id, token):
+            return self.tokens.get(device_id) == token
+
+
+    received_frames = []
+
+    receiver = HTTPReceiver(
+        {
+            "client01": "monitor01",
+            "client02": "monitor02",
+        },
+        on_frame_received_callback=received_frames.append,
+        credential_manager=FakeCredentials(),
+    )
+
+    client = receiver.app.test_client()
+
+
+    def send_frame(device_id, token, frame_id=1):
+        return client.post(
+            "/api/v1/frames",
+            data=b"\xff\xd8\xff\xd9",
+            headers={
+                "Content-Type": "image/jpeg",
+                "X-Device-ID": device_id,
+                "X-Authorization": f"Bearer {token}",
+                "X-Boot-ID": "boot01",
+                "X-Frame-ID": str(frame_id),
+                "X-Capture-Uptime-Ms": "1000",
+                "X-Runout-State": "present",
+                "X-Filament-Pulse-Age-Ms": "100",
+                "X-Tangle-State": "normal",
+                "X-alarm-acknowledged": "false",
+            },
         )
 
 
-    http_receiver = HTTPReceiver(registery, on_frame_received)
-    # client = http_receiver.app.test_client()
-    serve(
-        http_receiver.app,
-        host="0.0.0.0",
-        port=8080,
-        threads=4
-    )
-    # http_receiver.app.run(host="0.0.0.0", port=8080)
+    # 1. Default state: both monitors inactive.
+    assert send_frame("client01", "token-one").status_code == 409
+    assert send_frame("client02", "token-two").status_code == 409
+    assert len(received_frames) == 0
 
-    # jpeg = b"\xff\xd8" + b"test image" + b"\xff\xd9"
-    # headers = {
-    #     "X-Device-ID": "printer-client-01",
-    #     "X-Boot-ID": "boot01",
-    #     "X-Frame-ID": "1",
-    #     "X-Capture-Uptime-Ms": "1000",
-    #     "X-Runout-State": "present",
-    #     "X-Filament-Pulse-Age-Ms": "100",
-    #     "X-Tangle-State": "normal",
-    #     "X-alarm-acknowledged": "false"
-    # }
-    # response = client.post(
-    #     "/api/v1/frames",
-    #     headers=headers,
-    #     data=jpeg,
-    #     content_type="image/jpeg"
-    # )
+    # 2. Start only monitor01.
+    receiver.set_monitoring_state("monitor01", True)
 
-    # print("HTTP Status:", response.status_code)
-    # print("Response:", response.get_json())
-    # print("Callback calls:", len(received_frames))
+    response = send_frame("client01", "token-one")
+    assert response.status_code == 200, response.json
+    assert len(received_frames) == 1
+
+    # 3. Monitor02 must remain inactive.
+    assert send_frame("client02", "token-two").status_code == 409
+    assert len(received_frames) == 1
+
+    # 4. Wrong credentials must fail.
+    assert send_frame("client01", "wrong-token").status_code == 401
+    assert len(received_frames) == 1
+
+    # 5. End monitoring on monitor01.
+    receiver.set_monitoring_state("monitor01", False)
+
+    response = send_frame("client01", "token-one", frame_id=2)
+    assert response.status_code == 409
+    assert len(received_frames) == 1
+
+    # 6. Both monitors can operate independently.
+    receiver.set_monitoring_state("monitor02", True)
+
+    response = send_frame("client02", "token-two")
+    assert response.status_code == 200, response.json
+    assert len(received_frames) == 2
+    assert received_frames[-1].device_id == "client02"
+
+    print("ALL FRAME MONITORING GUARD TESTS PASSED")
+
