@@ -1,13 +1,18 @@
 import rclpy
 from rclpy.qos import QoSProfile, ReliabilityPolicy, DurabilityPolicy, HistoryPolicy
 from rclpy.node import Node
+from rclpy.callback_groups import  MutuallyExclusiveCallbackGroup, ReentrantCallbackGroup
+from rclpy.executors import MultiThreadedExecutor
 from fault_detector_interfaces.msg import CompressedImage, FilamentTelemetry, AlarmEnabled
-from fault_detector_interfaces.srv import EspAlarmAcknowledge, GetClientStatus
+from fault_detector_interfaces.srv import EspAlarmAcknowledge, GetClientStatus, GetMonitoringStatus
+from std_srvs.srv import Trigger, SetBool
 from fault_detector_nodes.receiver import HTTPReceiver
 from fault_detector_nodes.management import DeviceCredentialManager
 from waitress import serve
 import threading
 import json
+
+
 
 class HTTPReceiverNode(Node):
     def __init__(self):
@@ -63,6 +68,41 @@ class HTTPReceiverNode(Node):
         credential_manager = DeviceCredentialManager(device_credentials_file_path)
         self.receiver = HTTPReceiver(device_to_monitor, self.on_frame_received, credential_manager=credential_manager)
 
+        self.declare_parameter("printer_monitors", "[]")
+
+        self.printer_monitors = set(
+            json.loads(self.get_parameter("printer_monitors").value)
+        )
+
+        monitor_ids = set(self.device_to_monitor.values())
+
+        if not self.printer_monitors.issubset(monitor_ids):
+            raise ValueError("Unknown monitor in printer_monitors")
+
+        self.session_group = MutuallyExclusiveCallbackGroup()
+        self.gate_client_group = ReentrantCallbackGroup()
+
+        self.cleanup_required = set()
+        self.gate_clients = {}
+
+        self.monitoring_start_servers = {}
+        self.monitoring_status_servers = {}
+
+        for monitor_id in set(device_to_monitor.values()):
+            self.monitoring_start_servers[monitor_id] = self.create_service(
+                Trigger,
+                f"/{monitor_id}/monitoring/start",
+                lambda request, response, mid=monitor_id:
+                self.start_monitoring(request, response, mid)
+            )
+
+            self.monitoring_status_servers[monitor_id] = self.create_service(
+                GetMonitoringStatus,
+                f"/{monitor_id}/monitoring/status",
+                lambda request, response, mid=monitor_id:
+                self.get_monitoring_status(request, response, mid)
+            )
+
     def on_frame_received(self, received_frame):
         monitor_id = self.device_to_monitor[received_frame.device_id]
         image = CompressedImage()
@@ -101,6 +141,21 @@ class HTTPReceiverNode(Node):
         
         response.known = True
         response.status = client_status
+        return response
+
+    def start_monitoring(self, request, response, monitor_id):
+        changed = self.receiver.set_monitoring_state(monitor_id, True)
+
+        response.success = changed
+        response.message = (
+            f"Monitoring started for {monitor_id}"
+            if changed
+            else f"Monitoring already active for {monitor_id}"
+        )
+        return response
+
+    def get_monitoring_status(self, request, response, monitor_id):
+        response.active = self.receiver.get_monitoring_state(monitor_id)
         return response
 
 

@@ -2,6 +2,7 @@ import rclpy
 from rclpy.node import Node
 from fault_detector_interfaces.msg import VisionResult, FilamentResult, FaultEvent
 from fault_detector_interfaces.srv import PrinterMotion, ResetFault, GetActiveFaults
+from std_srvs.srv import SetBool
 from fault_detector_nodes.management import FaultManager
 
 
@@ -41,8 +42,18 @@ class FaultManagerNode(Node):
             publish_fault_event_callback=self.publish_fault_event_callback,
             send_printer_motion_check_request_callback=self.send_printer_motion_check_request_callback
         )
+        self.monitoring_active = False
+        self.monitoring_generation = 0
+
+        self.monitoring_gate_server = self.create_service(
+            SetBool,
+            "fault/monitoring_gate",
+            self.set_monitoring_gate
+        )
 
     def vision_fault_callback(self, vision_result_msg):
+        if not self.monitoring_active:
+            return
         frame_id = vision_result_msg.frame_id
         detection_valid = vision_result_msg.detection_valid
         if self.last_processed_vision_frame == frame_id or not detection_valid:
@@ -54,6 +65,8 @@ class FaultManagerNode(Node):
         self.fault_manager.check_vision_results(spaghetti_confidence)
 
     def filament_fault_callback(self, filament_result_msg):
+        if not self.monitoring_active:
+            return
         print(filament_result_msg)
         frame_id = filament_result_msg.frame_id
         capture_uptime_ms = filament_result_msg.capture_uptime_ms
@@ -71,12 +84,16 @@ class FaultManagerNode(Node):
                                                   capture_uptime_ms)
 
     def publish_fault_event_callback(self, fault: str, active):
+        if active and not self.monitoring_active:
+            return
         msg = FaultEvent()
         msg.device_id = self.device_id
-        if fault == "spaghetti":
-            msg.frame_id = self.last_processed_vision_frame
-        else:
-            msg.frame_id = self.last_processed_filament_frame
+        frame_id = (
+            self.last_processed_vision_frame
+            if fault == "spaghetti"
+            else self.last_processed_filament_frame
+        )
+        msg.frame_id = frame_id if frame_id is not None else 0
         msg.fault_type = fault
         msg.active = active
         self.publisher.publish(msg)
@@ -87,10 +104,15 @@ class FaultManagerNode(Node):
             return False
         self.printer_motion_check_request.start_time = start_time
         future = self.printer_motion_client.call_async(self.printer_motion_check_request)
-        future.add_done_callback(self.handle_printer_motion_response)
+        future.add_done_callback( lambda future, generation=self.monitoring_generation: self.handle_printer_motion_response(future, generation))
         return True
 
-    def handle_printer_motion_response(self, future):
+    def handle_printer_motion_response(self, future, generation):
+        if (
+                not self.monitoring_active
+                or generation != self.monitoring_generation
+        ):
+            return
         try:
             response = future.result()
         except Exception as exc:
@@ -111,6 +133,30 @@ class FaultManagerNode(Node):
         response.runout_active = active_faults["runout"]
         response.tangle_active = active_faults["tangle"]
         response.stuck_active = active_faults["stuck"]
+        return response
+
+    def set_monitoring_gate(self, request, response):
+        if request.data == self.monitoring_active and request.data:
+            response.success = True
+            response.message = "Fault monitoring already enabled"
+            return response
+
+        self.monitoring_active = request.data
+        self.monitoring_generation += 1
+
+        if not self.monitoring_active:
+            # Reuse the existing fault reset mechanism.
+            self.fault_manager.reset_active_fault_state()
+
+        self.last_processed_vision_frame = None
+        self.last_processed_filament_frame = None
+
+        response.success = True
+        response.message = (
+            "Fault monitoring enabled"
+            if self.monitoring_active
+            else "Fault monitoring disabled and faults reset"
+        )
         return response
 
 

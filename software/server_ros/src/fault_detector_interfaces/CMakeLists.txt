@@ -27,6 +27,7 @@ rosidl_generate_interfaces(${PROJECT_NAME}
  "srv/GetActiveFaults.srv"
  "srv/GetAlarmStatus.srv"
  "srv/GetClientStatus.srv"
+ "srv/GetMonitoringStatus.srv"
 )
 
 if(BUILD_TESTING)

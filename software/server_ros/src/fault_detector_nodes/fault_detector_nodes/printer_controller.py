@@ -2,6 +2,7 @@ import rclpy
 from rclpy.node import Node
 from fault_detector_interfaces.msg import FaultEvent
 from fault_detector_interfaces.srv import GetPrinterStatus, ResumePrinting, ResetFault
+from std_srvs.srv import SetBool
 from fault_detector_nodes.management import (MockPrinterController, 
                                              PrinterStatus,
                                              ConnectionStatus, 
@@ -43,9 +44,17 @@ class PrinterControllerNode(Node):
         else:
             raise PrinterControllerError("Printer unknown")
 
+        self.monitoring_active = False
+
+        self.monitoring_gate_server = self.create_service(
+            SetBool,
+            "printer/monitoring_gate",
+            self.set_monitoring_gate
+        )
+
 
     def on_fault_event_receive_callback(self, msg):
-        if not msg.active:
+        if not msg.active or not self.monitoring_active:
             return
 
         try:
@@ -95,6 +104,17 @@ class PrinterControllerNode(Node):
         # reset_request.fault_type = fault_type
         future = self.fault_reset_client.call_async(reset_request)
         # future.add_done_callback(self.handle_fault_reset_response)
+
+    def set_monitoring_gate(self, request, response):
+        self.monitoring_active = request.data
+
+        response.success = True
+        response.message = (
+            "Automatic fault pause enabled"
+            if self.monitoring_active
+            else "Automatic fault pause disabled"
+        )
+        return response
 
 
 def main(args=None):

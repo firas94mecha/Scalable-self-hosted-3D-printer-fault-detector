@@ -44,6 +44,11 @@ unsigned long capture_up_time_Ms = 0;
 uint32_t lastSendMillis = 0;
 constexpr uint32_t POST_EVERY_MS = 3000;
 
+constexpr uint32_t POLL_EVERY_MS = 2000;
+uint32_t lastPollMillis = 0;
+bool monitoringActive = false;
+String monitoringUrl;
+
 String bootId;
 
 camera_fb_t* frame = nullptr;
@@ -97,6 +102,7 @@ bool sendFilamentMetadata(const FilamentSensorStatus& status, uint32_t frameId);
 bool sendFullData(const FilamentSensorStatus& status, const camera_fb_t* frame, uint32_t frameId, unsigned long capture_up_time_Ms);
 String generateBootId();
 void setupHTTP(const String& url);
+bool pollMonitoringState();
 
 
 void setup() {
@@ -123,7 +129,7 @@ void setup() {
 
   // construct the URL
   url = "http://" + String(deviceConfig.server_host) + ":" + String(deviceConfig.server_port) + String(FRAME_ENDPOINT);
-
+  monitoringUrl = "http://" + String(deviceConfig.server_host) + ":" + String(deviceConfig.server_port) + "/api/v1/devices/" + deviceConfig.device_id + "/monitoring";
   setupHTTP(url);
 
   bootId =  generateBootId();
@@ -173,6 +179,7 @@ void setup() {
     delay(100);
   }  
   lastSendMillis = millis();
+  lastPollMillis = millis() - POLL_EVERY_MS;
 }
 
 
@@ -185,12 +192,30 @@ void loop() {
     Serial.print("WiFi status code: ");
     Serial.println(WiFi.status());
     Serial.println("Frame send skipped: Wi-Fi disconnected");
+    monitoringActive = false;
+    buzzerEnabled.store(false);
     setupWiFi();
+    lastPollMillis = millis() - POLL_EVERY_MS;
     return;
   }
 
   if (alarmAcknowledged) {
     buzzerEnabled.store(false);
+  }
+
+  if (millis() - lastPollMillis >= POLL_EVERY_MS) {
+    lastPollMillis = millis();
+
+    monitoringActive = pollMonitoringState();
+
+    if (!monitoringActive) {
+        buzzerEnabled.store(false);
+    }
+  }
+
+  // No JPEG capture or upload while inactive.
+  if (!monitoringActive) {
+      return;
   }
 
   if (millis() - lastSendMillis >= POST_EVERY_MS){
@@ -238,6 +263,64 @@ void setupHTTP(const String& url){
   http.setConnectTimeout(HTTP_CONNECT_TIMEOUT_MS);
   http.setTimeout(HTTP_IO_TIMEOUT_MS);
 }
+
+
+bool pollMonitoringState() {
+  if (WiFi.status() != WL_CONNECTED) {
+    return false;
+  }
+
+  // Separate client: do not interfere with the existing JPEG POST client.
+  WiFiClient pollingClient;
+  HTTPClient pollingHttp;
+
+  if (!pollingHttp.begin(pollingClient, monitoringUrl)) {
+    Serial.println("Cannot initialize monitoring request");
+    return false;
+  }
+
+  pollingHttp.setConnectTimeout(HTTP_CONNECT_TIMEOUT_MS);
+  pollingHttp.setTimeout(HTTP_IO_TIMEOUT_MS);
+  pollingHttp.setReuse(false);
+
+  const char* responseHeaders[] = {"X-Monitoring"};
+  pollingHttp.collectHeaders(responseHeaders, 1);
+
+  pollingHttp.addHeader(
+    "X-Authorization",
+    "Bearer " + deviceConfig.auth_token
+  );
+
+  int httpCode = pollingHttp.GET();
+
+  // Read the header before closing the request.
+  String state;
+  if (httpCode == HTTP_CODE_OK) {
+    state = pollingHttp.header("X-Monitoring");
+  }
+
+  pollingHttp.end();
+
+  if (httpCode != HTTP_CODE_OK) {
+    Serial.printf("Monitoring poll failed: HTTP %d\n", httpCode);
+    return false;
+  }
+
+  if (state == "active") {
+    Serial.println("Monitoring: ACTIVE");
+    return true;
+  }
+
+  if (state == "inactive") {
+    Serial.println("Monitoring: INACTIVE");
+    return false;
+  }
+
+  Serial.println("Invalid monitoring response");
+  return false;
+}
+
+
 void captureAndReportFrame(){
   // capturing a frame
   unsigned long now = micros();
