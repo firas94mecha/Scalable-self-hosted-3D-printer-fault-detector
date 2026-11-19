@@ -88,3 +88,26 @@
 .config-page .credential-reveal p { line-height: 1.5; }
 .config-page .credential-reveal label { display: block; margin: 10px 0 8px; font-weight: 700; }
 .config-page #credential-new-token { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; }
+
+
+/* Device and printer removal (saved configuration only). */
+.config-page .removal-panel .notice { margin-bottom: 22px; }
+.config-page .removal-panel .removal-column { min-width: 0; }
+.config-page .removal-panel h3 { margin: 0 0 4px; font-size: 17px; }
+.config-page .removal-panel .removal-details {
+  white-space: pre-line;
+  line-height: 1.6;
+  min-height: 88px;
+}
+.config-page .removal-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.config-page .removal-panel .danger-button { background: #b42318; }
+.config-page .removal-panel .danger-button:hover:not(:disabled) { background: #912018; }
+.config-page .removal-panel .secondary-button { background: #475569; }
+.config-page .removal-panel .secondary-button:hover:not(:disabled) { background: #334155; }
+.config-page .removal-panel button { margin-top: 10px; }
+.config-page .removal-panel #removal-message { margin-top: 18px; }

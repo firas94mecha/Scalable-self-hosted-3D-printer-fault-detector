@@ -8,6 +8,7 @@ let csrfToken = null;
 let telegramConfigured = false;
 let credentialBusy = false;
 let credentialStatus = null;
+let removalBusy = false;
 
 const $ = (id) => document.getElementById(id);
 
@@ -37,7 +38,7 @@ async function api(path, options = {}) {
 
   const data = await response.json().catch(() => ({}));
   if (!response.ok) {
-    throw new Error(data.error || data.status || `Request failed (HTTP ${response.status})`);
+    throw new Error(data.message || data.error || data.status || `Request failed (HTTP ${response.status})`);
   }
   return data;
 }
@@ -92,6 +93,8 @@ function showDetection() {
 function renderConfig() {
   const monitorIds = Object.keys(currentConfig.monitors);
   const printerIds = Object.keys(currentConfig.printers);
+  fillSelect("remove-device-select", Object.keys(currentConfig.devices));
+  fillSelect("remove-printer-select", printerIds);
   const oldSecurityDevice = $("security-device").value;
   fillSelect("security-device", Object.keys(currentConfig.devices));
   if ($("security-device").value !== oldSecurityDevice) hideCredentialToken();
@@ -111,6 +114,7 @@ function renderConfig() {
   showAssociation();
   showAlarms();
   showDetection();
+  renderRemovalDetails();
   message("page-message", `${Object.keys(currentConfig.devices).length} device(s), ${monitorIds.length} monitor(s), ${printerIds.length} printer(s) configured.`);
 }
 
@@ -338,6 +342,139 @@ async function copyDeviceCredential() {
   }
 }
 
+// Device/printer removal: only modifies saved configuration via the authenticated API.
+function printerAssociations(printerId) {
+  return Object.entries(currentConfig?.monitors ?? {})
+    .filter(([, monitor]) => monitor.printer_id === printerId)
+    .map(([monitorId]) => monitorId);
+}
+
+function renderRemovalDetails() {
+  if (!currentConfig) return;
+
+  const deviceId = $("remove-device-select").value;
+  const device = currentConfig.devices[deviceId];
+  const monitorId = device?.monitor_id;
+  const printerId = currentConfig.monitors[monitorId]?.printer_id;
+
+  if (device) {
+    message(
+      "remove-device-details",
+      `Monitor: ${monitorId}\nAssociated printer: ${printerId || "None"}\n` +
+      "The monitor and device credential will be removed. Any printer definition stays registered."
+    );
+  } else {
+    message("remove-device-details", "No registered device selected.");
+  }
+  $("remove-device-button").disabled = removalBusy || !device;
+
+  const selectedPrinter = $("remove-printer-select").value;
+  const printerExists = Object.hasOwn(currentConfig.printers, selectedPrinter);
+  const associations = printerExists ? printerAssociations(selectedPrinter) : [];
+
+  if (!printerExists) {
+    message("remove-printer-details", "No printer definition selected.");
+  } else if (associations.length) {
+    message(
+      "remove-printer-details",
+      `Associated monitor(s): ${associations.join(", ")}\n` +
+      "Detach the printer before removing its definition.",
+      "error"
+    );
+  } else {
+    message(
+      "remove-printer-details",
+      `${selectedPrinter} is not associated with any monitor. It can be removed.`
+    );
+  }
+
+  $("detach-printer-button").disabled = removalBusy || associations.length !== 1;
+  $("remove-printer-button").disabled = removalBusy || !printerExists || associations.length !== 0;
+}
+
+async function performEquipmentRemoval(action) {
+  if (removalBusy || !currentConfig) return;
+
+  const deviceId = $("remove-device-select").value;
+  const printerId = $("remove-printer-select").value;
+  let endpoint;
+  let method;
+  let body = {};
+  let confirmation;
+  let description;
+
+  if (action === "device") {
+    const device = currentConfig.devices[deviceId];
+    if (!device) return;
+
+    endpoint = `/api/v1/devices/${encodeURIComponent(deviceId)}`;
+    method = "DELETE";
+    description = `Device ${deviceId} and monitor ${device.monitor_id} removed.`;
+    confirmation =
+      `Remove device ${deviceId} and monitor ${device.monitor_id}?\n\n` +
+      "Its credential will be revoked. The physical printer definition will be kept.\n\n" +
+      "Stop ROS monitoring before continuing. This cannot be undone.";
+  } else if (action === "printer") {
+    if (!Object.hasOwn(currentConfig.printers, printerId)) return;
+    if (printerAssociations(printerId).length !== 0) return;
+
+    endpoint = `/api/v1/printers/${encodeURIComponent(printerId)}`;
+    method = "DELETE";
+    description = `Printer definition ${printerId} removed.`;
+    confirmation =
+      `Remove printer definition ${printerId}?\n\n` +
+      "No commands will be sent to the physical printer. This cannot be undone.";
+  } else if (action === "detach") {
+    if (!Object.hasOwn(currentConfig.printers, printerId)) return;
+    const monitors = printerAssociations(printerId);
+    if (monitors.length !== 1) return;
+
+    const monitorId = monitors[0];
+    endpoint = `/api/v1/monitors/${encodeURIComponent(monitorId)}/printer`;
+    method = "PATCH";
+    body = { printer_id: null };
+    description = `Printer ${printerId} detached from ${monitorId}.`;
+    confirmation =
+      `Detach printer ${printerId} from monitor ${monitorId}?\n\n` +
+      "The device and monitor remain registered. The running ROS controller is unchanged until restart.";
+  } else {
+    return;
+  }
+
+  if (!window.confirm(confirmation)) return;
+
+  removalBusy = true;
+  renderRemovalDetails();
+  message("removal-message", "Updating saved configuration…");
+
+  try {
+    // A body is supplied to ensure the existing api() helper attaches CSRF.
+    const result = await api(endpoint, {
+      method,
+      body: JSON.stringify(body),
+    });
+
+    description += result.restart_required ? " Restart ROS 2 to apply." : "";
+    message("removal-message", description, "success");
+
+    // If this refresh fails, the completed removal remains successful.
+    try {
+      await refreshConfig();
+    } catch (refreshError) {
+      message(
+        "removal-message",
+        description + ` Could not refresh configuration: ${refreshError.message}`,
+        "error"
+      );
+    }
+  } catch (error) {
+    message("removal-message", error.message, "error");
+  } finally {
+    removalBusy = false;
+    renderRemovalDetails();
+  }
+}
+
 function updateMarlinVisibility() {
   const marlin = $("printer-backend").value === "marlin";
   $("marlin-fields").hidden = !marlin;
@@ -435,6 +572,12 @@ function installHandlers() {
   $("credential-revoke").addEventListener("click", () => changeDeviceCredential("revoke"));
   $("credential-copy").addEventListener("click", copyDeviceCredential);
   $("credential-dismiss").addEventListener("click", hideCredentialToken);
+
+  $("remove-device-select").addEventListener("change", renderRemovalDetails);
+  $("remove-printer-select").addEventListener("change", renderRemovalDetails);
+  $("remove-device-button").addEventListener("click", () => performEquipmentRemoval("device"));
+  $("remove-printer-button").addEventListener("click", () => performEquipmentRemoval("printer"));
+  $("detach-printer-button").addEventListener("click", () => performEquipmentRemoval("detach"));
 
   $("telegram-credentials-form").addEventListener("submit", saveTelegramCredentials);
   $("telegram-test-button").addEventListener("click", sendTelegramTest);
