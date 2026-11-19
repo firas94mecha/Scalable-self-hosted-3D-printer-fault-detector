@@ -377,15 +377,27 @@ class HTTPReceiver:
             }, 413
 
     def get_client_status(self, device_id):
+
         if device_id not in self.device_to_monitor:
-            raise KeyError("Devise is unknown")
+            raise KeyError("Device is unknown")
+
         with self.client_status_lock:
-            last_seen_at = self.last_received_at[device_id]
-        if last_seen_at is None:
+            last_poll = self.last_poll_at[device_id]
+            last_frame = self.last_received_at[device_id]
+
+        now = time.monotonic()
+
+        # A successful authenticated poll indicates the ESP32 is online.
+        # Allow extra time for synchronous JPEG uploads.
+        if last_poll is not None and now - last_poll <= 20:
+
+            if last_frame is not None and now - last_frame <= 15:
+                return "receiving"
+
+            return "polling"
+
+        if last_poll is None and last_frame is None:
             return "never_seen"
-        elapsed_time = time.monotonic() - last_seen_at
-        if elapsed_time <= 15:
-            return "receiving"
 
         return "stale"
 

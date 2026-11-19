@@ -3,7 +3,6 @@ from rclpy.qos import QoSProfile, ReliabilityPolicy, DurabilityPolicy, HistoryPo
 from rclpy.node import Node
 from fault_detector_interfaces.msg import FaultEvent, AlarmEnabled
 from fault_detector_interfaces.srv import AcknowledgeFault, ResetFault, EspAlarmAcknowledge, GetAlarmStatus
-from std_srvs.srv import SetBool
 from fault_detector_nodes.management import AlarmManager
 import json
 
@@ -54,24 +53,8 @@ class AlarmManagerNode(Node):
                                           publish_buzzer_state_msg=self.publish_buzzer_state_msg,
                                           secrets_path=self.get_parameter("secrets_file").value)
 
-        self.monitoring_active = {
-            monitor_id: False
-            for monitor_id in self.monitor_to_device
-        }
-
-        self.monitoring_gate_servers = {}
-
-        for monitor_id in self.monitor_to_device:
-            self.monitoring_gate_servers[monitor_id] = self.create_service(
-                SetBool,
-                f"/{monitor_id}/alarm/monitoring_gate",
-                lambda request, response, mid=monitor_id:
-                self.set_monitoring_gate(request, response, mid)
-            )
 
     def on_fault_event_receive_callback(self, fault_msg, monitor_id):
-        if not self.monitoring_active[monitor_id]:
-            return
         frame_id = fault_msg.frame_id
         device_id = fault_msg.device_id
         fault_type = fault_msg.fault_type
@@ -140,36 +123,6 @@ class AlarmManagerNode(Node):
 
         return response
 
-    def set_monitoring_gate(self, request, response, monitor_id):
-
-        if request.data:
-            self.monitoring_active[monitor_id] = True
-            response.success = True
-            response.message = "Alarm monitoring enabled"
-            return response
-
-        # Block incoming fault events before clearing alarms.
-        self.monitoring_active[monitor_id] = False
-
-        try:
-            self.alarm_manager.get_fault_event_msg(
-                frame_id=0,
-                device_id=self.monitor_to_device[monitor_id],
-                fault_type="ALL",
-                active=False,
-                monitor_id=monitor_id
-            )
-        except Exception as exc:
-            self.get_logger().error(
-                f"Failed to clear alarms for {monitor_id}: {exc}"
-            )
-            response.success = False
-            response.message = "Alarm cleanup failed"
-            return response
-
-        response.success = True
-        response.message = "Alarm monitoring disabled and alarms cleared"
-        return response
 
 
 

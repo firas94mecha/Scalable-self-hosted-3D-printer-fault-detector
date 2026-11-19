@@ -75,7 +75,11 @@
           <span class="monitor-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8 8h8v8H8zM9 2v2m6-2v2m-6 16v2m6-2v2m-13-7h2m-2-6h2m16 6h2m-2-6h2"/></svg></span>
           <div><h3 class="monitor-title">—</h3><span class="device-name">—</span></div>
         </div>
-        <div class="card-badges"><span class="backend-chip">MONITOR ONLY</span><span class="status-pill" data-role="device-status" data-tone="unknown"><i aria-hidden="true"></i><span>Checking</span></span></div>
+        <div class="card-badges">
+          <span class="backend-chip">MONITOR ONLY</span>
+          <span class="status-pill" data-role="monitoring-status" data-tone="unknown"><i aria-hidden="true"></i><span>Checking session</span></span>
+          <span class="status-pill" data-role="device-status" data-tone="unknown"><i aria-hidden="true"></i><span>Checking</span></span>
+        </div>
       </header>
       <div class="card-body">
         <section class="camera-panel" aria-label="Camera">
@@ -115,6 +119,10 @@
       </div>
       <div class="card-footer">
         <div class="control-buttons">
+          <div class="session-buttons" role="group" aria-label="Monitoring session controls">
+            <button type="button" class="action-button action-start" data-action="start" disabled>Start monitoring</button>
+            <button type="button" class="action-button action-end" data-action="end" disabled>End monitoring</button>
+          </div>
           <button type="button" class="action-button action-ack" data-action="acknowledge" disabled>Acknowledge alarm</button>
           <button type="button" class="action-button action-reset" data-action="reset" disabled>Reset faults</button>
           <button type="button" class="action-button action-resume" data-action="resume" hidden disabled>Resume printer <span aria-hidden="true">↗</span></button>
