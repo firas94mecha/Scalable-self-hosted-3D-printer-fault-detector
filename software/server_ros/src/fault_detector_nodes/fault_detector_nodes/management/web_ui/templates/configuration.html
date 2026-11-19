@@ -242,6 +242,47 @@
         </div>
       </section>
 
+
+      <!-- Saved configuration cleanup. All destructive actions are explicit. -->
+      <section class="panel panel-wide removal-panel" aria-labelledby="removal-title">
+        <div class="panel-heading">
+          <span class="step-number">08</span>
+          <div>
+            <h2 id="removal-title">Remove equipment</h2>
+            <p>Detach printer associations or remove retired devices and unused printer definitions.</p>
+          </div>
+        </div>
+
+        <div class="notice" role="note">
+          <strong>Device removal requires ROS monitoring to be stopped.</strong>
+          Removal never sends commands to a physical printer. Device removal also removes its monitor and revokes its credential;
+          printer definitions are preserved. Changes to saved configuration require a ROS restart.
+        </div>
+
+        <div class="field-grid">
+          <div class="removal-column">
+            <h3>Remove device</h3>
+            <label for="remove-device-select">Registered device</label>
+            <select id="remove-device-select" aria-describedby="remove-device-details"></select>
+            <p id="remove-device-details" class="feedback removal-details" aria-live="polite"></p>
+            <button id="remove-device-button" type="button" class="danger-button" disabled>Remove device and monitor</button>
+          </div>
+
+          <div class="removal-column">
+            <h3>Remove printer</h3>
+            <label for="remove-printer-select">Printer definition</label>
+            <select id="remove-printer-select" aria-describedby="remove-printer-details"></select>
+            <p id="remove-printer-details" class="feedback removal-details" aria-live="polite"></p>
+            <div class="removal-actions">
+              <button id="detach-printer-button" type="button" class="secondary-button" disabled>Detach printer</button>
+              <button id="remove-printer-button" type="button" class="danger-button" disabled>Remove printer</button>
+            </div>
+          </div>
+        </div>
+
+        <p id="removal-message" class="feedback" role="status" aria-live="polite"></p>
+      </section>
+
     </main>
   </div>
 </body>

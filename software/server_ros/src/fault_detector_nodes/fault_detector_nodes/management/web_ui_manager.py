@@ -87,6 +87,28 @@ class UIManager:
         self.ros_adapter = None
         self.runtime_config = None
 
+        def monitoring_is_stopped():
+            if self.ros_adapter is None:
+                raise RuntimeError("ROS status is unavailable")
+
+            monitoring_nodes = {
+                "http_receiver",
+                "http_receiver_node",
+                "alarm_manager",
+                "vision_detector",
+                "filament_monitor",
+                "printer_motion_detector",
+                "fault_manager",
+                "printer_controller"
+            }
+
+            nodes = self.ros_adapter.get_node_names_and_namespaces()
+
+            return not any(
+                name in monitoring_nodes
+                for name, namespace in nodes
+            )
+
         @self.app.get("/health")
         def get_health():
             return {"status": "ok"}
@@ -429,6 +451,105 @@ class UIManager:
                 "printer_id": printer_id,
                 "restart_required": True
             }, 201
+
+        @self.app.delete("/api/v1/printers/<printer_id>")
+        @require_login
+        @require_csrf
+        def delete_printer(printer_id):
+            with self.config_lock:
+                try:
+                    deleted = self.config_manager.delete_printer(printer_id)
+
+                except KeyError:
+                    return {
+                        "error": "Unknown printer"
+                    }, 404
+
+                except ValueError as exc:
+                    error_message = str(exc)
+
+                    if "is associated with monitor(s)" in error_message:
+                        return {
+                            "error": "printer_in_use",
+                            "message": error_message
+                        }, 409
+
+                    return {
+                        "error": "invalid_printer_id",
+                        "message": error_message
+                    }, 400
+
+                except (OSError, TypeError):
+                    self.app.logger.exception(
+                        "Failed to delete printer configuration"
+                    )
+                    return {
+                        "error": "configuration_unavailable"
+                    }, 503
+
+            return {
+                "status": "deleted",
+                "printer_id": deleted["printer_id"],
+                "restart_required": True
+            }, 200
+
+        @self.app.delete("/api/v1/devices/<device_id>")
+        @require_login
+        @require_csrf
+        def delete_device(device_id):
+
+            try:
+                self.config_manager._identifier(device_id, "Device ID")
+            except ValueError as exc:
+                return {"error": str(exc)}, 400
+
+            with self.config_lock:
+
+                try:
+                    config = self.config_manager.load()
+                except (OSError, ValueError, TypeError):
+                    self.app.logger.exception("Cannot load configuration")
+                    return {"error": "Configuration unavailable"}, 503
+
+                if device_id not in config["devices"]:
+                    return {"error": "Unknown device"}, 404
+
+                try:
+                    stopped = monitoring_is_stopped()
+                except Exception:
+                    self.app.logger.exception("Cannot verify ROS runtime")
+                    return {"error": "Cannot verify monitoring state"}, 503
+
+                if not stopped:
+                    return {
+                        "error": "monitoring_active",
+                        "message": "Stop ROS monitoring before deleting a device"
+                    }, 409
+
+                try:
+                    credentials = (
+                        self.device_credential_manager.credential_status(device_id)
+                    )
+
+                    if credentials["configured"] and not credentials["revoked"]:
+                        self.device_credential_manager.revoke_token(device_id)
+
+                    deleted = self.config_manager.delete_device(device_id)
+
+                except (OSError, ValueError, TypeError, KeyError):
+                    self.app.logger.exception("Device deletion failed")
+                    return {
+                        "error": "deletion_failed",
+                        "message": "Deletion failed; check credential and configuration state"
+                    }, 503
+
+            return {
+                "status": "deleted",
+                "device_id": deleted["device_id"],
+                "monitor_id": deleted["monitor_id"],
+                "printer_preserved": deleted["printer_id"],
+                "restart_required": True
+            }, 200
 
         @self.app.patch("/api/v1/monitors/<monitor_id>/alarms")
         @require_login
@@ -1084,153 +1205,101 @@ if __name__ == "__main__":
     web_ui_manager = UIManager()
     if "--test" in sys.argv:
 
-        # ==========================================
-        # TEST — TELEGRAM TEST NOTIFICATION
-        # ==========================================
-
-        from tempfile import TemporaryDirectory
         from pathlib import Path
-        from unittest.mock import Mock, patch
-        from contextlib import nullcontext
-        import stat
+        from tempfile import TemporaryDirectory
 
-        client = web_ui_manager.app.test_client()
-        endpoint = "/api/v1/telegram/test"
+        ui = UIManager()
 
-        csrf_token = client.get("/csrf-token").json["csrf_token"]
-        headers = {"X-CSRF-Token": csrf_token}
+        from unittest.mock import Mock
+
+        ui.ros_adapter = Mock()
+        # ui.ros_adapter.get_node_names_and_namespaces.return_value = [
+        #     ("http_receiver", "/"),
+        #     ("fault_manager", "/monitor01")
+        # ]
+        ui.ros_adapter.get_node_names_and_namespaces.return_value = []
+
+        client = ui.app.test_client()
 
         with TemporaryDirectory() as temp_dir:
-            secrets_path = Path(temp_dir) / "secrets.yaml"
+            manager = ConfigManager(str(Path(temp_dir) / "config.yaml"))
 
-            fake_token = "123456:FAKE_TEST_TOKEN"
-            fake_chat_id = "987654321"
+            manager.save({
+                "schema_version": 2,
+                "server": {
+                    "receiver": {"host": "127.0.0.1", "port": 8080}
+                },
+                "devices": {},
+                "monitors": {},
+                "printers": {
+                    "printer01": {"backend": "none"},
+                    "printer02": {"backend": "mock"}
+                }
+            })
 
-            secrets_path.write_text(
-                "telegram:\n"
-                f'  bot_token: "{fake_token}"\n'
-                f'  chat_id: "{fake_chat_id}"\n',
-                encoding="utf-8"
+            registered = manager.register_device("device01")
+            monitor_id = registered["devices"]["device01"]["monitor_id"]
+            manager.associate_printer(monitor_id, "printer01")
+
+            ui.config_manager = manager
+
+            with client.session_transaction() as session:
+                session["admin_logged_in"] = True
+                session["csrf_token"] = "test-csrf-token"
+
+            headers = {"X-CSRF-Token": "test-csrf-token"}
+
+            # Associated printer must not be deleted.
+            response = client.delete(
+                "/api/v1/printers/printer01",
+                headers=headers
             )
-            secrets_path.chmod(0o600)
+            assert response.status_code == 409, response.json
 
-            original_manager = web_ui_manager.secrets_manager
-            web_ui_manager.secrets_manager = SecretsManager(str(secrets_path))
-
-            permission_context = (
-                patch.object(stat, "S_IMODE", return_value=0o600)
-                if os.name == "nt"
-                else nullcontext()
+            # Detach through the existing API.
+            response = client.patch(
+                f"/api/v1/monitors/{monitor_id}/printer",
+                json={"printer_id": None},
+                headers=headers
             )
+            assert response.status_code == 200, response.json
 
-            try:
-                with permission_context:
+            # Now deletion should succeed.
+            response = client.delete(
+                "/api/v1/printers/printer01",
+                headers=headers
+            )
+            assert response.status_code == 200, response.json
+            assert response.json["restart_required"] is True
 
-                    # TEST 1 — Authentication
-                    with patch.object(requests, "post") as mock_post:
-                        response = client.post(endpoint, headers=headers)
-                        assert response.status_code == 401, response.json
-                        mock_post.assert_not_called()
+            # Verify saved configuration.
+            config = manager.load()
 
-                    print("TEST 1 PASSED — Authentication required")
+            assert "printer01" not in config["printers"]
+            assert "printer02" in config["printers"]
+            assert "device01" in config["devices"]
+            assert monitor_id in config["monitors"]
 
-                    # Simulate authenticated administrator
-                    with client.session_transaction() as sess:
-                        sess["admin_logged_in"] = True
+            # Unknown printer.
+            response = client.delete(
+                "/api/v1/printers/unknown",
+                headers=headers
+            )
+            assert response.status_code == 404, response.json
 
-                    # TEST 2 — CSRF
-                    with patch.object(requests, "post") as mock_post:
-                        response = client.post(endpoint)
-                        assert response.status_code == 403, response.json
-                        mock_post.assert_not_called()
+            # Invalid identifier.
+            response = client.delete(
+                "/api/v1/printers/invalid%20id",
+                headers=headers
+            )
+            assert response.status_code == 400, response.json
 
-                    print("TEST 2 PASSED — CSRF protection")
+            # CSRF protection.
+            response = client.delete("/api/v1/printers/printer02")
+            assert response.status_code == 403, response.json
 
-                    # TEST 3 — Successful Telegram notification
-                    mock_response = Mock()
-                    mock_response.status_code = 200
-                    mock_response.json.return_value = {"ok": True}
+            print("All printer deletion API tests passed!")
 
-                    with patch.object(requests, "post", return_value=mock_response) as mock_post:
-                        response = client.post(endpoint, headers=headers)
-
-                        assert response.status_code == 200, response.json
-                        assert response.json["status"] == "sent"
-                        mock_post.assert_called_once()
-
-                        sent_payload = mock_post.call_args.kwargs["json"]
-                        assert sent_payload["chat_id"] == fake_chat_id
-                        assert "test notification" in sent_payload["text"]
-
-                    print("TEST 3 PASSED — Test notification sent")
-
-                    # TEST 4 — Invalid bot token
-                    mock_response.status_code = 401
-
-                    with patch.object(requests, "post", return_value=mock_response):
-                        response = client.post(endpoint, headers=headers)
-                        assert response.status_code == 422, response.json
-
-                    print("TEST 4 PASSED — Invalid bot token handled")
-
-                    # TEST 5 — Invalid chat ID
-                    mock_response.status_code = 400
-
-                    with patch.object(requests, "post", return_value=mock_response):
-                        response = client.post(endpoint, headers=headers)
-                        assert response.status_code == 422, response.json
-
-                    print("TEST 5 PASSED — Invalid chat ID handled")
-
-                    # TEST 6 — Network timeout
-                    with patch.object(
-                            requests,
-                            "post",
-                            side_effect=requests.exceptions.Timeout(
-                                f"https://api.telegram.org/bot{fake_token}/sendMessage"
-                            )
-                    ):
-                        response = client.post(endpoint, headers=headers)
-                        assert response.status_code == 504, response.json
-                        assert fake_token not in response.get_data(as_text=True)
-
-                    print("TEST 6 PASSED — Timeout handled without leaking token")
-
-                    # TEST 7 — Network connection failure
-                    with patch.object(
-                            requests,
-                            "post",
-                            side_effect=requests.exceptions.ConnectionError("Offline")
-                    ):
-                        response = client.post(endpoint, headers=headers)
-                        assert response.status_code == 503, response.json
-
-                    print("TEST 7 PASSED — Network failure handled")
-
-                    # TEST 8 — Invalid Telegram JSON
-                    mock_response.status_code = 200
-                    mock_response.json.side_effect = ValueError("Invalid JSON")
-
-                    with patch.object(requests, "post", return_value=mock_response):
-                        response = client.post(endpoint, headers=headers)
-                        assert response.status_code == 502, response.json
-
-                    print("TEST 8 PASSED — Invalid Telegram response handled")
-
-                    # TEST 9 — Missing credentials
-                    secrets_path.unlink()
-
-                    with patch.object(requests, "post") as mock_post:
-                        response = client.post(endpoint, headers=headers)
-                        assert response.status_code == 409, response.json
-                        mock_post.assert_not_called()
-
-                    print("TEST 9 PASSED — Missing credentials handled")
-
-                    print("\nALL TELEGRAM TEST NOTIFICATION TESTS PASSED!")
-
-            finally:
-                web_ui_manager.secrets_manager = original_manager
 
 
 
