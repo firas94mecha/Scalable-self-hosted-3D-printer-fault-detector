@@ -354,6 +354,63 @@ class ConfigManager:
 
         return copy.deepcopy(config["printers"][printer_id])
 
+    def delete_device(self, device_id):
+        """
+        Remove a registered device and its associated monitor.
+
+        The caller must verify that monitoring has explicitly ended.
+        This method changes saved configuration only.
+        """
+        self._identifier(device_id, "Device ID")
+
+        config = self.load()
+
+        if device_id not in config["devices"]:
+            raise KeyError(f"Device {device_id} does not exist")
+
+        monitor_id = config["devices"][device_id]["monitor_id"]
+        printer_id = config["monitors"][monitor_id]["printer_id"]
+
+        del config["devices"][device_id]
+        del config["monitors"][monitor_id]
+
+        self.save(config)
+
+        return {
+            "device_id": device_id,
+            "monitor_id": monitor_id,
+            "printer_id": printer_id
+        }
+
+    def delete_printer(self, printer_id):
+        """
+        Remove a printer definition only when no monitor uses it.
+        """
+        self._identifier(printer_id, "Printer ID")
+
+        config = self.load()
+
+        if printer_id not in config["printers"]:
+            raise KeyError(f"Printer {printer_id} does not exist")
+
+        associated_monitors = [
+            monitor_id
+            for monitor_id, monitor in config["monitors"].items()
+            if monitor["printer_id"] == printer_id
+        ]
+
+        if associated_monitors:
+            raise ValueError(
+                f"Printer {printer_id} is associated with monitor(s): "
+                + ", ".join(sorted(associated_monitors))
+            )
+
+        del config["printers"][printer_id]
+
+        self.save(config)
+
+        return {"printer_id": printer_id}
+
     def update_monitor_alarms(self, monitor_id, updates):
         # Validate monitor ID
         self._identifier(monitor_id, "Monitor ID", monitor=True)
