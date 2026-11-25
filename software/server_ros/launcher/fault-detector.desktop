@@ -1,0 +1,12 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=3D Printer Fault Detector
+GenericName=3D Printer Monitoring
+Comment=Monitor 3D printers and detect printing faults
+Exec=@LAUNCHER_PATH@
+Icon=@ICON_PATH@
+Terminal=false
+Categories=Utility;Engineering;
+Keywords=3D;Printer;Monitoring;Fault;Detection;ROS;
+StartupNotify=false

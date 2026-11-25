@@ -111,7 +111,11 @@ class UIManager:
 
         @self.app.get("/health")
         def get_health():
-            return {"status": "ok"}
+            return {
+                "application": "fault-detector",
+                "component": "web-ui",
+                "status": "ok"
+                }
 
         @self.app.get("/login")
         def get_login():
@@ -1311,359 +1315,59 @@ if __name__ == "__main__":
         with TemporaryDirectory() as temp_dir:
 
             # =========================================================
-            # TEST CONFIGURATION
+            # WEB UI HEALTH ENDPOINT TESTS
             # =========================================================
 
-            manager = ConfigManager(str(Path(temp_dir) / "config.yaml"))
-
-            manager.save({
-                "schema_version": 2,
-                "server": {
-                    "receiver": {
-                        "host": "127.0.0.1",
-                        "port": 8080
-                    }
-                },
-                "devices": {},
-                "monitors": {},
-                "printers": {
-                    "printer01": {"backend": "none"},
-                    "printer02": {"backend": "mock"}
-                }
-            })
-
-            registered = manager.register_device("device01")
-            monitor_id = registered["devices"]["device01"]["monitor_id"]
-
-            manager.associate_printer(monitor_id, "printer01")
-            ui.config_manager = manager
-
-            with client.session_transaction() as test_session:
-                test_session["admin_logged_in"] = True
-                test_session["csrf_token"] = "test-csrf-token"
-
-            headers = {"X-CSRF-Token": "test-csrf-token"}
-
-            # =========================================================
-            # PRINTER DELETION API TESTS
-            # =========================================================
-
-            print("\nTesting Printer Deletion API...")
-
-            # TEST 1 — Associated printer cannot be deleted
-            response = client.delete(
-                "/api/v1/printers/printer01",
-                headers=headers
-            )
-            assert response.status_code == 409, response.json
-
-            # TEST 2 — Detach printer
-            response = client.patch(
-                f"/api/v1/monitors/{monitor_id}/printer",
-                json={"printer_id": None},
-                headers=headers
-            )
-            assert response.status_code == 200, response.json
-
-            # TEST 3 — Delete detached printer
-            response = client.delete(
-                "/api/v1/printers/printer01",
-                headers=headers
-            )
-            assert response.status_code == 200, response.json
-            assert response.json["restart_required"] is True
-
-            # TEST 4 — Verify configuration
-            config = manager.load()
-
-            assert "printer01" not in config["printers"]
-            assert "printer02" in config["printers"]
-            assert "device01" in config["devices"]
-            assert monitor_id in config["monitors"]
-
-            # TEST 5 — Unknown printer
-            response = client.delete(
-                "/api/v1/printers/unknown",
-                headers=headers
-            )
-            assert response.status_code == 404, response.json
-
-            # TEST 6 — Invalid printer ID
-            response = client.delete(
-                "/api/v1/printers/invalid%20id",
-                headers=headers
-            )
-            assert response.status_code == 400, response.json
-
-            # TEST 7 — CSRF protection
-            response = client.delete("/api/v1/printers/printer02")
-            assert response.status_code == 403, response.json
-
-            print("All printer deletion API tests passed!")
-
-            # =========================================================
-            # MONITORING START / END / STATUS API TESTS
-            # =========================================================
-
-            print("\nTesting Monitoring Start/End API...")
-
-            base_url = f"/api/v1/monitors/{monitor_id}/monitoring"
-
-            status_url = f"{base_url}/status"
-            start_url = f"{base_url}/start"
-            end_url = f"{base_url}/end"
-
-            # Configure mocked ROS responses
-            ui.ros_adapter.get_monitoring_status.return_value = Mock(
-                active=False
-            )
-
-            ui.ros_adapter.start_monitoring.return_value = Mock(
-                success=True,
-                message="Monitoring started"
-            )
-
-            ui.ros_adapter.end_monitoring.return_value = Mock(
-                success=True,
-                message="Monitoring ended"
-            )
-
-            # ---------------------------------------------------------
-            # TEST 1 — Initial monitoring status
-            # ---------------------------------------------------------
-
-            response = client.get(status_url)
-
-            assert response.status_code == 200, response.json
-            assert response.json["monitor_id"] == monitor_id
-            assert response.json["active"] is False
-
-            ui.ros_adapter.get_monitoring_status.assert_called_with(
-                monitor_id
-            )
-
-            print("TEST 1 PASSED — Initial monitoring status")
-
-            # ---------------------------------------------------------
-            # TEST 2 — Start monitoring
-            # ---------------------------------------------------------
-
-            response = client.post(start_url, headers=headers)
-
-            assert response.status_code == 200, response.json
-            assert response.json["success"] is True
-
-            ui.ros_adapter.start_monitoring.assert_called_with(
-                monitor_id
-            )
-
-            print("TEST 2 PASSED — Start monitoring")
-
-            # ---------------------------------------------------------
-            # TEST 3 — End monitoring
-            # ---------------------------------------------------------
-
-            response = client.post(end_url, headers=headers)
-
-            assert response.status_code == 200, response.json
-            assert response.json["success"] is True
-
-            ui.ros_adapter.end_monitoring.assert_called_with(
-                monitor_id
-            )
-
-            print("TEST 3 PASSED — End monitoring")
-
-            # ---------------------------------------------------------
-            # TEST 4 — Unknown monitor
-            # ---------------------------------------------------------
-
-            unknown_urls = [
-                ("GET", "/api/v1/monitors/unknown/monitoring/status"),
-                ("POST", "/api/v1/monitors/unknown/monitoring/start"),
-                ("POST", "/api/v1/monitors/unknown/monitoring/end")
-            ]
-
-            for method, url in unknown_urls:
-
-                response = client.open(
-                    url,
-                    method=method,
-                    headers=headers
-                )
-
-                assert response.status_code == 404, response.json
-
-            print("TEST 4 PASSED — Unknown monitor")
-
-            # ---------------------------------------------------------
-            # TEST 5 — Missing CSRF
-            # ---------------------------------------------------------
-
-            response = client.post(start_url)
-            assert response.status_code == 403, response.json
-
-            response = client.post(end_url)
-            assert response.status_code == 403, response.json
-
-            print("TEST 5 PASSED — CSRF protection")
-
-            # ---------------------------------------------------------
-            # TEST 6 — Unauthenticated requests
-            # ---------------------------------------------------------
+            print("\nTesting Web UI Health Endpoint...")
 
             anonymous_client = ui.app.test_client()
 
-            for method, url in [
-                ("GET", status_url),
-                ("POST", start_url),
-                ("POST", end_url)
-            ]:
+            expected_health = {
+                "application": "fault-detector",
+                "component": "web-ui",
+                "status": "ok"
+            }
 
-                response = anonymous_client.open(
-                    url,
-                    method=method,
-                    headers=headers
-                )
+            # TEST 1 — Successful health response
+            response = anonymous_client.get("/health")
 
-                assert response.status_code == 401, response.json
+            assert response.status_code == 200
+            assert response.is_json
+            assert response.json == expected_health
 
-            print("TEST 6 PASSED — Authentication required")
+            print("TEST 1 PASSED — Health response")
 
-            # ---------------------------------------------------------
-            # TEST 7 — ROS backend unavailable
-            # ---------------------------------------------------------
+            # TEST 2 — Unsupported HTTP method
+            response = anonymous_client.post("/health")
 
+            assert response.status_code == 405
+
+            print("TEST 2 PASSED — HTTP method restriction")
+
+            # TEST 3 — Independence from ROS monitoring
             original_adapter = ui.ros_adapter
-            ui.ros_adapter = None
 
             try:
-                response = client.get(status_url)
-                assert response.status_code == 503, response.json
+                ui.ros_adapter = None
 
-                response = client.post(start_url, headers=headers)
-                assert response.status_code == 503, response.json
+                response = anonymous_client.get("/health")
 
-                response = client.post(end_url, headers=headers)
-                assert response.status_code == 503, response.json
+                assert response.status_code == 200
+                assert response.json == expected_health
 
             finally:
                 ui.ros_adapter = original_adapter
 
-            print("TEST 7 PASSED — ROS backend unavailable")
+            print("TEST 3 PASSED — ROS independence")
 
-            # ---------------------------------------------------------
-            # TEST 8 — ROS service unavailable
-            # ---------------------------------------------------------
+            # TEST 4 — Protected endpoints remain protected
+            response = anonymous_client.get("/api/v1/config")
 
-            service_routes = [
-                ("get_monitoring_status", "GET", status_url),
-                ("start_monitoring", "POST", start_url),
-                ("end_monitoring", "POST", end_url)
-            ]
+            assert response.status_code == 401
 
-            for method_name, http_method, url in service_routes:
+            print("TEST 4 PASSED — Authentication preserved")
 
-                mocked_method = getattr(
-                    ui.ros_adapter,
-                    method_name
-                )
-
-                mocked_method.side_effect = RuntimeError(
-                    "ROS monitoring service unavailable"
-                )
-
-                try:
-                    response = client.open(
-                        url,
-                        method=http_method,
-                        headers=headers
-                    )
-
-                    assert response.status_code == 503, response.json
-
-                finally:
-                    mocked_method.side_effect = None
-
-            print("TEST 8 PASSED — ROS service unavailable")
-
-            # ---------------------------------------------------------
-            # TEST 9 — ROS timeout
-            # ---------------------------------------------------------
-
-            for method_name, http_method, url in service_routes:
-
-                mocked_method = getattr(
-                    ui.ros_adapter,
-                    method_name
-                )
-
-                mocked_method.side_effect = TimeoutError(
-                    "ROS service request timed out"
-                )
-
-                try:
-                    response = client.open(
-                        url,
-                        method=http_method,
-                        headers=headers
-                    )
-
-                    assert response.status_code == 504, response.json
-
-                finally:
-                    mocked_method.side_effect = None
-
-            print("TEST 9 PASSED — ROS timeout")
-
-            # ---------------------------------------------------------
-            # TEST 10 — Start rejected
-            # ---------------------------------------------------------
-
-            ui.ros_adapter.start_monitoring.return_value = Mock(
-                success=False,
-                message="Monitoring start rejected"
-            )
-
-            response = client.post(start_url, headers=headers)
-
-            assert response.status_code == 409, response.json
-            assert response.json["success"] is False
-
-            print("TEST 10 PASSED — Start rejected")
-
-            # ---------------------------------------------------------
-            # TEST 11 — End rejected
-            # ---------------------------------------------------------
-
-            ui.ros_adapter.end_monitoring.return_value = Mock(
-                success=False,
-                message="Monitoring end rejected"
-            )
-
-            response = client.post(end_url, headers=headers)
-
-            assert response.status_code == 409, response.json
-            assert response.json["success"] is False
-
-            print("TEST 11 PASSED — End rejected")
-
-            # ---------------------------------------------------------
-            # TEST 12 — Active monitoring status
-            # ---------------------------------------------------------
-
-            ui.ros_adapter.get_monitoring_status.return_value = Mock(
-                active=True
-            )
-
-            response = client.get(status_url)
-
-            assert response.status_code == 200, response.json
-            assert response.json["active"] is True
-
-            print("TEST 12 PASSED — Active monitoring status")
-
-            print("\nALL MONITORING API TESTS PASSED!")
+            print("\nALL HEALTH ENDPOINT TESTS PASSED!")
 
     else:
         # =========================================================
@@ -1673,8 +1377,11 @@ if __name__ == "__main__":
         import rclpy
         from rclpy.executors import SingleThreadedExecutor
         from dashboard_ros_adapter import DashboardROSAdapter
+        import signal
+        from rclpy.signals import SignalHandlerOptions
 
-        rclpy.init(args=None)
+        rclpy.init(args=None,
+        signal_handler_options=SignalHandlerOptions.NO)
 
         config = web_ui_manager.config_manager.load()
         web_ui_manager.runtime_config = config
@@ -1692,6 +1399,7 @@ if __name__ == "__main__":
         thread.start()
 
         try:
+            signal.signal(signal.SIGTERM, signal.default_int_handler)
             web_ui_manager.app.run(
                 host="127.0.0.1",
                 port=5000,

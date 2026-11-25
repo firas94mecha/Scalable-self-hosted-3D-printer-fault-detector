@@ -1,0 +1,83 @@
+<svg xmlns="http://www.w3.org/2000/svg"
+     width="256"
+     height="256"
+     viewBox="0 0 256 256">
+
+    <!-- Background -->
+    <rect width="256"
+          height="256"
+          rx="48"
+          fill="#17212B"/>
+
+    <!-- Printer frame -->
+    <path d="M48 198 V48 H208 V198"
+          fill="none"
+          stroke="#E2E8F0"
+          stroke-width="12"
+          stroke-linecap="round"
+          stroke-linejoin="round"/>
+
+    <!-- Horizontal gantry -->
+    <path d="M48 92 H208"
+          stroke="#E2E8F0"
+          stroke-width="10"/>
+
+    <!-- Print head -->
+    <rect x="108"
+          y="78"
+          width="40"
+          height="36"
+          rx="6"
+          fill="#38BDF8"/>
+
+    <!-- Nozzle -->
+    <path d="M120 114 H136 L128 128 Z"
+          fill="#E2E8F0"/>
+
+    <!-- Printed object -->
+    <path d="M92 174 L128 138 L164 174 Z"
+          fill="#38BDF8"/>
+
+    <!-- Print bed -->
+    <rect x="66"
+          y="180"
+          width="124"
+          height="10"
+          rx="5"
+          fill="#E2E8F0"/>
+
+    <!-- Camera -->
+    <rect x="164"
+          y="54"
+          width="34"
+          height="24"
+          rx="5"
+          fill="#64748B"/>
+
+    <circle cx="181"
+            cy="66"
+            r="8"
+            fill="#38BDF8"/>
+
+    <!-- Fault indicator -->
+    <circle cx="204"
+            cy="204"
+            r="34"
+            fill="#17212B"/>
+
+    <circle cx="204"
+            cy="204"
+            r="28"
+            fill="#F97316"/>
+
+    <path d="M204 188 V207"
+          stroke="#FFFFFF"
+          stroke-width="7"
+          stroke-linecap="round"/>
+
+    <circle cx="204"
+            cy="218"
+            r="4"
+            fill="#FFFFFF"/>
+
+</svg>
