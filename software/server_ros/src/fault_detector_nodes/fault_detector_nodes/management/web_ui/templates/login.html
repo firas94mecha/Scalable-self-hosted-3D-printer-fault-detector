@@ -1,31 +1,44 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <title>3D Fault Detector — Login</title>
-
-    <link rel="stylesheet"
-          href="{{ url_for('static', filename='css/style.css') }}">
-
-    <script src="{{ url_for('static', filename='js/login.js') }}" defer></script>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>3D Fault Detector — Login</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/admin.css') }}">
+  <script src="{{ url_for('static', filename='js/admin_common.js') }}" defer></script>
+  <script src="{{ url_for('static', filename='js/login.js') }}" defer></script>
 </head>
-
-<body>
-    <h1>3D Fault Detector</h1>
-    <h2>Administrator Login</h2>
-
-    <form id="login-form">
-        <input
-            type="password"
-            id="password"
-            placeholder="Password"
-            autocomplete="current-password"
-            required
-        >
-
-        <button type="submit">Log In</button>
-    </form>
-
-    <p id="login-message" role="status" aria-live="polite"></p>
+<body class="admin-page">
+  <main class="admin-shell">
+    <header class="admin-brand"><span class="admin-mark" aria-hidden="true">FD</span><div><strong>3D Fault Detector</strong><small>Local management console</small></div></header>
+    <section class="admin-card">
+      <p class="admin-kicker">Administrator access</p>
+      <h1>Welcome back</h1>
+      <p class="admin-muted">Enter your Fault Detector password to continue.</p>
+      <form id="login-form" method="post" autocomplete="on">
+        <label for="password">Password</label>
+        <input id="password" type="password" required autocomplete="current-password" autofocus>
+        <button type="submit" disabled>Log in</button>
+        <p id="login-message" class="admin-feedback" role="status" aria-live="polite"></p>
+      </form>
+      <details id="recovery-panel"><summary>Forgot your password?</summary>
+        <p>Choose a new Fault Detector password. Confirm the matching code on your Ubuntu desktop, then authenticate with your Linux account in the system dialog.</p>
+        <form id="recovery-form" method="post">
+          <label for="recovery-password">New Fault Detector password</label>
+          <input id="recovery-password" type="password" autocomplete="new-password" required maxlength="256">
+          <label for="recovery-confirmation">Confirm password</label>
+          <input id="recovery-confirmation" type="password" autocomplete="new-password" required maxlength="256">
+          <p id="recovery-strength" class="admin-hint">1–128 characters. A long, unique passphrase is recommended.</p>
+          <button type="submit" disabled>Verify Linux account and reset</button>
+          <p id="recovery-message" class="admin-feedback" role="status" aria-live="polite"></p>
+        </form>
+        <details><summary>Terminal fallback (no desktop agent)</summary>
+          <p>As the installation owner, activate the virtual environment and enter the management directory. Run:</p>
+          <code>python3 admin_web_security.py reset-password</code>
+        </details>
+      </details>
+    </section>
+    <footer class="admin-footer">Self-hosted · Local management only</footer>
+  </main>
 </body>
 </html>

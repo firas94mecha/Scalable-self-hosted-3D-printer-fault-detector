@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>3D Fault Detector — First-run setup</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/admin.css') }}">
+  <script src="{{ url_for('static', filename='js/admin_common.js') }}" defer></script>
+  <script src="{{ url_for('static', filename='js/setup.js') }}" defer></script>
+</head>
+<body class="admin-page">
+  <main class="admin-shell">
+    <header class="admin-brand"><span class="admin-mark" aria-hidden="true">FD</span><div><strong>3D Fault Detector</strong><small>Local management console</small></div></header>
+    <section class="admin-card">
+      <p class="admin-kicker">First launch</p>
+      <h1>Set up access</h1>
+      <p class="admin-muted">Choose how you want to protect your local management console.</p>
+      <form id="setup-form" method="post" autocomplete="off">
+        <p class="admin-hint">Verify your Linux account using the Ubuntu desktop dialog. No terminal or setup token is needed for normal setup.</p>
+        <details id="setup-help"><summary>Terminal fallback (no desktop agent)</summary>
+          <p>As the installation owner, activate the virtual environment and enter the management directory. Run:</p>
+          <code>python3 admin_web_security.py show-setup-token</code>
+          <label class="admin-check"><input id="use-setup-token" type="checkbox"> Use a terminal setup code instead</label>
+          <div id="setup-token-fields" hidden>
+            <label for="setup-token">One-time setup code</label>
+            <input id="setup-token" type="password" autocomplete="off" spellcheck="false" disabled pattern="[A-Za-z0-9_\-]{43}" maxlength="43">
+          </div>
+        </details>
+        <fieldset id="mode-options"><legend>Access mode</legend>
+          <label class="admin-choice"><input type="radio" name="mode" value="protected" checked><span><strong>Password protected</strong><small>Recommended. Require a password to manage your printers.</small></span></label>
+          <label class="admin-choice"><input type="radio" name="mode" value="open"><span><strong>No password</strong><small>Open the dashboard directly on this computer.</small></span></label>
+        </fieldset>
+        <fieldset id="setup-password-fields" class="admin-fields">
+          <label for="setup-password">New password</label>
+          <input id="setup-password" type="password" autocomplete="new-password" required minlength="1" maxlength="256" aria-describedby="setup-strength">
+          <label for="setup-confirmation">Confirm password</label>
+          <input id="setup-confirmation" type="password" autocomplete="new-password" required maxlength="256">
+          <p id="setup-strength" class="admin-hint">1–128 characters. A long, unique passphrase is recommended.</p>
+        </fieldset>
+        <div id="setup-open-warning" class="admin-warning" hidden><strong>Anyone with local access can manage your printers.</strong><p>Choose this only on a trusted computer. Do not expose the management interface to other hosts.</p><label class="admin-check"><input id="setup-accept" type="checkbox" disabled> I understand the risk.</label></div>
+        <button type="submit" disabled>Verify Linux account and complete setup</button>
+        <p id="setup-message" class="admin-feedback" role="status" aria-live="polite"></p>
+      </form>
+    </section>
+    <footer class="admin-footer">Self-hosted · Local management only</footer>
+  </main>
+</body>
+</html>
