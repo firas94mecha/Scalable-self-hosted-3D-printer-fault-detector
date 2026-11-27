@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>3D Fault Detector — Administrator security</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/admin.css') }}">
+  <script src="{{ url_for('static', filename='js/admin_common.js') }}" defer></script>
+  <script src="{{ url_for('static', filename='js/account.js') }}" defer></script>
+</head>
+<body class="admin-page admin-wide">
+  <main class="admin-shell">
+    <header class="admin-brand"><span class="admin-mark" aria-hidden="true">FD</span><div><strong>3D Fault Detector</strong><small>Local management console</small></div></header>
+    <nav class="admin-nav" aria-label="Main navigation"><a href="/dashboard">Dashboard</a><a href="/configuration">Configuration</a><a href="/account" aria-current="page">Account</a></nav>
+    <section class="admin-card">
+      <div class="admin-heading"><div><p class="admin-kicker">Administrator security</p><h1>Manage access</h1></div><span id="account-mode" class="admin-badge">Checking…</span></div>
+      <p class="admin-muted">Password settings apply immediately. Your monitoring processes are not restarted.</p>
+      <p id="account-message" class="admin-feedback" role="status" aria-live="polite"></p>
+      <section id="protected-panel" hidden>
+        <h2>Change password</h2>
+        <form id="change-form" method="post">
+          <label for="change-current">Current password</label><input id="change-current" type="password" autocomplete="current-password" required>
+          <label for="change-new">New password</label><input id="change-new" type="password" autocomplete="new-password" required maxlength="256" aria-describedby="change-strength">
+          <label for="change-confirm">Confirm new password</label><input id="change-confirm" type="password" autocomplete="new-password" required maxlength="256">
+          <p id="change-strength" class="admin-hint">1–128 characters. A long, unique passphrase is recommended.</p>
+          <button type="submit" disabled>Change password</button>
+          <p class="admin-hint">All browser sessions will need to log in again.</p>
+        </form>
+        <hr>
+        <h2>Disable password protection</h2>
+        <div class="admin-warning"><strong>This removes the Web UI password requirement.</strong><p>Other local users and applications will be able to access monitoring data and printer controls.</p></div>
+        <form id="disable-form" method="post">
+          <label for="disable-current">Current password</label><input id="disable-current" type="password" autocomplete="current-password" required>
+          <label class="admin-check"><input id="disable-accept" type="checkbox" required> I understand the risk.</label>
+          <button type="submit" class="admin-danger" disabled>Disable password</button>
+        </form>
+        <hr><button type="button" id="account-logout" class="admin-secondary" disabled>Log out</button>
+      </section>
+      <section id="open-panel" hidden>
+        <div class="admin-warning"><strong>Password protection is disabled.</strong><p>Anyone with local access can use the Web UI. Enable a password to restrict access.</p></div>
+        <h2>Enable password protection</h2>
+        <form id="enable-form" method="post">
+          <label for="enable-new">New password</label><input id="enable-new" type="password" autocomplete="new-password" required maxlength="256" aria-describedby="enable-strength">
+          <label for="enable-confirm">Confirm password</label><input id="enable-confirm" type="password" autocomplete="new-password" required maxlength="256">
+          <p id="enable-strength" class="admin-hint">1–128 characters. A long, unique passphrase is recommended.</p>
+          <button type="submit" disabled>Enable password</button>
+          <p class="admin-hint">You will be asked to log in with your new password.</p>
+        </form>
+      </section>
+    </section>
+    <footer class="admin-footer">Self-hosted · Local management only</footer>
+  </main>
+</body>
+</html>

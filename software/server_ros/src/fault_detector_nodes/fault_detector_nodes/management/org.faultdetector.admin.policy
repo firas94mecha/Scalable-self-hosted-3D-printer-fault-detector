@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN" "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
+<policyconfig>
+  <vendor>3D Fault Detector</vendor>
+  <action id="org.faultdetector.admin.setup-protected">
+    <description>Set up password-protected Fault Detector access</description>
+    <message>Authenticate to create the Fault Detector administrator password requested in the browser. Approve only your own request.</message>
+    <defaults>
+      <allow_any>no</allow_any>
+      <allow_inactive>no</allow_inactive>
+      <allow_active>auth_self</allow_active>
+    </defaults>
+  </action>
+  <action id="org.faultdetector.admin.setup-passwordless">
+    <description>Set up Fault Detector without password protection</description>
+    <message>Authenticate to enable passwordless Fault Detector access for local users. Approve only your own request.</message>
+    <defaults>
+      <allow_any>no</allow_any>
+      <allow_inactive>no</allow_inactive>
+      <allow_active>auth_self</allow_active>
+    </defaults>
+  </action>
+  <action id="org.faultdetector.admin.reset-password">
+    <description>Reset the Fault Detector administrator password</description>
+    <message>Authenticate to reset the Fault Detector administrator password requested in the browser. Approve only your own request.</message>
+    <defaults>
+      <allow_any>no</allow_any>
+      <allow_inactive>no</allow_inactive>
+      <allow_active>auth_self</allow_active>
+    </defaults>
+  </action>
+</policyconfig>

@@ -1,6 +1,8 @@
-from flask import Flask, request, session, render_template, redirect, url_for, Response, make_response
+from flask import Flask, request, session, render_template, redirect, url_for, Response, make_response, g
 import os
-from werkzeug.security import check_password_hash
+from datetime import timedelta
+from admin_account_manager import AdminAccountManager, AccountStateError, InvalidPasswordError
+from admin_web_security import AdminWebSecurity, admin_path
 from functools import wraps
 import sys
 import secrets
@@ -13,33 +15,30 @@ import yaml
 import requests
 from pathlib import Path
 from device_credential_manager import DeviceCredentialManager
+from admin_graphical_routes import register_graphical_admin_routes
 
 
 def require_login(func):
     @wraps(func)
     def wrapper(*args, **kwargs):
-        if not session.get("admin_logged_in", False):
+        if not getattr(g, "admin_authenticated", False):
             return {"error": "Unauthorized"}, 401
         return func(*args, **kwargs)
-
     return wrapper
 
 
 def require_csrf(func):
     @wraps(func)
     def wrapper(*args, **kwargs):
-        expected_token = session.get("csrf_token")
-        received_token = request.headers.get("X-CSRF-Token")
-        if expected_token is None or len(expected_token) == 0:
-            return {"status": "Invalid session token"}, 403
-        if received_token is None or len(received_token) == 0:
-            return {"status": "Invalid request token"}, 403
-
-        if not secrets.compare_digest(expected_token, received_token):
-            return {"status": "Session token and request token don't match"}, 403
-
+        expected = session.get("csrf_token")
+        received = request.headers.get("X-CSRF-Token")
+        if (not isinstance(expected, str)
+                or re.fullmatch(r"[A-Za-z0-9_-]{43}", expected) is None
+                or not isinstance(received, str)
+                or re.fullmatch(r"[A-Za-z0-9_-]{43}", received) is None
+                or not secrets.compare_digest(expected, received)):
+            return {"status": "Invalid CSRF token"}, 403
         return func(*args, **kwargs)
-
     return wrapper
 
 
@@ -53,19 +52,26 @@ class UIManager:
         self.app.config.update({"SESSION_COOKIE_HTTPONLY": True})
         self.app.config.update({"SESSION_COOKIE_SAMESITE": "Lax"})
         self.app.config.update({"SESSION_COOKIE_SECURE": False})
-        self.password_hash = os.environ.get("FAULT_DETECTOR_ADMIN_PASSWORD_HASH")
-        self.app.secret_key = os.environ.get("FAULT_DETECTOR_WEB_SECRET_KEY")
         self.config_yaml_path = os.environ.get("FAULT_DETECTOR_CONFIG_FILE")
-        # FAULT_DETECTOR_CONFIG_FILE_TEST #FAULT_DETECTOR_CONFIG_FILE
         self.secrets_yaml_path = os.environ.get("FAULT_DETECTOR_SECRETS_FILE")
         if not self.secrets_yaml_path:
             raise RuntimeError("Missing FAULT_DETECTOR_SECRETS_FILE environment variable")
-        if self.password_hash is None or len(self.password_hash) == 0:
-            raise RuntimeError("missing password hash")
-        if self.app.secret_key is None or len(self.app.secret_key) == 0:
-            raise RuntimeError("missing secret key")
-        if self.config_yaml_path is None or len(self.config_yaml_path) == 0:
+        if not self.config_yaml_path:
             raise RuntimeError("Missing config.yaml")
+
+        self.admin_account_manager = AdminAccountManager(admin_path())
+        self.admin_security = AdminWebSecurity(self.admin_account_manager)
+        self.app.secret_key = self.admin_security.prepare(
+            os.environ.get("FAULT_DETECTOR_ADMIN_PASSWORD_HASH"),
+            os.environ.get("FAULT_DETECTOR_WEB_SECRET_KEY")
+        )
+        # Browser session cookie; signed sessions have a twelve-hour maximum age.
+        self.app.config["PERMANENT_SESSION_LIFETIME"] = timedelta(hours=12)
+        self.login_lock = threading.Lock()
+        self.login_failures = 0
+        self.login_failure_start = 0.0
+        self.login_blocked_until = 0.0
+        register_graphical_admin_routes(self, require_csrf)
 
         self.config_manager = ConfigManager(self.config_yaml_path)
         self.config = dict()
@@ -109,63 +115,212 @@ class UIManager:
                 for name, namespace in nodes
             )
 
+        @self.app.before_request
+        def check_admin_session():
+            # The management interface is local only. Do not trust proxy headers.
+            if request.remote_addr != "127.0.0.1" or request.host not in {
+                "127.0.0.1:5000", "localhost:5000", "127.0.0.1", "localhost"
+            }:
+                return {"error": "Local management access only"}, 403
+
+            # Health is independent of authentication and ROS. Static assets are public.
+            if request.endpoint in {"get_health", "static"}:
+                return None
+
+            g.admin_authenticated = False
+            g.admin_setup_required = False
+            g.admin_status = None
+            try:
+                g.admin_setup_required = self.admin_security.setup_required()
+                if g.admin_setup_required:
+                    # Preserve the anonymous CSRF token, not any old authentication.
+                    if "auth_revision" in session or "admin_logged_in" in session:
+                        session.clear()
+                    return None
+
+                g.admin_status = self.admin_account_manager.get_status()
+            except (OSError, ValueError, RuntimeError):
+                session.clear()
+                self.app.logger.error("Administrator credential state unavailable")
+                return {"error": "Administrator security unavailable"}, 503
+
+            revision = g.admin_status["auth_revision"]
+            if "auth_revision" in session or "admin_logged_in" in session:
+                if (type(session.get("auth_revision")) is not int
+                        or session.get("auth_revision") != revision):
+                    session.clear()
+
+            if not g.admin_status["password_enabled"]:
+                # Explicit passwordless configuration only, never missing credentials.
+                session["auth_revision"] = revision
+                g.admin_authenticated = True
+            else:
+                g.admin_authenticated = (
+                    session.get("admin_logged_in") is True
+                    and type(session.get("auth_revision")) is int
+                    and session["auth_revision"] == revision
+                )
+            return None
+
+        @self.app.after_request
+        def protect_management_responses(response):
+            if request.endpoint != "static":
+                response.headers["Cache-Control"] = "no-store, private"
+                response.headers["X-Content-Type-Options"] = "nosniff"
+                response.headers["Referrer-Policy"] = "no-referrer"
+                response.headers["X-Frame-Options"] = "DENY"
+            return response
+
+        def admin_error(message, code):
+            return {"error": message, "status": message}, code
+
+        def admin_store_error():
+            self.app.logger.error("Administrator credential operation failed")
+            return admin_error("Administrator security unavailable", 503)
+
+        def admin_page_redirect():
+            if g.admin_setup_required:
+                return redirect(url_for("get_setup"))
+            if not g.admin_authenticated:
+                return redirect(url_for("get_login"))
+            return None
+
+        def read_password_json(fields):
+            data = request.get_json(silent=True)
+            if not isinstance(data, dict) or set(data) != set(fields):
+                return None
+            return data
+
+        def confirmed_password(data, field="new_password"):
+            password = data[field]
+            self.admin_account_manager._validate_password(password)
+            if not isinstance(data["confirmation"], str) or password != data["confirmation"]:
+                raise ValueError("Passwords do not match")
+            return password
+
         @self.app.get("/health")
         def get_health():
-            return {
-                "application": "fault-detector",
-                "component": "web-ui",
-                "status": "ok"
-                }
+            return {"application": "fault-detector", "component": "web-ui", "status": "ok"}
 
         @self.app.get("/login")
         def get_login():
+            if g.admin_setup_required:
+                return redirect(url_for("get_setup"))
+            if g.admin_authenticated:
+                return redirect(url_for("get_dashboard"))
             return render_template("login.html")
+
+        @self.app.get("/setup")
+        def get_setup():
+            if not g.admin_setup_required:
+                return redirect(url_for("get_login"))
+            return render_template("setup.html")
+
+        @self.app.post("/setup")
+        @require_csrf
+        def setup_admin():
+            if not g.admin_setup_required:
+                return admin_error("Administrator is already configured", 409)
+            data = request.get_json(silent=True)
+            if not isinstance(data, dict) or type(data.get("password_enabled")) is not bool:
+                return admin_error("Invalid setup request", 400)
+            enabled = data["password_enabled"]
+            fields = {"setup_token", "password_enabled"}
+            if enabled:
+                fields |= {"password", "confirmation"}
+            if set(data) != fields:
+                return admin_error("Invalid setup fields", 400)
+            try:
+                password = confirmed_password(data, "password") if enabled else None
+                self.admin_security.complete_setup(data["setup_token"], password)
+            except PermissionError:
+                # Both a wrong setup token and filesystem access failures deny setup.
+                return admin_error("Setup authorization failed", 403)
+            except AccountStateError:
+                return admin_error("Administrator setup unavailable or already completed", 409)
+            except ValueError:
+                return admin_error("Invalid setup credentials or security state", 400)
+            except (OSError, RuntimeError):
+                return admin_store_error()
+            session.clear()
+            return {"status": "ok", "redirect": "/login" if enabled else "/dashboard"}, 201
 
         @self.app.get("/dashboard")
         def get_dashboard():
-            if not session.get("admin_logged_in", False):
-                return redirect(url_for("get_login"))
-
-            return render_template("dashboard.html")
+            denied = admin_page_redirect()
+            return denied if denied is not None else render_template("dashboard.html")
 
         @self.app.get("/configuration")
         def get_configuration_page():
-            if not session.get("admin_logged_in", False):
-                return redirect(url_for("get_login"))
+            denied = admin_page_redirect()
+            return denied if denied is not None else render_template("configuration.html")
 
-            return render_template("configuration.html")
+        @self.app.get("/account")
+        def get_account_page():
+            denied = admin_page_redirect()
+            return denied if denied is not None else render_template("account.html")
 
         @self.app.post("/login")
         @require_csrf
         def login():
-            json_password = request.get_json(silent=True)
-            if not isinstance(json_password, dict):
-                return {"status": "Json is not dictionary"}, 400
-            if "password" not in json_password:
-                return {"status": "Json is missing password field"}, 400
-            user_password = json_password["password"]
-            if type(user_password) is not str:
-                return {"status": "Password is not string"}, 400
-            if len(user_password) == 0:
-                return {"status": "Password is empty"}, 400
+            if g.admin_setup_required:
+                return admin_error("Administrator setup required", 409)
+            if not g.admin_status["password_enabled"]:
+                return admin_error("Password protection is disabled", 409)
+            data = read_password_json({"password"})
+            if data is None:
+                return admin_error("Invalid login request", 400)
+            try:
+                self.admin_account_manager._validate_password(data["password"])
+            except ValueError:
+                return admin_error("Invalid password", 400)
 
-            is_valid = check_password_hash(self.password_hash, user_password)
+            # One administrator: limit failed login attempts globally in this process.
+            with self.login_lock:
+                now = time.monotonic()
+                if now < self.login_blocked_until:
+                    response = make_response(
+                        {"status": "Too many attempts; try again shortly"}, 429
+                    )
+                    response.headers["Retry-After"] = str(max(1, int(self.login_blocked_until - now + 0.999)))
+                    return response
+                if now - self.login_failure_start >= 30:
+                    self.login_failures = 0
+                try:
+                    revision = self.admin_account_manager.authenticate(data["password"])
+                except (OSError, ValueError, RuntimeError):
+                    return admin_store_error()
+                if revision is None:
+                    if self.login_failures == 0:
+                        self.login_failure_start = now
+                    self.login_failures += 1
+                    if self.login_failures >= 5:
+                        self.login_blocked_until = time.monotonic() + 30
+                        self.login_failures = 0
+                    return admin_error("Incorrect password", 401)
+                self.login_failures = 0
+                self.login_blocked_until = 0.0
 
-            if not is_valid:
-                print("Incorrect password")
-                return {"status": "Incorrect password"}, 401
-
+            session.clear()
             session["admin_logged_in"] = True
-            return {"status": "Admin logged in successfuly"}, 200
+            session["auth_revision"] = revision
+            session["csrf_token"] = secrets.token_urlsafe(32)
+            return {"status": "ok"}, 200
 
         @self.app.get("/session")
         def get_session():
-            return {"authenticated": session.get("admin_logged_in", False)}, 200
+            return {
+                "authenticated": g.admin_authenticated,
+                "setup_required": g.admin_setup_required,
+                "password_enabled": (g.admin_status["password_enabled"] if g.admin_status else None)
+            }, 200
 
         @self.app.post("/logout")
         @require_login
         @require_csrf
         def logout():
+            if not g.admin_status["password_enabled"]:
+                return admin_error("Password protection is disabled", 409)
             session.clear()
             return {"status": "ok"}, 200
 
@@ -174,6 +329,57 @@ class UIManager:
             if "csrf_token" not in session:
                 session["csrf_token"] = secrets.token_urlsafe(32)
             return {"csrf_token": session["csrf_token"]}, 200
+
+        def update_admin_password(action):
+            fields = {
+                "enable": {"new_password", "confirmation"},
+                "disable": {"current_password"},
+                "change": {"current_password", "new_password", "confirmation"}
+            }[action]
+            data = read_password_json(fields)
+            if data is None:
+                return admin_error("Invalid password update request", 400)
+            try:
+                new_password = confirmed_password(data) if "new_password" in fields else None
+                if "current_password" in fields:
+                    self.admin_account_manager._validate_password(data["current_password"])
+            except ValueError as exc:
+                return admin_error(str(exc), 400)
+
+            try:
+                if action == "enable":
+                    self.admin_account_manager.enable_password(new_password)
+                elif action == "disable":
+                    self.admin_account_manager.disable_password(data["current_password"])
+                else:
+                    self.admin_account_manager.change_password(data["current_password"], new_password)
+            except InvalidPasswordError:
+                return admin_error("Incorrect current password", 401)
+            except AccountStateError:
+                return admin_error("Password protection state has changed", 409)
+            except (OSError, ValueError, RuntimeError):
+                return admin_store_error()
+
+            session.clear()
+            return {"status": "ok", "redirect": "/dashboard" if action == "disable" else "/login"}, 200
+
+        @self.app.post("/api/v1/admin/password/enable")
+        @require_login
+        @require_csrf
+        def enable_admin_password():
+            return update_admin_password("enable")
+
+        @self.app.post("/api/v1/admin/password/disable")
+        @require_login
+        @require_csrf
+        def disable_admin_password():
+            return update_admin_password("disable")
+
+        @self.app.post("/api/v1/admin/password/change")
+        @require_login
+        @require_csrf
+        def change_admin_password():
+            return update_admin_password("change")
 
         @self.app.get("/api/v1/config")
         @require_login
@@ -1360,12 +1566,18 @@ if __name__ == "__main__":
 
             print("TEST 3 PASSED — ROS independence")
 
-            # TEST 4 — Protected endpoints remain protected
-            response = anonymous_client.get("/api/v1/config")
+            # TEST 4 — Authorization follows the configured security mode.
+            response = anonymous_client.get("/session")
+            assert response.status_code == 200
+            if response.json["authenticated"]:
+                # Passwordless operation still requires CSRF for mutations.
+                response = anonymous_client.post("/api/v1/admin/password/enable", json={})
+                assert response.status_code == 403
+            else:
+                response = anonymous_client.get("/api/v1/config")
+                assert response.status_code == 401
 
-            assert response.status_code == 401
-
-            print("TEST 4 PASSED — Authentication preserved")
+            print("TEST 4 PASSED — Authentication/CSRF preserved")
 
             print("\nALL HEALTH ENDPOINT TESTS PASSED!")
 
