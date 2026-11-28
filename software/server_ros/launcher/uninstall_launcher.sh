@@ -5,6 +5,16 @@ if (( EUID == 0 )); then
     exit 1
 fi
 
+case "${1:-}" in
+    '') ;;
+    --remove-polkit)
+        (( $# == 1 )) || exit 2
+        printf 'Removing the system-wide Fault Detector Polkit policy; other installations may rely on it.\n'
+        sudo rm -f -- /usr/share/polkit-1/actions/org.faultdetector.admin.policy || exit 1
+        ;;
+    *) printf 'Usage: uninstall_launcher.sh [--remove-polkit]\n' >&2; exit 2 ;;
+esac
+
 DATA_HOME="${XDG_DATA_HOME:-$HOME/.local/share}"
 if [[ "$DATA_HOME" != /* ]]; then
     DATA_HOME="$HOME/.local/share"
