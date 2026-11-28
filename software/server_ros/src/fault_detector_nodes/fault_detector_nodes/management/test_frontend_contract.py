@@ -40,7 +40,7 @@ class FrontendTests(unittest.TestCase):
         nav=(ROOT/'static/js/admin_navigation.js').read_text()
         for label in ('Dashboard','Devices','Printers','Detection','Notifications','System','Account'):
             self.assertIn(label,nav)
-        for name in ('dashboard.html','configuration.html','account.html','system.html','provisioning.html'):
+        for name in ('dashboard.html','configuration.html','account.html','system.html','provisioning.html','wizard.html'):
             self.assertIn('js/admin_navigation.js',(ROOT/'templates'/name).read_text())
 
 if __name__=='__main__':unittest.main(verbosity=2)

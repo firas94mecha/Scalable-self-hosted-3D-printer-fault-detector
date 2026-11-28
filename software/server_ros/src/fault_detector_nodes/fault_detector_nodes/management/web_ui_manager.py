@@ -1497,6 +1497,11 @@ class UIManager:
         register_configuration_lifecycle(self, require_login)
         register_provisioning_routes(self, require_login, require_csrf)
 
+        @self.app.get("/wizard")
+        def guided_setup():
+            denied = admin_page_redirect()
+            return denied if denied is not None else render_template("wizard.html")
+
 
 if __name__ == "__main__":
     web_ui_manager = UIManager()

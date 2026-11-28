@@ -9,6 +9,14 @@ if (( EUID == 0 )); then
     fail 'Run this installer without sudo.'
 fi
 
+WITH_POLKIT=0
+case "${1:-}" in
+    '') ;;
+    --with-polkit) WITH_POLKIT=1 ;;
+    *) fail 'Usage: install_launcher.sh [--with-polkit]' ;;
+esac
+(( $# <= 1 )) || fail 'Too many arguments.'
+
 LAUNCHER_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)" ||
     fail 'Unable to resolve launcher directory.'
 
@@ -48,6 +56,16 @@ for source_file in "$LAUNCHER_DIR/load_environment.sh" "$ICON_PATH" "$TEMPLATE_P
     [[ -f "$source_file" && -r "$source_file" ]] ||
         fail "Required file is missing or unreadable: $source_file"
 done
+
+# Prepare only missing default installation files; never overwrite the user's environment.
+/usr/bin/python3 "$LAUNCHER_DIR/bootstrap_local_config.py" || fail 'Unable to prepare private configuration.'
+
+if (( WITH_POLKIT )); then
+    POLICY="$LAUNCHER_DIR/../src/fault_detector_nodes/fault_detector_nodes/management/org.faultdetector.admin.policy"
+    [[ -f "$POLICY" && -r "$POLICY" ]] || fail 'Polkit policy file is missing.'
+    command -v pkcheck >/dev/null 2>&1 || fail 'pkcheck is unavailable.'
+    sudo install -o root -g root -m 644 -- "$POLICY" /usr/share/polkit-1/actions/org.faultdetector.admin.policy || fail 'Unable to install Polkit policy.'
+fi
 
 # Generate the installed entry without modifying the repository template.
 generate_desktop_entry() {

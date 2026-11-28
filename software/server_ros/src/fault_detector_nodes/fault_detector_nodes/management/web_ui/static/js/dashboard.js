@@ -493,10 +493,12 @@ function clearRuntime() {
   for (const state of monitors.values()) if (state.imageURL) URL.revokeObjectURL(state.imageURL);
   monitors.clear(); runtimeGeneration = null;
   byId("monitor-grid").replaceChildren(); byId("monitor-count").textContent = "0";
+  byId("dashboard-setup").hidden = false;
 }
 async function syncRuntime() {
   const runtime = await requestJSON("/api/v1/runtime/config");
   runtimeState = runtime.state;
+  byId("dashboard-setup").hidden = !!runtime.config && Object.keys(runtime.config.devices).length > 0;
   if (!runtime.config || !runtime.generation) {
     clearRuntime();
     byId("dashboard-message").textContent = `${runtime.message}. Open System to manage the backend.`;
@@ -506,6 +508,7 @@ async function syncRuntime() {
   clearRuntime(); runtimeGeneration = runtime.generation;
   const config = runtime.config;
   const ids = Object.keys(config.monitors).sort();
+  byId("dashboard-setup").hidden = ids.length > 0;
   byId("monitor-count").textContent = String(ids.length);
   for (const id of ids) byId("monitor-grid").appendChild(createMonitor(id, config.monitors[id], config.devices, config.printers));
 }
