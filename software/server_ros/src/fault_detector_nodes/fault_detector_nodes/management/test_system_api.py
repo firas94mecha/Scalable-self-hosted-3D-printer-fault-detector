@@ -31,6 +31,10 @@ class SystemAPITests(unittest.TestCase):
         self.assertEqual(self.client.post(url,headers=dict(headers,**{'X-ROS-Generation':'old'})).status_code,409)
         self.ui.ros_adapter.reset_faults.assert_not_called()
         self.assertEqual(self.client.post(url,headers=dict(headers,**{'X-ROS-Generation':'g1'})).status_code,200)
+    def test_old_generation_cannot_read_new_runtime(self):
+        self.ready()
+        self.assertEqual(self.client.get('/api/v1/monitors/monitor01/faults',headers={'X-ROS-Generation':'old'}).status_code,409)
+        self.ui.ros_adapter.get_active_faults.assert_not_called()
     def test_start_requires_heartbeat_and_saved_match(self):
         self.ready(); self.ui.ros_adapter.get_client_status.return_value=SimpleNamespace(known=True,status='stale')
         url='/api/v1/monitors/monitor01/monitoring/start'; headers=dict(self.csrf(self.client),**{'X-ROS-Generation':'g1'})

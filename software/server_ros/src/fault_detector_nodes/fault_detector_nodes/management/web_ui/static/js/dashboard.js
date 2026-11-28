@@ -132,8 +132,15 @@ function renderFaults(state) {
     return;
   }
   const data = result.data?.faults;
-  if (!data) return;
+  if (!data || !FAULT_NAMES.every(key => typeof data[key] === "boolean")) {
+    setBadge(state.element, '[data-role="fault-summary"]', "Unavailable", "error");
+    updateSignals(state, "faults", null); return;
+  }
   const count = activeCount(data);
+  if (!count && state.live.monitoring.data?.active !== true) {
+    setBadge(state.element, '[data-role="fault-summary"]', "Monitoring inactive", "muted");
+    updateSignals(state, "faults", null); return;
+  }
   setBadge(state.element, '[data-role="fault-summary"]', count ? `${count} ACTIVE` : "CLEAR", count ? "error" : "ok");
   updateSignals(state, "faults", data);
 }
@@ -204,6 +211,19 @@ function clearImage(state, title, detail) {
 
 function renderCamera(state) {
   const result = state.live.camera;
+  const monitoring = state.live.monitoring;
+  if (monitoring.error || typeof monitoring.data?.active !== "boolean") {
+    setBadge(state.element, '[data-role="camera-status"]', "Monitoring unavailable", "warn");
+    clearImage(state, "Monitoring status unavailable", "Check System and device connectivity.");
+    return;
+  }
+  if (monitoring.data.active === false) {
+    setBadge(state.element, '[data-role="camera-status"]', "Monitoring inactive", "muted");
+    clearImage(state, "Monitoring has not started", "Start monitoring to receive camera frames.");
+    putText(state.element, '[data-role="frame-id"]', "Frame —");
+    putText(state.element, '[data-role="frame-age"]', "No active feed");
+    return;
+  }
   if (result.error) {
     setBadge(state.element, '[data-role="camera-status"]', "Unavailable", "error");
     clearImage(state, "Camera unavailable", result.error);
@@ -228,7 +248,7 @@ function renderCamera(state) {
   } else {
     state.imageError = null;
     setBadge(state.element, '[data-role="camera-status"]', "NO FRAME", "unknown");
-    clearImage(state, "Awaiting image", "No JPEG received for this monitor yet.");
+    clearImage(state, "Awaiting image", "No JPEG received for this device yet.");
   }
 }
 
@@ -258,7 +278,7 @@ function renderControls(state) {
   ackButton.disabled = state.busy || !(alarms?.known && anyActive(alarms.alarms) && !alarms.acknowledged);
   resetButton.disabled = state.busy || !anyActive(faults);
   resumeButton.hidden = !state.hasController;
-  resumeButton.disabled = state.busy || !state.hasController || !printer?.known || state.live.printer.error != null;
+  resumeButton.disabled = state.busy || !state.hasController || !printer?.known || printer.status !== "paused" || printer.connection_status !== "connected" || state.live.printer.error != null;
 }
 
 function renderMonitor(state) {
@@ -273,7 +293,7 @@ function renderMonitor(state) {
 
 async function readArea(state, key, url) {
   try {
-    state.live[key] = { data: await requestJSON(url), error: null };
+    state.live[key] = { data: await requestJSON(url, {headers:{"X-ROS-Generation":state.generation}}), error: null };
   } catch (error) {
     state.live[key] = { data: null, error: error.message };
   }
@@ -282,7 +302,7 @@ async function readArea(state, key, url) {
 async function fetchImage(state, key) {
   try {
     const response = await fetch(urlForMonitor(state.id, "image"), {
-      credentials: "same-origin", cache: "no-store",
+      credentials: "same-origin", cache: "no-store", headers:{"X-ROS-Generation":state.generation},
     });
     if (response.status === 401) {
       signedOut = true;
@@ -345,7 +365,7 @@ async function refreshMonitor(state) {
 function updateSummary() {
   const all = [...monitors.values()];
   byId("metric-monitors").textContent = String(all.length);
-  byId("metric-cameras").textContent = String(all.filter((state) => state.live.camera.data?.status === "fresh").length);
+  byId("metric-cameras").textContent = String(all.filter((state) => state.live.monitoring.data?.active === true && state.live.camera.data?.status === "fresh").length);
   const knownFaults = all.filter((state) => !!state.live.faults.data?.faults);
   byId("metric-faults").textContent = knownFaults.length ? String(knownFaults.reduce((sum, state) => sum + activeCount(state.live.faults.data.faults), 0)) : "—";
   const knownAlarms = all.filter((state) => state.live.alarms.data?.known === true);
@@ -394,13 +414,14 @@ async function refreshAll() {
 async function performAction(state, action) {
   if (state.busy || signedOut || state.generation !== runtimeGeneration) return;
   const id = state.id;
+  const display = state.deviceId || "this device";
   if (action === "reset") {
-    if (!confirm(`Reset detected faults for ${id}?\n\nThis will not fix the underlying fault or resume the printer. A persistent fault may immediately reappear.`)) return;
+    if (!confirm(`Reset detected faults for ${display}?\n\nThis will not fix the underlying fault or resume the printer. A persistent fault may immediately reappear.`)) return;
   } else if (action === "resume") {
     if (!state.hasController) return;
-    if (!confirm(`Request printer resume for ${id} (${state.printerId})?\n\nOnly resume after checking that the printer is safe. If a fault persists, the detector may pause it again. Acceptance is not confirmation of physical motion.`)) return;
+    if (!confirm(`Request printer resume for ${display} (${state.printerId})?\n\nOnly resume after checking that the printer is safe. If a fault persists, the detector may pause it again. Acceptance is not confirmation of physical motion.`)) return;
   } else if (action === "end") {
-    if (!confirm(`End monitoring for ${id}?\n\nThe receiver will stop accepting new frames and request a fault reset. Active alarms will be cleared when the reset completes. This does not cancel or resume the printer.`)) return;
+    if (!confirm(`End monitoring for ${display}?\n\nThe receiver will stop accepting new frames and request a fault reset. Active alarms will be cleared when the reset completes. This does not cancel or resume the printer.`)) return;
   }
   const endpoints = {
     start: "monitoring/start",
@@ -456,11 +477,11 @@ function createMonitor(id, monitorConfig, devices, printers) {
             printer: { data: null, error: null } },
     busy: false, imageURL: null, imageKey: null, imageError: null,
   };
-  putText(element, ".monitor-title", id);
-  putText(element, ".device-name", deviceId || "No ESP32-CAM associated");
+  putText(element, ".monitor-title", deviceId || "Unknown device");
+  putText(element, ".device-name", printerId ? `Printer: ${printerId}` : "Monitoring only · no printer associated");
   putText(element, ".backend-chip", backend ? `${printerId} · ${backend}` : "MONITOR ONLY");
   putText(element, ".printer-label", printerId || "No printer associated");
-  element.querySelector(".camera-image").alt = `Latest camera frame from ${id}`;
+  element.querySelector(".camera-image").alt = `Latest camera frame from ${deviceId || "device"}`;
   for (const button of element.querySelectorAll("[data-action]")) {
     button.addEventListener("click", () => performAction(state, button.dataset.action));
   }

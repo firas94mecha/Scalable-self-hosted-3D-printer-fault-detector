@@ -60,8 +60,11 @@ def register_system_routes(ui, require_login, require_csrf):
                 status = manager.status()
                 if not status['ready']:
                     return {'error':'ROS monitoring backend is not ready'},503
+                supplied = request.headers.get('X-ROS-Generation')
+                if supplied is not None and supplied != status.get('generation'):
+                    return {'error':'ROS runtime changed. Refresh the dashboard.'},409
                 if name in MUTATIONS:
-                    if request.headers.get('X-ROS-Generation') != status.get('generation'):
+                    if supplied != status.get('generation'):
                         return {'error':'ROS runtime changed. Refresh the dashboard before issuing commands.'},409
                     with ui.config_lock:
                         if name in ('start_monitoring','resume_printer'):

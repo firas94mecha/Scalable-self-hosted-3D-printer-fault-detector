@@ -368,8 +368,12 @@ class UIManager:
         @self.app.get("/api/v1/config")
         @require_login
         def get_configuration():
-            self.config = self.config_manager.load()
-            return {"config": self.config}, 200
+            try:
+                with self.config_lock:
+                    self.config = self.config_manager.load()
+                    return {"config": self.config}, 200
+            except (OSError, ValueError, TypeError, yaml.YAMLError):
+                return {"error": "Saved configuration is missing or invalid"}, 503
 
         # =========================================================
         # DEVICE CREDENTIAL MANAGEMENT
@@ -1066,16 +1070,16 @@ class UIManager:
 
             printer_id = config["monitors"][monitor_id]["printer_id"]
 
-            # Monitor-only device: no printer controller required.
-            if printer_id is None:
+            # Monitor-only device or intentionally disabled printer control.
+            if printer_id is None or config["printers"][printer_id]["backend"] == "none":
                 return {
                     "monitor_id": monitor_id,
-                    "printer_id": None,
-                    "associated": False,
+                    "printer_id": printer_id,
+                    "associated": printer_id is not None,
                     "known": False,
                     "status": None,
                     "connection_status": None,
-                    "message": "No printer associated"
+                    "message": "No printer associated" if printer_id is None else "Printer control disabled"
                 }, 200
 
             if self.ros_adapter is None:

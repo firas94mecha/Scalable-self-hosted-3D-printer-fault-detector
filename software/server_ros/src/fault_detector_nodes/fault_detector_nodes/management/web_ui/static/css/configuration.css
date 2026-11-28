@@ -115,3 +115,10 @@
 #configuration-lifecycle[data-lifecycle="applied"] { background:#e8f8f0; border-color:#a8dec2; border-left-color:#17603e; }
 #configuration-lifecycle[data-lifecycle="invalid"] { background:#fff0ed; border-left-color:#b42318; }
 #configuration-lifecycle a { margin-left:8px; font-weight:700; }
+
+.config-page [hidden] { display:none !important; }
+.config-page .page-nav { flex-wrap:wrap; }
+.config-page .panel + .panel { margin-top:14px; }
+.config-page .panel-grid .panel + .panel { margin-top:0; }
+.config-page a:focus-visible { outline:3px solid #93c5fd;outline-offset:2px; }
+.config-page .panel:target { outline:2px solid #93c5fd; }

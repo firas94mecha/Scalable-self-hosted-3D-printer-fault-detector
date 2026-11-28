@@ -43,7 +43,7 @@ async function api(path, options = {}) {
   return data;
 }
 
-function fillSelect(selectId, items, { blankOption = null, defaultFirst = true } = {}) {
+function fillSelect(selectId, items, { blankOption = null, defaultFirst = true, labels = {} } = {}) {
   const select = $(selectId);
   const previousValue = select.value;
   select.replaceChildren();
@@ -53,7 +53,7 @@ function fillSelect(selectId, items, { blankOption = null, defaultFirst = true }
   }
 
   for (const name of [...items].sort()) {
-    select.add(new Option(name, name));
+    select.add(new Option(labels[name] || name, name));
   }
 
   if ([...select.options].some((option) => option.value === previousValue)) {
@@ -65,6 +65,9 @@ function fillSelect(selectId, items, { blankOption = null, defaultFirst = true }
   }
 }
 
+function deviceLabel(monitorId) {
+  return Object.entries(currentConfig?.devices ?? {}).find(([, value]) => value.monitor_id === monitorId)?.[0] || "Unknown device";
+}
 function selectedMonitor(selectId) {
   const monitorId = $(selectId).value;
   return currentConfig?.monitors?.[monitorId] ?? null;
@@ -99,8 +102,9 @@ function renderConfig() {
   fillSelect("security-device", Object.keys(currentConfig.devices));
   if ($("security-device").value !== oldSecurityDevice) hideCredentialToken();
 
+  const deviceLabels = Object.fromEntries(monitorIds.map(id => [id, deviceLabel(id)]));
   for (const id of ["association-monitor", "alarms-monitor", "detection-monitor"]) {
-    fillSelect(id, monitorIds);
+    fillSelect(id, monitorIds, {labels: deviceLabels});
   }
   fillSelect("association-printer", printerIds, {
     blankOption: "No printer — monitoring only",
@@ -115,7 +119,7 @@ function renderConfig() {
   showAlarms();
   showDetection();
   renderRemovalDetails();
-  message("page-message", `${Object.keys(currentConfig.devices).length} device(s), ${monitorIds.length} monitor(s), ${printerIds.length} printer(s) configured.`);
+  message("page-message", `${Object.keys(currentConfig.devices).length} device(s), ${printerIds.length} printer(s) configured.`);
 }
 
 async function refreshConfig() {
@@ -362,8 +366,8 @@ function renderRemovalDetails() {
   if (device) {
     message(
       "remove-device-details",
-      `Monitor: ${monitorId}\nAssociated printer: ${printerId || "None"}\n` +
-      "The monitor and device credential will be removed. Any printer definition stays registered."
+      `Device: ${deviceId}\nAssociated printer: ${printerId || "None"}\n` +
+      "Monitoring settings will be removed and the credential revoked. Any printer definition stays registered."
     );
   } else {
     message("remove-device-details", "No registered device selected.");
@@ -379,7 +383,7 @@ function renderRemovalDetails() {
   } else if (associations.length) {
     message(
       "remove-printer-details",
-      `Associated monitor(s): ${associations.join(", ")}\n` +
+      `Associated device(s): ${associations.map(deviceLabel).join(", ")}\n` +
       "Detach the printer before removing its definition.",
       "error"
     );
@@ -411,9 +415,9 @@ async function performEquipmentRemoval(action) {
 
     endpoint = `/api/v1/devices/${encodeURIComponent(deviceId)}`;
     method = "DELETE";
-    description = `Device ${deviceId} and monitor ${device.monitor_id} removed.`;
+    description = `Device ${deviceId} and its monitoring settings removed.`;
     confirmation =
-      `Remove device ${deviceId} and monitor ${device.monitor_id}?\n\n` +
+      `Remove device ${deviceId} and its monitoring settings?\n\n` +
       "Its credential will be revoked. The physical printer definition will be kept.\n\n" +
       "Stop ROS monitoring before continuing. This cannot be undone.";
   } else if (action === "printer") {
@@ -435,10 +439,10 @@ async function performEquipmentRemoval(action) {
     endpoint = `/api/v1/monitors/${encodeURIComponent(monitorId)}/printer`;
     method = "PATCH";
     body = { printer_id: null };
-    description = `Printer ${printerId} detached from ${monitorId}.`;
+    description = `Printer ${printerId} detached from ${deviceLabel(monitorId)}.`;
     confirmation =
-      `Detach printer ${printerId} from monitor ${monitorId}?\n\n` +
-      "The device and monitor remain registered. The running ROS controller is unchanged until restart.";
+      `Detach printer ${printerId} from device ${deviceLabel(monitorId)}?\n\n` +
+      "The device remains registered. The running printer controller is unchanged until applying settings.";
   } else {
     return;
   }
