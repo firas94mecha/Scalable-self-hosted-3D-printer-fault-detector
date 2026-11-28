@@ -9,6 +9,7 @@
   <link rel="stylesheet" href="{{ url_for('static', filename='css/dashboard.css') }}">
   <script src="{{ url_for('static', filename='js/dashboard.js') }}" defer></script>
   <script src="{{ url_for('static', filename='js/admin_navigation.js') }}" defer></script>
+<script src="{{ url_for('static', filename='js/configuration_status.js') }}" defer></script>
 </head>
 <body class="dashboard-page">
   <div class="dash-shell">
@@ -47,11 +48,11 @@
         <div class="sync-note"><span class="sync-dot" aria-hidden="true"></span><span id="last-update">Waiting for first update</span></div>
       </section>
 
-      <div class="config-notice" role="note">
-        <span class="notice-icon" aria-hidden="true">i</span>
-        <span><strong>Configuration changes require a restart.</strong> Saved printer associations and settings may differ from running ROS nodes until applied in System.</span>
-        <a href="/configuration">Manage settings <span aria-hidden="true">↗</span></a>
-      </div>
+      <div id="configuration-lifecycle" class="config-notice" role="status" aria-live="polite">
+      <strong data-lifecycle-title>Checking configuration…</strong>
+      <span data-lifecycle-detail>Waiting for backend status.</span>
+      <a href="/system">Open System</a>
+    </div>
 
       <section class="metrics" aria-label="System totals">
         <div class="metric"><span class="metric-label">Applied monitors</span><strong id="metric-monitors">—</strong><span class="metric-note">Loaded by ROS</span></div>

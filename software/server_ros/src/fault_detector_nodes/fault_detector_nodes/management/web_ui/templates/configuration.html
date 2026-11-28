@@ -8,6 +8,7 @@
   <link rel="stylesheet" href="{{ url_for('static', filename='css/configuration.css') }}">
   <script src="{{ url_for('static', filename='js/configuration.js') }}" defer></script>
   <script src="{{ url_for('static', filename='js/admin_navigation.js') }}" defer></script>
+<script src="{{ url_for('static', filename='js/configuration_status.js') }}" defer></script>
 </head>
 <body class="config-page">
   <div class="page-shell">
@@ -24,10 +25,10 @@
       </nav>
     </header>
 
-    <div class="notice" role="note">
-      <strong>Saved configuration is not applied live.</strong>
-      Restart the ROS 2 system after changing devices, printer associations, or monitoring settings.
-      Credential changes for already registered devices are applied immediately.
+    <div id="configuration-lifecycle" class="notice" role="status" aria-live="polite">
+      <strong data-lifecycle-title>Checking configuration…</strong>
+      <span data-lifecycle-detail>Waiting for backend status.</span>
+      <a href="/system">Open System</a>
     </div>
     <p id="page-message" class="feedback" role="status" aria-live="polite">Loading configuration…</p>
 
@@ -197,7 +198,7 @@
           <small>Test notifications use saved credentials. Save changes before testing.</small>
           <p id="telegram-message" class="feedback" role="status" aria-live="polite"></p>
           <p class="telegram-restart-hint">
-            After changing credentials, restart the ROS AlarmManager to use them for fault notifications.
+            If Telegram notifications are enabled, apply saved settings from System to use the new credentials.
             Sending a test does not restart the AlarmManager.
           </p>
         </form>

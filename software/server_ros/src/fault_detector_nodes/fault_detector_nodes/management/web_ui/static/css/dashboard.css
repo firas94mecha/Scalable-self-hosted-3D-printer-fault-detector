@@ -162,3 +162,7 @@
   .signal-grid { grid-template-columns: repeat(2, minmax(0,1fr)); }
 }
 @media (prefers-reduced-motion: reduce) { .dashboard-page *, .dashboard-page *::before, .dashboard-page *::after { scroll-behavior: auto !important; transition: none !important; } }
+
+.dashboard-page #configuration-lifecycle { flex-wrap:wrap; }
+.dashboard-page #configuration-lifecycle[data-lifecycle="applied"] { background:#e8f8f0; color:#17603e; border-color:#a8dec2; }
+.dashboard-page #configuration-lifecycle[data-lifecycle="invalid"] { background:#fff0ed; color:#b42318; border-color:#efbcb3; }

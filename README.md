@@ -31,6 +31,3 @@ Not implemented:
 - Server-side fault calculation
 
 
-## find web-ui PID and kill it
-pgrep -af '[p]ython3 web_ui_manager.py'
-kill -TERM <pid>

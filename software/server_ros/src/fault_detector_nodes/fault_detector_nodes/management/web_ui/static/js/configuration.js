@@ -121,6 +121,7 @@ function renderConfig() {
 async function refreshConfig() {
   const result = await api("/api/v1/config");
   currentConfig = result.config;
+  window.dispatchEvent(new Event("fd-config-saved"));
   renderConfig();
   await refreshCredentialStatus();
 }
@@ -172,12 +173,13 @@ async function saveTelegramCredentials(event) {
     tokenInput.value = "";
     chatInput.value = "";
     await refreshTelegramStatus();
+    window.dispatchEvent(new Event("fd-config-saved"));
 
     const detail = result.status === "unchanged"
       ? "No credential changes needed."
       : "Telegram credentials saved successfully.";
     const restart = result.restart_required
-      ? " Restart the ROS AlarmManager to apply the new credentials to fault notifications."
+      ? " Apply saved settings from System if Telegram notifications are enabled."
       : "";
     message("telegram-message", detail + restart, "success");
   } catch (error) {
@@ -223,7 +225,7 @@ async function sendForm(form, feedbackId, path, method, body, description) {
     });
     await refreshConfig();
     const detail = result.status === "unchanged" ? "No changes needed." : `${description} saved.`;
-    const restart = result.restart_required ? " Restart ROS 2 to apply." : "";
+    const restart = result.restart_required ? " Apply saved settings from System." : "";
     message(feedbackId, detail + restart, "success");
     return true;
   } catch (error) {
@@ -454,7 +456,7 @@ async function performEquipmentRemoval(action) {
       body: JSON.stringify(body),
     });
 
-    description += result.restart_required ? " Restart ROS 2 to apply." : "";
+    description += result.restart_required ? " Apply saved settings from System." : "";
     message("removal-message", description, "success");
 
     // If this refresh fails, the completed removal remains successful.
