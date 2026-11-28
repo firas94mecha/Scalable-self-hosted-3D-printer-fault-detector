@@ -26,6 +26,7 @@
       <nav class="dash-nav" aria-label="Main navigation">
         <a class="nav-link" href="/dashboard" aria-current="page">Overview</a>
         <a class="nav-link" href="/configuration">Configuration</a>
+        <a class="nav-link" href="/system">System</a>
       </nav>
       <div class="header-actions">
         <span class="poll-indicator" id="poll-indicator"><i aria-hidden="true"></i><span>Connecting</span></span>
@@ -48,12 +49,12 @@
 
       <div class="config-notice" role="note">
         <span class="notice-icon" aria-hidden="true">i</span>
-        <span><strong>Configuration changes require a restart.</strong> Saved printer associations and settings may differ from running ROS nodes until both services are restarted.</span>
+        <span><strong>Configuration changes require a restart.</strong> Saved printer associations and settings may differ from running ROS nodes until applied in System.</span>
         <a href="/configuration">Manage settings <span aria-hidden="true">↗</span></a>
       </div>
 
       <section class="metrics" aria-label="System totals">
-        <div class="metric"><span class="metric-label">Configured monitors</span><strong id="metric-monitors">—</strong><span class="metric-note">Registered in YAML</span></div>
+        <div class="metric"><span class="metric-label">Applied monitors</span><strong id="metric-monitors">—</strong><span class="metric-note">Loaded by ROS</span></div>
         <div class="metric"><span class="metric-label">Fresh camera feeds</span><strong id="metric-cameras">—</strong><span class="metric-note">Frame received within 15s</span></div>
         <div class="metric"><span class="metric-label">Active faults</span><strong id="metric-faults">—</strong><span class="metric-note">Across reporting monitors</span></div>
         <div class="metric metric-attention"><span class="metric-label">Alarms needing acknowledgment</span><strong id="metric-alarms">—</strong><span class="metric-note">Monitors with active, unacknowledged alarms</span></div>

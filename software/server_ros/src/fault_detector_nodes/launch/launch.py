@@ -1,6 +1,8 @@
 from launch import LaunchDescription
 from launch_ros.actions import Node
-from launch.actions import DeclareLaunchArgument, OpaqueFunction
+from launch.actions import DeclareLaunchArgument, OpaqueFunction, RegisterEventHandler, EmitEvent
+from launch.event_handlers import OnProcessExit
+from launch.events import Shutdown
 from launch.substitutions import LaunchConfiguration
 from launch_ros.parameter_descriptions import ParameterValue
 import json
@@ -118,7 +120,11 @@ def launch_setup(context, *args, **kwargs):
             )
         )
 
-    return actions
+    # If any required child exits, do not leave a partially running detector.
+    handlers = [RegisterEventHandler(OnProcessExit(target_action=node,
+                on_exit=[EmitEvent(event=Shutdown(reason="A monitoring node exited"))]))
+                for node in actions]
+    return handlers + actions
 
 
 def generate_launch_description():
