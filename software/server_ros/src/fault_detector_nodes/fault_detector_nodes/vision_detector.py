@@ -2,6 +2,7 @@ import rclpy
 from rclpy.node import Node
 from fault_detector_interfaces.msg import CompressedImage, VisionResult
 from fault_detector_nodes.vision import SpaghettiDetector
+from std_srvs.srv import Trigger
 
 
 class VisionDetectorNode(Node):
@@ -12,6 +13,11 @@ class VisionDetectorNode(Node):
         self.subscription
         self.detector = SpaghettiDetector()
         self.last_processed_frame = None
+        self.ready_service = self.create_service(Trigger, "vision/ready", self.ready)
+
+    def ready(self, request, response):
+        response.success = True
+        return response
 
     def listener_callback(self, msg):
         frame_id = msg.frame_id
