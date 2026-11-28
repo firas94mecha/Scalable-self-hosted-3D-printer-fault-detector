@@ -168,6 +168,32 @@ class DeviceCredentialManager:
                 "revoked": bool(record["revoked"]) if record else False,
             }
 
+    def provision_token(self, device_id, writer, *, rotate=False):
+        """Generate a token, write it to the ESP32, commit its hash after SAVE ACK.
+
+        This uses the existing writer lock and storage schema. Do not expose the
+        generated token in HTTP responses. A failure after NVS SAVE but before
+        server commit requires explicit retry; no unsafe automatic rollback.
+        """
+        self._check_device_id(device_id)
+        if type(rotate) is not bool:
+            raise ValueError("Invalid credential replacement flag")
+        with self._lock:
+            data = self._load(allow_missing=True)
+            if device_id in data["devices"] and not rotate:
+                raise ValueError("Explicit credential rotation is required")
+            token = secrets.token_urlsafe(32)
+            writer(token)
+            data["devices"][device_id] = {"token_hash": self._hash_token(token), "revoked": False}
+            self._save(data)
+
+    def credential_marker(self, device_id):
+        """Internal comparison only; never expose the hash through HTTP."""
+        self._check_device_id(device_id)
+        with self._lock:
+            record = self._load(allow_missing=True)["devices"].get(device_id)
+            return record["token_hash"] if record and not record["revoked"] else None
+
     def authenticate(self, device_id: str, token: str) -> bool:
         """Reject unknown/revoked/incorrect tokens; store errors must fail closed.
 
