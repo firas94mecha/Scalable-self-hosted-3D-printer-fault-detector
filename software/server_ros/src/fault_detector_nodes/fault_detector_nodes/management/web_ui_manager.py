@@ -18,6 +18,7 @@ from device_credential_manager import DeviceCredentialManager
 from admin_graphical_routes import register_graphical_admin_routes
 from system_routes import register_system_routes
 from configuration_lifecycle import register_configuration_lifecycle
+from provisioning_routes import register_provisioning_routes
 
 
 def require_login(func):
@@ -1490,6 +1491,7 @@ class UIManager:
 
         register_system_routes(self, require_login, require_csrf)
         register_configuration_lifecycle(self, require_login)
+        register_provisioning_routes(self, require_login, require_csrf)
 
 
 if __name__ == "__main__":

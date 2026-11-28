@@ -441,7 +441,10 @@ ros2 run fault_detector_nodes printer_motion_detector
 ros2 run fault_detector_nodes fault_manager
 
 ## make wifi hotspot 
+
 ### ubuntu
+iw dev #get device name
+sudo iw dev wlxf03575ae0026 station dump # check connected devices
 nmcli device status
 sudo nmcli connection modify ESP32-Hotspot connection.interface-name wlan_test0
 sudo nmcli connection modify ESP32-Hotspot \
