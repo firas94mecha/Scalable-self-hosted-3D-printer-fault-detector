@@ -529,3 +529,9 @@ python web_ui_manager.py --test
 ## run web ui 
 python3 /home/test-user/Fault-Detector/software/server_ros/src/fault_detector_nodes/fault_detector_nodes/management/web_ui_manager.py
 
+
+## find web-ui PID and kill it
+pgrep -af '[p]ython3 web_ui_manager.py'
+ss -ltnp 'sport = :5000'
+kill -TERM <pid>
+

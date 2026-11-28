@@ -111,3 +111,7 @@
 .config-page .removal-panel .secondary-button:hover:not(:disabled) { background: #334155; }
 .config-page .removal-panel button { margin-top: 10px; }
 .config-page .removal-panel #removal-message { margin-top: 18px; }
+
+#configuration-lifecycle[data-lifecycle="applied"] { background:#e8f8f0; border-color:#a8dec2; border-left-color:#17603e; }
+#configuration-lifecycle[data-lifecycle="invalid"] { background:#fff0ed; border-left-color:#b42318; }
+#configuration-lifecycle a { margin-left:8px; font-weight:700; }
