@@ -86,15 +86,41 @@ class ESP32Provisioner:
     def __init__(self,port,transport=None):
         self.port=port;self.serial=transport;self._external=transport is not None;self._buffer=bytearray()
     def __enter__(self):
-        if self._external: return self
+        if self._external:
+            return self
+
         import serial
+
         try:
-            self.serial=serial.Serial(port=None,baudrate=115200,timeout=.25,write_timeout=3,exclusive=True)
-            self.serial.dtr=False;self.serial.rts=False
-            self.serial.port=self.port;self.serial.open();self.serial.reset_input_buffer()
-        except (OSError,serial.SerialException):
-            if self.serial is not None: self.serial.close()
-            raise ProvisioningError('Cannot open serial adapter. Check dialout permissions, cable and other serial programs.') from None
+            self.serial = serial.Serial(
+                port=None,
+                baudrate=115200,
+                timeout=0.25,
+                write_timeout=3,
+                exclusive=True
+            )
+
+            self.serial.dtr = False
+            self.serial.rts = False
+
+            self.serial.port = self.port
+            self.serial.open()
+
+            # Allow the ESP32 to stabilize after opening the serial port.
+            time.sleep(5)
+
+            self.serial.reset_input_buffer()
+            self._buffer.clear()
+
+        except (OSError, serial.SerialException):
+            if self.serial is not None:
+                self.serial.close()
+
+            raise ProvisioningError(
+                "Cannot open serial adapter. Check dialout permissions, "
+                "cable and other serial programs."
+            ) from None
+
         return self
     def __exit__(self,*args):
         if not self._external and self.serial is not None: self.serial.close()
