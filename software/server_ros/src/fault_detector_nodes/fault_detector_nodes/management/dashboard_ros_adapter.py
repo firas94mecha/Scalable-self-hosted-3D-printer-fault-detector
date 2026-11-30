@@ -34,6 +34,7 @@ class DashboardROSAdapter(Node):
         )
         self.active_faults_clients = dict()
         self.monitoring_start_clients = dict()
+        self.monitoring_start_confirmed_clients = dict()
         self.monitoring_end_clients = dict()
         self.monitoring_status_clients = dict()
 
@@ -69,6 +70,11 @@ class DashboardROSAdapter(Node):
             self.monitoring_start_clients[monitor_id] = self.create_client(
                 Trigger,
                 f"/{monitor_id}/monitoring/start"
+            )
+
+            self.monitoring_start_confirmed_clients[monitor_id] = self.create_client(
+                Trigger,
+                f"/{monitor_id}/monitoring/start_without_printer_control"
             )
 
             self.monitoring_end_clients[monitor_id] = self.create_client(
@@ -218,11 +224,13 @@ class DashboardROSAdapter(Node):
 
         return self.wait_for_response(client, future, timeout)
 
-    def start_monitoring(self, monitor_id, timeout=2.0):
-        if monitor_id not in self.monitoring_start_clients:
+    def start_monitoring(self, monitor_id, timeout=2.0, *, allow_without_printer_control=False):
+        clients = (self.monitoring_start_confirmed_clients if allow_without_printer_control
+                   else self.monitoring_start_clients)
+        if monitor_id not in clients:
             raise KeyError(f"Unknown monitor {monitor_id}")
 
-        client = self.monitoring_start_clients[monitor_id]
+        client = clients[monitor_id]
 
         if not client.wait_for_service(timeout_sec=timeout):
             raise RuntimeError(f"Monitoring start service unavailable for {monitor_id}")

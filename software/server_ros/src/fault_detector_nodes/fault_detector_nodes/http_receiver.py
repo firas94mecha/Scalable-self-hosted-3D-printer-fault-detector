@@ -8,6 +8,7 @@ from fault_detector_nodes.receiver import HTTPReceiver
 from fault_detector_nodes.management import DeviceCredentialManager
 from waitress import serve
 import threading
+import time
 import json
 
 
@@ -40,6 +41,7 @@ class HTTPReceiverNode(Node):
         self.fault_subscriptions = dict()
         self.esp_alarm_acknowledge_clients = dict()
         self.monitoring_start_servers = dict()
+        self.monitoring_start_confirmed_servers = dict()
         self.monitoring_status_servers = dict()
         self.monitoring_end_servers = dict()
         self.fault_reset_clients = dict()
@@ -66,6 +68,14 @@ class HTTPReceiverNode(Node):
                 Trigger,
                 f"/{monitor_id}/monitoring/start",
                 lambda request, response, mid=monitor_id: self.start_monitoring(request, response, mid)
+            )
+
+            # Separate explicit opt-in; the existing Trigger start remains guarded.
+            self.monitoring_start_confirmed_servers[monitor_id] = self.create_service(
+                Trigger,
+                f"/{monitor_id}/monitoring/start_without_printer_control",
+                lambda request, response, mid=monitor_id: self.start_monitoring(
+                    request, response, mid, allow_without_printer_control=True)
             )
 
             self.monitoring_status_servers[monitor_id] = self.create_service(
@@ -100,6 +110,58 @@ class HTTPReceiverNode(Node):
 
         if not self.printer_monitors.issubset(monitor_ids):
             raise ValueError("Unknown monitor in printer_monitors")
+
+        # Poll controller readiness without blocking the receiver executor.
+        # A fresh positive reply is required for a normal (unconfirmed) start.
+        self.printer_ready_clients = {
+            mid: self.create_client(Trigger, f"/{mid}/printer/ready")
+            for mid in self.printer_monitors
+        }
+        self._printer_ready_pending = {}
+        self._printer_ready_at = {}
+        self._printer_ready_timer = self.create_timer(0.5, self.poll_printer_readiness)
+
+    PRINTER_READY_MAX_AGE = 3.0
+    PRINTER_READY_REPLY_TIMEOUT = 2.0
+
+    def poll_printer_readiness(self):
+        now = time.monotonic()
+        for mid, client in self.printer_ready_clients.items():
+            pending = self._printer_ready_pending.get(mid)
+            if pending is not None:
+                future, sent_at = pending
+                if future.done():
+                    self._printer_ready_pending.pop(mid, None)
+                    try:
+                        if (now - sent_at <= self.PRINTER_READY_REPLY_TIMEOUT
+                                and future.result().success):
+                            self._printer_ready_at[mid] = sent_at
+                        else:
+                            self._printer_ready_at.pop(mid, None)
+                    except Exception:
+                        self._printer_ready_at.pop(mid, None)
+                elif now - sent_at >= self.PRINTER_READY_REPLY_TIMEOUT:
+                    self._printer_ready_pending.pop(mid, None)
+                    self._printer_ready_at.pop(mid, None)
+                    client.remove_pending_request(future)
+                else:
+                    continue
+            if not client.service_is_ready():
+                self._printer_ready_at.pop(mid, None)
+                continue
+            try:
+                self._printer_ready_pending[mid] = (client.call_async(Trigger.Request()), now)
+            except Exception:
+                self._printer_ready_at.pop(mid, None)
+
+    def printer_ready_to_start(self, monitor_id):
+        if monitor_id not in self.printer_monitors:
+            return True
+        checked_at = self._printer_ready_at.get(monitor_id)
+        return (checked_at is not None
+                and self.printer_ready_clients[monitor_id].service_is_ready()
+                and time.monotonic() - checked_at <= self.PRINTER_READY_MAX_AGE)
+
 
 
                     
@@ -144,7 +206,12 @@ class HTTPReceiverNode(Node):
         response.status = client_status
         return response
 
-    def start_monitoring(self, request, response, monitor_id):
+    def start_monitoring(self, request, response, monitor_id, *, allow_without_printer_control=False):
+        printer_ready = self.printer_ready_to_start(monitor_id)
+        if not printer_ready and not allow_without_printer_control:
+            response.success = False
+            response.message = "Printer control unavailable; confirm monitoring without printer control"
+            return response
         changed = self.receiver.set_monitoring_state(monitor_id, True)
 
         response.success = True
@@ -153,6 +220,10 @@ class HTTPReceiverNode(Node):
             if changed
             else f"Monitoring already active for {monitor_id}"
         )
+        if not printer_ready:
+            response.message += ("; automatic printer control unavailable or unverified. "
+                                 "Check the printer manually; never leave it unattended.")
+            self.get_logger().warning(f"{monitor_id}: monitoring authorized without verified printer control")
         return response
 
     def get_monitoring_status(self, request, response, monitor_id):

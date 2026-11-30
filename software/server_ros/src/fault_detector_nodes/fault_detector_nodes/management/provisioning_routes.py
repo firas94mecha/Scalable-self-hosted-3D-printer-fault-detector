@@ -1,11 +1,58 @@
 """Local authenticated USB provisioning; only fixed firmware commands are sent."""
 from pathlib import Path
+from contextlib import contextmanager
+import fcntl
+import os
+import stat
 import threading
 import time
 from flask import g,request,redirect,render_template
+from ros_system_manager import private_directory
 from serial_provisioner import (ESP32Provisioner,ProvisioningError,discover_ports,protected_ports,
                                select_port,validate_settings,DEVICE_ID)
 
+
+
+@contextmanager
+def provisioning_lifecycle_lock():
+    """Share the lifecycle lock with ROSSystemManager, including other UI processes."""
+    fd = None
+    try:
+        lock_dir = Path.home() / '.local/state/fault-detector'
+        private_directory(lock_dir)
+        fd = os.open(lock_dir / 'ros-lifecycle.lock',
+                     os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW | os.O_NONBLOCK, 0o600)
+        info = os.fstat(fd)
+        if not stat.S_ISREG(info.st_mode) or info.st_uid != os.getuid() or info.st_mode & 0o077:
+            raise PermissionError('Invalid lifecycle lock')
+        fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except (OSError, PermissionError):
+        if fd is not None:
+            os.close(fd)
+        raise ProvisioningError('Cannot acquire ROS lifecycle lock. Wait for other operations to finish.') from None
+    try:
+        yield
+    finally:
+        os.close(fd)
+
+
+def printer_reservations(*configs):
+    """Canonical USB path -> all printer IDs reserving that path."""
+    reservations = {}
+    for config in configs:
+        if not config:
+            continue
+        for printer_id, printer in config['printers'].items():
+            if printer['backend'] == 'marlin':
+                path = str(Path(printer['connection']['serial_port']).resolve())
+                reservations.setdefault(path, set()).add(printer_id)
+    return reservations
+
+
+def stopped_for_override(manager, status):
+    # Failed/unavailable/starting states must never permit a reservation override.
+    return (status.get('state') == 'stopped' and status.get('unit_active') is False
+            and status.get('active_sessions') == [] and manager.safe_stopped())
 
 def register_provisioning_routes(ui,require_login,require_csrf):
     app=ui.app;manager=ui.system_manager
@@ -16,14 +63,27 @@ def register_provisioning_routes(ui,require_login,require_csrf):
             raise ProvisioningError('End active monitoring sessions or stop the backend before provisioning. Unknown session state is not safe.')
         if status['state']=='failed' and status.get('unit_active') is not False:
             raise ProvisioningError('Stop the failed ROS backend before provisioning')
-    def config_and_port(data):
-        config=ui.config_manager.load()
-        if data.get('confirm_esp32') is not True:raise ValueError('Confirm this physical USB device is the ESP32-CAM, not a printer')
-        return config,select_port(data.get('port'),protected_ports(config,ui.runtime_config))
-    def body(fields):
+        return status
+    def config_and_port(data, status):
+        config = ui.config_manager.load()
+        if data.get('confirm_esp32') is not True:
+            raise ValueError('Confirm this physical USB device is the ESP32-CAM, not a printer')
+        # Validate against current enumeration first; no serial IO has occurred yet.
+        port = select_port(data.get('port'), set())
+        excluded = protected_ports(config, ui.runtime_config)
+        if port in excluded:
+            if not stopped_for_override(manager, status):
+                raise ProvisioningError('USB adapter is reserved by a printer. Stop the ROS backend before proceeding.')
+            if data.get('confirm_reserved_port') is not True:
+                raise ProvisioningError('USB adapter is reserved by a printer. Disconnect the affected printer(s) and explicitly confirm this is the ESP32 adapter.')
+        return config, port
+
+    def body(fields, optional=()):
         if not request.is_json or request.content_length is None or request.content_length>8192:raise ValueError('Invalid request body')
         data=request.get_json(silent=True)
-        if not isinstance(data,dict) or set(data)!=set(fields):raise ValueError('Invalid request fields')
+        if not isinstance(data,dict) or not set(fields)<=set(data)<=set(fields)|set(optional):raise ValueError('Invalid request fields')
+        if 'confirm_reserved_port' in data and type(data['confirm_reserved_port']) is not bool:
+            raise ValueError('Invalid reservation confirmation flag')
         return data
     def error(exc,status):return {'error':str(exc)},status
     @app.get('/provisioning')
@@ -37,8 +97,16 @@ def register_provisioning_routes(ui,require_login,require_csrf):
         try:
             with manager.lock,ui.config_lock:
                 config=ui.config_manager.load()
-                excluded=protected_ports(config,ui.runtime_config)
-                ports=[p for p in discover_ports() if str(Path(p['port']).resolve()) not in excluded]
+                reservations = printer_reservations(config, ui.runtime_config)
+                detected = discover_ports()
+                override_allowed = False
+                if any(str(Path(p['port']).resolve()) in reservations for p in detected):
+                    override_allowed = stopped_for_override(manager, manager.status(sessions=True))
+                ports = []
+                for p in detected:
+                    printers = sorted(reservations.get(str(Path(p['port']).resolve()), ()))
+                    ports.append(dict(p, reserved_by=printers,
+                                      selectable=not printers or override_allowed))
             addresses=[]
             try:
                 import psutil,socket
@@ -51,11 +119,11 @@ def register_provisioning_routes(ui,require_login,require_csrf):
     @require_csrf
     def provisioning_probe():
         try:
-            data=body({'port','confirm_esp32'})
-            with manager.lock:
-                safe_to_provision()
+            data=body({'port','confirm_esp32'}, optional={'confirm_reserved_port'})
+            with manager.lock, provisioning_lifecycle_lock():
+                status = safe_to_provision()
                 with ui.config_lock:
-                    config,port=config_and_port(data)
+                    config,port=config_and_port(data, status)
                     with ESP32Provisioner(port) as serial:
                         return {'status':'identified','device':serial.identify()}
         except ValueError as exc:return error(exc,400)
@@ -67,15 +135,15 @@ def register_provisioning_routes(ui,require_login,require_csrf):
     def provision_device(device_id):
         try:
             data=body({'port','confirm_esp32','wifi_ssid','wifi_password','open_network','server_host','server_port',
-                       'expected_device_id','replace_identity','rotate_credential'})
+                       'expected_device_id','replace_identity','rotate_credential'}, optional={'confirm_reserved_port'})
             settings=validate_settings(data)
             if not DEVICE_ID.fullmatch(device_id):raise ValueError('Invalid device ID')
             if type(data['rotate_credential']) is not bool or type(data['replace_identity']) is not bool:raise ValueError('Invalid confirmation flags')
             if not isinstance(data['expected_device_id'],str) or (data['expected_device_id'] and not DEVICE_ID.fullmatch(data['expected_device_id'])):raise ValueError('Probe the physical ESP32 first')
-            with manager.lock:
-                safe_to_provision()
+            with manager.lock, provisioning_lifecycle_lock():
+                status = safe_to_provision()
                 with ui.config_lock:
-                    config,port=config_and_port(data)
+                    config,port=config_and_port(data, status)
                     if device_id not in config['devices']:return {'error':'Register the device first'},404
                     credential=ui.device_credential_manager.credential_status(device_id)
                     if credential['configured'] and not data['rotate_credential']:return {'error':'Explicit credential replacement is required for an existing device'},409

@@ -28,6 +28,7 @@ class MarlinController(PrinterController):
 
         self.on_printer_resume_callback = on_printer_resume_callback
 
+        self.connection_status = ConnectionStatus.DISCONNECTED
         self.serial_port = serial_port
         self.baud_rate = baud_rate
         self.timeout = timeout
@@ -67,6 +68,7 @@ class MarlinController(PrinterController):
                 baudrate=self.baud_rate,
                 timeout=self.timeout,
                 write_timeout=self.write_timeout,
+                exclusive=True,
             )
             self._reader_stop.clear()
             self._reader_error = None
@@ -96,6 +98,25 @@ class MarlinController(PrinterController):
         except PrinterControllerError:
             self.disconnect()
             raise
+
+    def reconnect(self) -> bool:
+        """Reconnect only when no old asynchronous resume can use the transport."""
+        if not self._resume_lock.acquire(blocking=False):
+            return False
+        try:
+            if self.get_connection_status() is ConnectionStatus.CONNECTED:
+                return True
+            self.disconnect()
+            self.connect()
+            return True
+        finally:
+            self._resume_lock.release()
+
+    def control_ready(self) -> bool:
+        return (self.get_connection_status() is ConnectionStatus.CONNECTED
+                and self._command_synchronized
+                and not self._pause_request_pending.is_set()
+                and not self._resume_lock.locked())
 
     def is_marlin(self) -> bool:
 
