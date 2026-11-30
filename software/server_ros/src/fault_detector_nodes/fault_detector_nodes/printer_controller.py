@@ -1,5 +1,6 @@
 import rclpy
 from rclpy.node import Node
+from std_srvs.srv import Trigger
 from fault_detector_interfaces.msg import FaultEvent
 from fault_detector_interfaces.srv import GetPrinterStatus, ResumePrinting, ResetFault
 from fault_detector_nodes.management import (MockPrinterController, 
@@ -42,9 +43,16 @@ class PrinterControllerNode(Node):
                                                             on_printer_resume_callback=self.request_fault_reset)
         else:
             raise PrinterControllerError("Printer unknown")
+        self.ready_service = self.create_service(Trigger, "printer/ready", self.ready)
+
+    def ready(self, request, response):
+        response.success = True
+        return response
 
 
     def on_fault_event_receive_callback(self, msg):
+        if not msg.active:
+            return
         try:
             result = self.printer_controller.pause_print()
             self.get_logger().info(f"Pause result: {result.outcome.value}, {result.message}")

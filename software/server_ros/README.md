@@ -441,7 +441,10 @@ ros2 run fault_detector_nodes printer_motion_detector
 ros2 run fault_detector_nodes fault_manager
 
 ## make wifi hotspot 
+
 ### ubuntu
+iw dev #get device name
+sudo iw dev wlxf03575ae0026 station dump # check connected devices
 nmcli device status
 sudo nmcli connection modify ESP32-Hotspot connection.interface-name wlan_test0
 sudo nmcli connection modify ESP32-Hotspot \
@@ -528,4 +531,10 @@ python web_ui_manager.py --test
 
 ## run web ui 
 python3 /home/test-user/Fault-Detector/software/server_ros/src/fault_detector_nodes/fault_detector_nodes/management/web_ui_manager.py
+
+
+## find web-ui PID and kill it
+pgrep -af '[p]ython3 web_ui_manager.py'
+ss -ltnp 'sport = :5000'
+kill -TERM <pid>
 

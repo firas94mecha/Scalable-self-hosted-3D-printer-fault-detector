@@ -57,3 +57,7 @@
 .admin-feedback[data-kind=info] { color:#234c9a; font-weight:650; }
 #recovery-form { margin:14px 0; }
 #setup-token-fields { margin-top:12px; }
+
+.admin-nav { flex-wrap:wrap; }
+.admin-nav a { font-size:13px; padding:8px 11px; }
+.admin-nav a:focus-visible { outline:3px solid #93c5fd;outline-offset:2px; }

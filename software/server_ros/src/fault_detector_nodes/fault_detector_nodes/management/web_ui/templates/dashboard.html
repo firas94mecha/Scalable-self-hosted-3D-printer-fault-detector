@@ -9,6 +9,7 @@
   <link rel="stylesheet" href="{{ url_for('static', filename='css/dashboard.css') }}">
   <script src="{{ url_for('static', filename='js/dashboard.js') }}" defer></script>
   <script src="{{ url_for('static', filename='js/admin_navigation.js') }}" defer></script>
+<script src="{{ url_for('static', filename='js/configuration_status.js') }}" defer></script>
 </head>
 <body class="dashboard-page">
   <div class="dash-shell">
@@ -26,6 +27,7 @@
       <nav class="dash-nav" aria-label="Main navigation">
         <a class="nav-link" href="/dashboard" aria-current="page">Overview</a>
         <a class="nav-link" href="/configuration">Configuration</a>
+        <a class="nav-link" href="/system">System</a>
       </nav>
       <div class="header-actions">
         <span class="poll-indicator" id="poll-indicator"><i aria-hidden="true"></i><span>Connecting</span></span>
@@ -40,30 +42,31 @@
       <section class="dash-intro" aria-labelledby="dashboard-heading">
         <div>
           <div class="eyebrow"><span class="eyebrow-line"></span> SYSTEM OVERVIEW <span class="eyebrow-dot">/</span> M13</div>
-          <h1 id="dashboard-heading">Your printers, <span>at a glance.</span></h1>
-          <p>Live camera feeds, detection status, and controls for every registered monitor.</p>
+          <h1 id="dashboard-heading">Your devices, <span>at a glance.</span></h1>
+          <p>Live camera feeds, detection status, and controls for every applied device.</p>
         </div>
         <div class="sync-note"><span class="sync-dot" aria-hidden="true"></span><span id="last-update">Waiting for first update</span></div>
       </section>
 
-      <div class="config-notice" role="note">
-        <span class="notice-icon" aria-hidden="true">i</span>
-        <span><strong>Configuration changes require a restart.</strong> Saved printer associations and settings may differ from running ROS nodes until both services are restarted.</span>
-        <a href="/configuration">Manage settings <span aria-hidden="true">↗</span></a>
-      </div>
+      <div id="configuration-lifecycle" class="config-notice" role="status" aria-live="polite">
+      <strong data-lifecycle-title>Checking configuration…</strong>
+      <span data-lifecycle-detail>Waiting for backend status.</span>
+      <a href="/system">Open System</a>
+    </div>
 
       <section class="metrics" aria-label="System totals">
-        <div class="metric"><span class="metric-label">Configured monitors</span><strong id="metric-monitors">—</strong><span class="metric-note">Registered in YAML</span></div>
+        <div class="metric"><span class="metric-label">Applied devices</span><strong id="metric-monitors">—</strong><span class="metric-note">Loaded by ROS</span></div>
         <div class="metric"><span class="metric-label">Fresh camera feeds</span><strong id="metric-cameras">—</strong><span class="metric-note">Frame received within 15s</span></div>
-        <div class="metric"><span class="metric-label">Active faults</span><strong id="metric-faults">—</strong><span class="metric-note">Across reporting monitors</span></div>
-        <div class="metric metric-attention"><span class="metric-label">Alarms needing acknowledgment</span><strong id="metric-alarms">—</strong><span class="metric-note">Monitors with active, unacknowledged alarms</span></div>
+        <div class="metric"><span class="metric-label">Active faults</span><strong id="metric-faults">—</strong><span class="metric-note">Across reporting devices</span></div>
+        <div class="metric metric-attention"><span class="metric-label">Alarms needing acknowledgment</span><strong id="metric-alarms">—</strong><span class="metric-note">Devices with active, unacknowledged alarms</span></div>
       </section>
 
       <div class="section-header">
-        <div><div class="eyebrow">LIVE MONITORING</div><h2>Monitor fleet <span id="monitor-count" class="count-pill">0</span></h2></div>
+        <div><div class="eyebrow">LIVE MONITORING</div><h2>Device fleet <span id="monitor-count" class="count-pill">0</span></h2></div>
         <span class="auto-refresh-note">Auto-refresh every 5 seconds</span>
       </div>
-      <p id="dashboard-message" class="dashboard-message" role="status" aria-live="polite">Loading registered monitors…</p>
+      <p id="dashboard-message" class="dashboard-message" role="status" aria-live="polite">Loading applied devices…</p>
+      <div id="dashboard-setup" class="config-notice" role="note" hidden><strong>Set up a device</strong><span>Register and provision an ESP32-CAM with guided setup. No ROS or Arduino commands needed.</span><a href="/wizard">Open guided setup</a></div>
       <div id="monitor-grid" class="monitor-grid" aria-live="off"></div>
     </main>
     <footer class="dash-footer">3D Fault Detector <span>·</span> Monitoring is advisory. Always verify printer conditions before resuming a print.</footer>
@@ -86,7 +89,7 @@
         <section class="camera-panel" aria-label="Camera">
           <div class="panel-heading"><div><span class="section-kicker">VIDEO INPUT</span><h4>Camera preview</h4></div><span class="camera-status" data-role="camera-status" data-tone="unknown">Checking feed</span></div>
           <div class="camera-frame">
-            <img class="camera-image" alt="Latest frame from this monitor" hidden>
+            <img class="camera-image" alt="Latest frame from this device" hidden>
             <div class="camera-placeholder"><span class="camera-glyph" aria-hidden="true"><svg viewBox="0 0 56 56" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="9" y="15" width="38" height="27" rx="5"/><circle cx="28" cy="28" r="7"/><path d="M18 15l3-5h14l3 5M20 46h16"/></svg></span><strong class="camera-placeholder-title">Awaiting image</strong><span class="camera-placeholder-text">No JPEG received yet</span></div>
           </div>
           <div class="camera-meta"><span data-role="frame-id">Frame —</span><span data-role="frame-age">No recent frame</span></div>

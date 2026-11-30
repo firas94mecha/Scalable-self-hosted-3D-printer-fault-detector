@@ -98,6 +98,10 @@ class HTTPReceiver:
         for monitor_id in set(registry.values()):
             self.alarm_enabled[monitor_id] = "OFF"
 
+        @self.app.get("/health")
+        def health():
+            return {"component": "fault-detector-receiver", "status": "ok"}
+
         @self.app.get(self.MONITORING_ENDPOINT)
         def get_device_monitoring_state(device_id):
 

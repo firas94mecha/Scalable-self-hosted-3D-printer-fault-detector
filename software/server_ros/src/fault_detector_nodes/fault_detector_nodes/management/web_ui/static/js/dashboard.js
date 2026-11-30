@@ -8,6 +8,8 @@ let csrfToken = null;
 let polling = false;
 let timer = null;
 let signedOut = false;
+let runtimeGeneration = null;
+let runtimeState = null;
 
 const byId = (id) => document.getElementById(id);
 const urlForMonitor = (id, suffix) => `/api/v1/monitors/${encodeURIComponent(id)}/${suffix}`;
@@ -130,8 +132,15 @@ function renderFaults(state) {
     return;
   }
   const data = result.data?.faults;
-  if (!data) return;
+  if (!data || !FAULT_NAMES.every(key => typeof data[key] === "boolean")) {
+    setBadge(state.element, '[data-role="fault-summary"]', "Unavailable", "error");
+    updateSignals(state, "faults", null); return;
+  }
   const count = activeCount(data);
+  if (!count && state.live.monitoring.data?.active !== true) {
+    setBadge(state.element, '[data-role="fault-summary"]', "Monitoring inactive", "muted");
+    updateSignals(state, "faults", null); return;
+  }
   setBadge(state.element, '[data-role="fault-summary"]', count ? `${count} ACTIVE` : "CLEAR", count ? "error" : "ok");
   updateSignals(state, "faults", data);
 }
@@ -202,6 +211,19 @@ function clearImage(state, title, detail) {
 
 function renderCamera(state) {
   const result = state.live.camera;
+  const monitoring = state.live.monitoring;
+  if (monitoring.error || typeof monitoring.data?.active !== "boolean") {
+    setBadge(state.element, '[data-role="camera-status"]', "Monitoring unavailable", "warn");
+    clearImage(state, "Monitoring status unavailable", "Check System and device connectivity.");
+    return;
+  }
+  if (monitoring.data.active === false) {
+    setBadge(state.element, '[data-role="camera-status"]', "Monitoring inactive", "muted");
+    clearImage(state, "Monitoring has not started", "Start monitoring to receive camera frames.");
+    putText(state.element, '[data-role="frame-id"]', "Frame —");
+    putText(state.element, '[data-role="frame-age"]', "No active feed");
+    return;
+  }
   if (result.error) {
     setBadge(state.element, '[data-role="camera-status"]', "Unavailable", "error");
     clearImage(state, "Camera unavailable", result.error);
@@ -226,7 +248,7 @@ function renderCamera(state) {
   } else {
     state.imageError = null;
     setBadge(state.element, '[data-role="camera-status"]', "NO FRAME", "unknown");
-    clearImage(state, "Awaiting image", "No JPEG received for this monitor yet.");
+    clearImage(state, "Awaiting image", "No JPEG received for this device yet.");
   }
 }
 
@@ -256,7 +278,7 @@ function renderControls(state) {
   ackButton.disabled = state.busy || !(alarms?.known && anyActive(alarms.alarms) && !alarms.acknowledged);
   resetButton.disabled = state.busy || !anyActive(faults);
   resumeButton.hidden = !state.hasController;
-  resumeButton.disabled = state.busy || !state.hasController || !printer?.known || state.live.printer.error != null;
+  resumeButton.disabled = state.busy || !state.hasController || !printer?.known || printer.status !== "paused" || printer.connection_status !== "connected" || state.live.printer.error != null;
 }
 
 function renderMonitor(state) {
@@ -271,7 +293,7 @@ function renderMonitor(state) {
 
 async function readArea(state, key, url) {
   try {
-    state.live[key] = { data: await requestJSON(url), error: null };
+    state.live[key] = { data: await requestJSON(url, {headers:{"X-ROS-Generation":state.generation}}), error: null };
   } catch (error) {
     state.live[key] = { data: null, error: error.message };
   }
@@ -280,7 +302,7 @@ async function readArea(state, key, url) {
 async function fetchImage(state, key) {
   try {
     const response = await fetch(urlForMonitor(state.id, "image"), {
-      credentials: "same-origin", cache: "no-store",
+      credentials: "same-origin", cache: "no-store", headers:{"X-ROS-Generation":state.generation},
     });
     if (response.status === 401) {
       signedOut = true;
@@ -343,7 +365,7 @@ async function refreshMonitor(state) {
 function updateSummary() {
   const all = [...monitors.values()];
   byId("metric-monitors").textContent = String(all.length);
-  byId("metric-cameras").textContent = String(all.filter((state) => state.live.camera.data?.status === "fresh").length);
+  byId("metric-cameras").textContent = String(all.filter((state) => state.live.monitoring.data?.active === true && state.live.camera.data?.status === "fresh").length);
   const knownFaults = all.filter((state) => !!state.live.faults.data?.faults);
   byId("metric-faults").textContent = knownFaults.length ? String(knownFaults.reduce((sum, state) => sum + activeCount(state.live.faults.data.faults), 0)) : "—";
   const knownAlarms = all.filter((state) => state.live.alarms.data?.known === true);
@@ -359,6 +381,12 @@ async function refreshAll() {
   byId("refresh-button").disabled = true;
   setBadge(document, "#poll-indicator", "Updating", "unknown");
   try {
+    await syncRuntime();
+    if (!runtimeGeneration) {
+      updateSummary();
+      setBadge(document, "#poll-indicator", "Backend unavailable", "warn");
+      return;
+    }
     await Promise.all([...monitors.values()].map(refreshMonitor));
     updateSummary();
     const updatedAt = new Date();
@@ -368,8 +396,13 @@ async function refreshAll() {
     setBadge(document, "#poll-indicator", anyError ? "Partial data" : "Live updates", anyError ? "error" : "ok");
     byId("dashboard-message").textContent = anyError
       ? "Some monitoring services are unavailable. Available data is shown below."
-      : "";
+      : monitors.size ? "" : "No applied devices. Register a device in Configuration, then apply it from System.";
     byId("dashboard-message").dataset.kind = anyError ? "error" : "info";
+  } catch (error) {
+    clearRuntime();
+    updateSummary();
+    byId("dashboard-message").textContent = error.message;
+    setBadge(document, "#poll-indicator", "Unavailable", "error");
   } finally {
     polling = false;
     byId("refresh-button").disabled = false;
@@ -379,15 +412,16 @@ async function refreshAll() {
 }
 
 async function performAction(state, action) {
-  if (state.busy || signedOut) return;
+  if (state.busy || signedOut || state.generation !== runtimeGeneration) return;
   const id = state.id;
+  const display = state.deviceId || "this device";
   if (action === "reset") {
-    if (!confirm(`Reset detected faults for ${id}?\n\nThis will not fix the underlying fault or resume the printer. A persistent fault may immediately reappear.`)) return;
+    if (!confirm(`Reset detected faults for ${display}?\n\nThis will not fix the underlying fault or resume the printer. A persistent fault may immediately reappear.`)) return;
   } else if (action === "resume") {
     if (!state.hasController) return;
-    if (!confirm(`Request printer resume for ${id} (${state.printerId})?\n\nOnly resume after checking that the printer is safe. If a fault persists, the detector may pause it again. Acceptance is not confirmation of physical motion.`)) return;
+    if (!confirm(`Request printer resume for ${display} (${state.printerId})?\n\nOnly resume after checking that the printer is safe. If a fault persists, the detector may pause it again. Acceptance is not confirmation of physical motion.`)) return;
   } else if (action === "end") {
-    if (!confirm(`End monitoring for ${id}?\n\nThe receiver will stop accepting new frames and request a fault reset. Active alarms will be cleared when the reset completes. This does not cancel or resume the printer.`)) return;
+    if (!confirm(`End monitoring for ${display}?\n\nThe receiver will stop accepting new frames and request a fault reset. Active alarms will be cleared when the reset completes. This does not cancel or resume the printer.`)) return;
   }
   const endpoints = {
     start: "monitoring/start",
@@ -418,7 +452,7 @@ async function performAction(state, action) {
   try {
     if (!csrfToken) csrfToken = (await requestJSON("/csrf-token")).csrf_token;
     const result = await requestJSON(urlForMonitor(id, endpoints[action]), {
-      method: "POST", headers: { "X-CSRF-Token": csrfToken },
+      method: "POST", headers: { "X-CSRF-Token": csrfToken, "X-ROS-Generation": state.generation },
     });
     const text = result.message || result.outcome || "Request completed";
     showFeedback(state, action === "resume" ? `${text} · Check printer status for confirmation.` : text, "success");
@@ -426,8 +460,7 @@ async function performAction(state, action) {
     showFeedback(state, error.message, "error");
   } finally {
     state.busy = false;
-    await refreshMonitor(state);
-    updateSummary();
+    if (monitors.get(state.id) === state) { await refreshMonitor(state); updateSummary(); }
   }
 }
 
@@ -438,17 +471,17 @@ function createMonitor(id, monitorConfig, devices, printers) {
   const backend = printerId ? (printers[printerId]?.backend || "unknown") : null;
   const hasController = !!printerId && !["none", "unknown"].includes(backend);
   const state = {
-    id, element, deviceId, printerId, backend, hasController,
+    id, element, deviceId, printerId, backend, hasController, generation: runtimeGeneration,
     live: { device: { data: null, error: null }, monitoring: { data: null, error: null }, faults: { data: null, error: null },
             alarms: { data: null, error: null }, camera: { data: null, error: null },
             printer: { data: null, error: null } },
     busy: false, imageURL: null, imageKey: null, imageError: null,
   };
-  putText(element, ".monitor-title", id);
-  putText(element, ".device-name", deviceId || "No ESP32-CAM associated");
+  putText(element, ".monitor-title", deviceId || "Unknown device");
+  putText(element, ".device-name", printerId ? `Printer: ${printerId}` : "Monitoring only · no printer associated");
   putText(element, ".backend-chip", backend ? `${printerId} · ${backend}` : "MONITOR ONLY");
   putText(element, ".printer-label", printerId || "No printer associated");
-  element.querySelector(".camera-image").alt = `Latest camera frame from ${id}`;
+  element.querySelector(".camera-image").alt = `Latest camera frame from ${deviceId || "device"}`;
   for (const button of element.querySelectorAll("[data-action]")) {
     button.addEventListener("click", () => performAction(state, button.dataset.action));
   }
@@ -456,6 +489,29 @@ function createMonitor(id, monitorConfig, devices, printers) {
   return element;
 }
 
+function clearRuntime() {
+  for (const state of monitors.values()) if (state.imageURL) URL.revokeObjectURL(state.imageURL);
+  monitors.clear(); runtimeGeneration = null;
+  byId("monitor-grid").replaceChildren(); byId("monitor-count").textContent = "0";
+  byId("dashboard-setup").hidden = false;
+}
+async function syncRuntime() {
+  const runtime = await requestJSON("/api/v1/runtime/config");
+  runtimeState = runtime.state;
+  byId("dashboard-setup").hidden = !!runtime.config && Object.keys(runtime.config.devices).length > 0;
+  if (!runtime.config || !runtime.generation) {
+    clearRuntime();
+    byId("dashboard-message").textContent = `${runtime.message}. Open System to manage the backend.`;
+    return;
+  }
+  if (runtimeGeneration === runtime.generation) return;
+  clearRuntime(); runtimeGeneration = runtime.generation;
+  const config = runtime.config;
+  const ids = Object.keys(config.monitors).sort();
+  byId("dashboard-setup").hidden = ids.length > 0;
+  byId("monitor-count").textContent = String(ids.length);
+  for (const id of ids) byId("monitor-grid").appendChild(createMonitor(id, config.monitors[id], config.devices, config.printers));
+}
 async function initialize() {
   byId("refresh-button").addEventListener("click", refreshAll);
   document.addEventListener("visibilitychange", () => {
@@ -469,20 +525,7 @@ async function initialize() {
     for (const state of monitors.values()) if (state.imageURL) URL.revokeObjectURL(state.imageURL);
   });
   try {
-    const config = (await requestJSON("/api/v1/config")).config;
     csrfToken = (await requestJSON("/csrf-token")).csrf_token;
-    const ids = Object.keys(config?.monitors || {}).sort();
-    const grid = byId("monitor-grid");
-    grid.replaceChildren();
-    byId("monitor-count").textContent = String(ids.length);
-    for (const id of ids) {
-      grid.appendChild(createMonitor(id, config.monitors[id], config.devices || {}, config.printers || {}));
-    }
-    if (!ids.length) {
-      byId("dashboard-message").textContent = "No monitors registered. Add an ESP32-CAM client from Configuration.";
-      updateSummary();
-      return;
-    }
     await refreshAll();
   } catch (error) {
     byId("dashboard-message").textContent = `Unable to load dashboard: ${error.message}`;

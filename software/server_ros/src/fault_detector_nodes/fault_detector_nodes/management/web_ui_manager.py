@@ -16,6 +16,9 @@ import requests
 from pathlib import Path
 from device_credential_manager import DeviceCredentialManager
 from admin_graphical_routes import register_graphical_admin_routes
+from system_routes import register_system_routes
+from configuration_lifecycle import register_configuration_lifecycle
+from provisioning_routes import register_provisioning_routes
 
 
 def require_login(func):
@@ -94,26 +97,7 @@ class UIManager:
         self.runtime_config = None
 
         def monitoring_is_stopped():
-            if self.ros_adapter is None:
-                raise RuntimeError("ROS status is unavailable")
-
-            monitoring_nodes = {
-                "http_receiver",
-                "http_receiver_node",
-                "alarm_manager",
-                "vision_detector",
-                "filament_monitor",
-                "printer_motion_detector",
-                "fault_manager",
-                "printer_controller"
-            }
-
-            nodes = self.ros_adapter.get_node_names_and_namespaces()
-
-            return not any(
-                name in monitoring_nodes
-                for name, namespace in nodes
-            )
+            return self.system_manager.safe_stopped()
 
         @self.app.before_request
         def check_admin_session():
@@ -384,8 +368,12 @@ class UIManager:
         @self.app.get("/api/v1/config")
         @require_login
         def get_configuration():
-            self.config = self.config_manager.load()
-            return {"config": self.config}, 200
+            try:
+                with self.config_lock:
+                    self.config = self.config_manager.load()
+                    return {"config": self.config}, 200
+            except (OSError, ValueError, TypeError, yaml.YAMLError):
+                return {"error": "Saved configuration is missing or invalid"}, 503
 
         # =========================================================
         # DEVICE CREDENTIAL MANAGEMENT
@@ -825,7 +813,7 @@ class UIManager:
         @self.app.get("/api/v1/devices/<device_id>/status")
         @require_login
         def get_device_status(device_id):
-            config = self.config_manager.load()
+            config = self.runtime_config
             if device_id not in config["devices"]:
                 return {
                     "device_id": device_id,
@@ -861,7 +849,7 @@ class UIManager:
         @self.app.get("/api/v1/monitors/<monitor_id>/image")
         @require_login
         def get_latest_image(monitor_id):
-            config = self.config_manager.load()
+            config = self.runtime_config
             if monitor_id not in config["monitors"]:
                 return {
                     "monitor_id": monitor_id,
@@ -899,7 +887,7 @@ class UIManager:
         @self.app.get("/api/v1/monitors/<monitor_id>/image/metadata")
         @require_login
         def get_image_metadata(monitor_id):
-            config = self.config_manager.load()
+            config = self.runtime_config
             if monitor_id not in config["monitors"]:
                 return {
                     "monitor_id": monitor_id,
@@ -947,7 +935,7 @@ class UIManager:
         @self.app.get("/api/v1/monitors/<monitor_id>/faults")
         @require_login
         def get_active_faults(monitor_id):
-            config = self.config_manager.load()
+            config = self.runtime_config
             if monitor_id not in config["monitors"]:
                 return {
                     "monitor_id": monitor_id,
@@ -989,7 +977,7 @@ class UIManager:
         @self.app.get("/api/v1/monitors/<monitor_id>/alarms")
         @require_login
         def get_alarm_status(monitor_id):
-            config = self.config_manager.load()
+            config = self.runtime_config
             if monitor_id not in config["monitors"]:
                 return {
                     "monitor_id": monitor_id,
@@ -1034,7 +1022,7 @@ class UIManager:
         @require_login
         @require_csrf
         def acknowledge_alarm(monitor_id):
-            config = self.config_manager.load()
+            config = self.runtime_config
             if monitor_id not in config["monitors"]:
                 return {
                     "monitor_id": monitor_id,
@@ -1072,7 +1060,7 @@ class UIManager:
         @self.app.get("/api/v1/monitors/<monitor_id>/printer/status")
         @require_login
         def get_printer_status(monitor_id):
-            config = self.config_manager.load()
+            config = self.runtime_config
 
             if monitor_id not in config["monitors"]:
                 return {
@@ -1082,16 +1070,16 @@ class UIManager:
 
             printer_id = config["monitors"][monitor_id]["printer_id"]
 
-            # Monitor-only device: no printer controller required.
-            if printer_id is None:
+            # Monitor-only device or intentionally disabled printer control.
+            if printer_id is None or config["printers"][printer_id]["backend"] == "none":
                 return {
                     "monitor_id": monitor_id,
-                    "printer_id": None,
-                    "associated": False,
+                    "printer_id": printer_id,
+                    "associated": printer_id is not None,
                     "known": False,
                     "status": None,
                     "connection_status": None,
-                    "message": "No printer associated"
+                    "message": "No printer associated" if printer_id is None else "Printer control disabled"
                 }, 200
 
             if self.ros_adapter is None:
@@ -1138,7 +1126,7 @@ class UIManager:
         @require_login
         @require_csrf
         def reset_monitor_faults(monitor_id):
-            config = self.config_manager.load()
+            config = self.runtime_config
 
             if monitor_id not in config["monitors"]:
                 return {"monitor_id": monitor_id, "error": "Unknown monitor"}, 404
@@ -1414,7 +1402,7 @@ class UIManager:
         @require_login
         def get_monitoring_status(monitor_id):
 
-            config = self.config_manager.load()
+            config = self.runtime_config
 
             if monitor_id not in config["monitors"]:
                 return {"error": "Unknown monitor"}, 404
@@ -1444,7 +1432,7 @@ class UIManager:
         @require_login
         @require_csrf
         def start_monitoring(monitor_id):
-            config = self.config_manager.load()
+            config = self.runtime_config
             if monitor_id not in config["monitors"]:
                 return {"error": "Unknown monitor"}, 404
 
@@ -1474,7 +1462,7 @@ class UIManager:
         @require_login
         @require_csrf
         def end_monitoring(monitor_id):
-            config = self.config_manager.load()
+            config = self.runtime_config
             if monitor_id not in config["monitors"]:
                 return {"error": "Unknown monitor"}, 404
 
@@ -1503,6 +1491,16 @@ class UIManager:
 
 
         
+
+
+        register_system_routes(self, require_login, require_csrf)
+        register_configuration_lifecycle(self, require_login)
+        register_provisioning_routes(self, require_login, require_csrf)
+
+        @self.app.get("/wizard")
+        def guided_setup():
+            denied = admin_page_redirect()
+            return denied if denied is not None else render_template("wizard.html")
 
 
 if __name__ == "__main__":
@@ -1587,40 +1585,16 @@ if __name__ == "__main__":
         # =========================================================
 
         import rclpy
-        from rclpy.executors import SingleThreadedExecutor
-        from dashboard_ros_adapter import DashboardROSAdapter
         import signal
         from rclpy.signals import SignalHandlerOptions
 
         rclpy.init(args=None,
         signal_handler_options=SignalHandlerOptions.NO)
 
-        config = web_ui_manager.config_manager.load()
-        web_ui_manager.runtime_config = config
-
-        monitor_ids = config["monitors"].keys()
-
-        dashboard_ros_adapter = DashboardROSAdapter(monitor_ids)
-
-        ros_executor = SingleThreadedExecutor()
-        ros_executor.add_node(dashboard_ros_adapter)
-
-        web_ui_manager.ros_adapter = dashboard_ros_adapter
-
-        thread = threading.Thread(target=ros_executor.spin)
-        thread.start()
-
         try:
+            web_ui_manager.system_manager.attach()
             signal.signal(signal.SIGTERM, signal.default_int_handler)
-            web_ui_manager.app.run(
-                host="127.0.0.1",
-                port=5000,
-                use_reloader=False
-            )
-
+            web_ui_manager.app.run(host="127.0.0.1", port=5000, use_reloader=False)
         finally:
-            ros_executor.shutdown()
-            thread.join()
-
-            dashboard_ros_adapter.destroy_node()
-            rclpy.shutdown()
+            web_ui_manager.system_manager.close()
+            rclpy.try_shutdown()
