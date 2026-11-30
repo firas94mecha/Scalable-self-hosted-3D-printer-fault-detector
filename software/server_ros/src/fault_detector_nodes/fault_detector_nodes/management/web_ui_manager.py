@@ -1432,7 +1432,20 @@ class UIManager:
         @require_login
         @require_csrf
         def start_monitoring(monitor_id):
+            # Existing bodyless calls still request normal, verified monitoring.
+            # Only an explicit JSON boolean true selects the confirmed ROS service.
+            allow_without_control = False
+            if request.get_data(cache=True):
+                payload = request.get_json(silent=True)
+                if (not isinstance(payload, dict)
+                        or set(payload) != {"allow_without_printer_control"}
+                        or type(payload["allow_without_printer_control"]) is not bool):
+                    return {"error": "Invalid monitoring start confirmation"}, 400
+                allow_without_control = payload["allow_without_printer_control"]
+
             config = self.runtime_config
+            if config is None:
+                return {"error": "Monitoring backend unavailable"}, 503
             if monitor_id not in config["monitors"]:
                 return {"error": "Unknown monitor"}, 404
 
@@ -1440,7 +1453,11 @@ class UIManager:
                 return {"error": "Monitoring backend unavailable"}, 503
 
             try:
-                response = self.ros_adapter.start_monitoring(monitor_id)
+                if allow_without_control:
+                    response = self.ros_adapter.start_monitoring(
+                        monitor_id, allow_without_printer_control=True)
+                else:
+                    response = self.ros_adapter.start_monitoring(monitor_id)
 
             except (KeyError, RuntimeError):
                 return {"error": "Monitoring service unavailable"}, 503

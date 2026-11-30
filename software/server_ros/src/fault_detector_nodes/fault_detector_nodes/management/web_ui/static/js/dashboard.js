@@ -90,11 +90,13 @@ function renderMonitoring(state) {
     return;
   }
 
+  const controlUnavailable = data.active && !printerControlVerified(state);
   setBadge(
     state.element,
     '[data-role="monitoring-status"]',
-    data.active ? "MONITORING ACTIVE" : "MONITORING STOPPED",
-    data.active ? "ok" : "warn"
+    controlUnavailable ? "MONITORING ACTIVE · CONTROL UNVERIFIED" :
+      data.active ? "MONITORING ACTIVE" : "MONITORING STOPPED",
+    data.active && !controlUnavailable ? "ok" : "warn"
   );
 }
 
@@ -188,10 +190,12 @@ function renderPrinter(state) {
   putText(state.element, '[data-role="printer-operation"]', data.status || "Unknown");
   putText(state.element, '[data-role="printer-connection"]', data.connection_status || "Unknown");
   putText(state.element, '[data-role="printer-message"]', data.message || "");
-  const disconnected = data.connection_status === "disconnected";
+  const connected = data.connection_status === "connected";
+  const warning = /protection unavailable|cannot be verified|not ready|not confirmed|interrupted/i.test(data.message || "");
   setBadge(state.element, '[data-role="printer-badge"]',
-    disconnected ? "Disconnected" : data.known ? "Available" : "State unknown",
-    disconnected ? "warn" : data.known ? "ok" : "warn");
+    !connected ? (data.connection_status === "connecting" ? "Connecting" : "Disconnected") :
+      warning ? "Check protection" : data.known ? "Available" : "State unknown",
+    connected && data.known && !warning ? "ok" : "warn");
 }
 
 function clearImage(state, title, detail) {
@@ -252,6 +256,17 @@ function renderCamera(state) {
   }
 }
 
+function printerControlVerified(state) {
+  const result = state.live.printer;
+  const data = result.data;
+  return !state.hasController || (!result.error && data?.connection_status === "connected" &&
+    data.known === true && !/not ready|protection unavailable|cannot be verified/i.test(data.message || ""));
+}
+
+function confirmUnverifiedControl(state) {
+  return confirm(`Printer control is unavailable or unverified for ${state.deviceId || state.id}.\n\nFault detection and configured notifications remain available, but automatic pause and resume cannot be relied on. Check the physical printer manually and never leave it unattended.\n\nStart monitoring without verified printer control?`);
+}
+
 function renderControls(state) {
   const alarms = state.live.alarms.data;
   const faults = state.live.faults.data?.faults;
@@ -270,11 +285,13 @@ function renderControls(state) {
     !device.error &&
     device.data?.known === true &&
     ["receiving", "polling"].includes(device.data.status);
+  const printerOnline = printerControlVerified(state);
   startButton.disabled = state.busy || !known || monitoring.data.active || !deviceOnline;
   endButton.disabled = state.busy || !known || !monitoring.data.active;
   startButton.title = !known ? "Monitoring status unavailable" :
     monitoring.data.active ? "Monitoring is already active" :
-    !deviceOnline ? "Waiting for an ESP32 heartbeat" : "Start monitoring";
+    !deviceOnline ? "Waiting for an ESP32 heartbeat" :
+    !printerOnline ? "Start monitoring with a printer control warning" : "Start monitoring";
   ackButton.disabled = state.busy || !(alarms?.known && anyActive(alarms.alarms) && !alarms.acknowledged);
   resetButton.disabled = state.busy || !anyActive(faults);
   resumeButton.hidden = !state.hasController;
@@ -438,12 +455,17 @@ async function performAction(state, action) {
     resume: "Requesting resume",
   };
   if (!(action in endpoints)) return;
+  let allowWithoutControl = false;
   // The status endpoint is the source of truth: don't send commands while it is unavailable.
   if (action === "start") {
     if (state.live.monitoring.error || state.live.monitoring.data?.active !== false) return;
     const device = state.live.device;
     if (state.deviceId === null || device.error || device.data?.known !== true ||
         !["receiving", "polling"].includes(device.data.status)) return;
+    if (!printerControlVerified(state)) {
+      if (!confirmUnverifiedControl(state)) return;
+      allowWithoutControl = true;
+    }
   }
   if (action === "end" && (state.live.monitoring.error || state.live.monitoring.data?.active !== true)) return;
   state.busy = true;
@@ -451,11 +473,27 @@ async function performAction(state, action) {
   showFeedback(state, `${labels[action]}…`);
   try {
     if (!csrfToken) csrfToken = (await requestJSON("/csrf-token")).csrf_token;
-    const result = await requestJSON(urlForMonitor(id, endpoints[action]), {
-      method: "POST", headers: { "X-CSRF-Token": csrfToken, "X-ROS-Generation": state.generation },
+    const send = (confirmed) => requestJSON(urlForMonitor(id, endpoints[action]), {
+      method: "POST",
+      headers: { "X-CSRF-Token": csrfToken, "X-ROS-Generation": state.generation,
+        ...(confirmed ? {"Content-Type": "application/json"} : {}) },
+      ...(confirmed ? {body: JSON.stringify({allow_without_printer_control: true})} : {}),
     });
+    let result;
+    try {
+      result = await send(allowWithoutControl);
+    } catch (error) {
+      // The receiver may know the printer is unavailable before the next UI poll.
+      // Only retry the explicit rejection, never an ambiguous timeout or failure.
+      if (action !== "start" || allowWithoutControl ||
+          error.message !== "Printer control unavailable; confirm monitoring without printer control") throw error;
+      if (signedOut || state.generation !== runtimeGeneration || !confirmUnverifiedControl(state)) return;
+      allowWithoutControl = true;
+      result = await send(true);
+    }
     const text = result.message || result.outcome || "Request completed";
-    showFeedback(state, action === "resume" ? `${text} · Check printer status for confirmation.` : text, "success");
+    showFeedback(state, action === "resume" ? `${text} · Check printer status for confirmation.` : text,
+      action === "start" && allowWithoutControl ? "info" : "success");
   } catch (error) {
     showFeedback(state, error.message, "error");
   } finally {
