@@ -89,6 +89,46 @@ class LifecycleTests(unittest.TestCase):
             self.assertEqual(self.manager.status()['generation'],'worker-gen')
             self.manager.request('stop');self.manager.worker.join(5)
             self.assertEqual(self.manager.status()['state'],'stopped');self.unit.stop.assert_called_once()
+    def test_late_discovery_after_successful_stop_recovers(self):
+        self.activate()
+        def stop():
+            self.unit.state.return_value={'ActiveState':'inactive'}
+            # DDS still reports nodes after systemd has stopped.
+        self.unit.stop.side_effect=stop
+        self.manager.STOP_DISCOVERY_TIMEOUT=0
+        with patch('ros_system_manager.Path.home',return_value=Path(self.tmp.name)):
+            self.manager.request('stop'); self.manager.worker.join(5)
+        self.assertFalse(self.manager.worker.is_alive())
+        self.assertTrue(self.manager._stop_verification_pending)
+        self.assertEqual(self.manager.status()['state'],'external')
+        self.assertFalse(self.manager.safe_stopped())
+        self.graph.clear()
+        self.assertEqual(self.manager.status()['state'],'stopped')
+        self.assertIsNone(self.manager.error)
+        self.assertTrue(self.manager.safe_stopped())
+
+    def test_failed_stop_command_is_not_silently_cleared(self):
+        self.activate()
+        def stop():
+            self.unit.state.return_value={'ActiveState':'inactive'}
+            self.graph.clear()
+            raise RuntimeError('stop command failed')
+        self.unit.stop.side_effect=stop
+        with patch('ros_system_manager.Path.home',return_value=Path(self.tmp.name)):
+            self.manager.request('stop'); self.manager.worker.join(5)
+        self.assertFalse(self.manager._stop_verification_pending)
+        self.assertEqual(self.manager.status()['state'],'failed')
+
+    def test_restart_timeout_does_not_recover_as_successful_stop(self):
+        self.activate()
+        self.unit.stop.side_effect=lambda: setattr(self.unit.state,'return_value',{'ActiveState':'inactive'})
+        self.manager.STOP_DISCOVERY_TIMEOUT=0
+        with patch('ros_system_manager.Path.home',return_value=Path(self.tmp.name)):
+            self.manager.request('restart'); self.manager.worker.join(5)
+        self.graph.clear()
+        self.assertEqual(self.manager.status()['state'],'failed')
+        self.unit.start.assert_not_called()
+
     def test_occupied_port_prevents_launch(self):
         with patch('ros_system_manager.Path.home',return_value=Path(self.tmp.name)),patch('ros_system_manager.time.sleep'),patch.object(self.manager,'_port_free',side_effect=OSError('occupied')):
             self.manager.request('start');self.manager.worker.join(5)

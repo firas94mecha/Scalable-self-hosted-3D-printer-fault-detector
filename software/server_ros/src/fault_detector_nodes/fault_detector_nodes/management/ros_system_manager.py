@@ -110,6 +110,7 @@ class UserUnit:
 
 class ROSSystemManager:
     START_TIMEOUT = 120
+    STOP_DISCOVERY_TIMEOUT = 30
     def __init__(self, ui, unit=None):
         self.ui = ui
         self.unit = unit or UserUnit()
@@ -131,6 +132,7 @@ class ROSSystemManager:
         self.deadline = None
         self.phase = None
         self._snapshot_config = None
+        self._stop_verification_pending = False
 
     def _replace_adapter(self, ids):
         ids = tuple(sorted(ids))
@@ -227,6 +229,10 @@ class ROSSystemManager:
                 self._replace_adapter(())
                 if graph:
                     return {'state':'external','message':'Fault Detector ROS nodes exist outside a confirmed managed unit. Stop them in their original terminal.','ready':False,'active_sessions':None}
+                if state == 'inactive' and self._stop_verification_pending:
+                    # A successful systemd stop may outlive the DDS verification window.
+                    self.error = None
+                    self._stop_verification_pending = False
                 if self.desired or state == 'failed':
                     self.error = self.error or 'ROS launch exited unexpectedly; inspect the journal.'
                 self.desired = False
@@ -234,6 +240,7 @@ class ROSSystemManager:
             if state == 'deactivating':
                 self.ui.runtime_config = None
                 return {'state':'stopping','message':'User unit is stopping','ready':False,'active_sessions':None}
+            self._stop_verification_pending = False
             config = self._load_snapshot(unit)
             self._snapshot_config = config
             generation = unit.get('InvocationID') or unit.get('MainPID')
@@ -310,6 +317,7 @@ class ROSSystemManager:
             self.phase = {'start':'starting','stop':'stopping','restart':'restarting'}[operation]
             self.ui.runtime_config = None
             self.error = None
+            self._stop_verification_pending = False
             self.worker = threading.Thread(target=self._operate,args=(operation,unit_active),daemon=True,name='ros-system-operation')
             self.worker.start()
 
@@ -334,7 +342,20 @@ class ROSSystemManager:
             if unit_active and operation in ('stop','restart'):
                 stage = "stop the managed ROS unit"
                 self.unit.stop()
-                deadline = time.monotonic()+12
+                stage = "verify that the managed ROS unit is inactive"
+                if self.unit.state()['ActiveState'] != 'inactive':
+                    raise RuntimeError('Managed ROS unit did not become inactive')
+                if operation == 'stop':
+                    with self.lock:
+                        self.desired = False
+                        self.generation = None
+                        self._snapshot_config = None
+                        stage = "remove the stopped unit's secret snapshot"
+                        self.secret_snapshot.unlink(missing_ok=True)
+                        # Only an explicitly successful stop may recover from late discovery.
+                        self._stop_verification_pending = True
+                stage = "verify ROS discovery after shutdown"
+                deadline = time.monotonic()+self.STOP_DISCOVERY_TIMEOUT
                 while time.monotonic()<deadline:
                     with self.lock:
                         if not self._graph(): break
@@ -368,7 +389,8 @@ class ROSSystemManager:
                 with self.lock:
                     self.desired = False
                     self.generation = None
-                    self.secret_snapshot.unlink(missing_ok=True)
+                    stage = "reset the dashboard ROS adapter after shutdown"
+                    self._stop_verification_pending = False
                     self._close_adapter()
                     self._replace_adapter(())
         except Exception:
