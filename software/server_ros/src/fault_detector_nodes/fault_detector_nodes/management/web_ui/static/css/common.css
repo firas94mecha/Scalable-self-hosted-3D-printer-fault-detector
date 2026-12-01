@@ -1,0 +1,78 @@
+/* M13 shared visual foundation. Imported first by each active page stylesheet.
+   Page-specific layouts and runtime visibility remain in their own stylesheets. */
+:root {
+  color-scheme: light;
+  --fd-font: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --fd-bg: #f5f8fc;
+  --fd-surface: #fff;
+  --fd-ink: #223047;
+  --fd-muted: #52657b;
+  --fd-border: #d8e1eb;
+  --fd-input-border: #8192a8;
+  --fd-primary: #1d4ed8;
+  --fd-primary-hover: #1e40af;
+  --fd-primary-soft: #e9f0ff;
+  --fd-focus: #1d4ed8;
+  --fd-success: #17603e;
+  --fd-success-bg: #e8f8f0;
+  --fd-warning: #78551b;
+  --fd-warning-bg: #fff6df;
+  --fd-danger: #b42318;
+  --fd-danger-bg: #fff0ed;
+  --fd-secondary: #475569;
+  --fd-secondary-hover: #334155;
+  --fd-radius-control: 9px;
+  --fd-radius-card: 14px;
+  --fd-shadow: 0 6px 22px rgb(20 40 70 / 5%);
+  --fd-space: 0.75rem;
+  --fd-body: 1rem;
+  --fd-title: 2rem;
+  --fd-section: 1.375rem;
+  --fd-card-title: 1.25rem;
+  --fd-panel-title: 1.0625rem;
+  --fd-nav: 0.9375rem;
+  --fd-button: 0.9375rem;
+  --fd-label: 0.9375rem;
+  --fd-detail: 0.875rem;
+  --fd-small: 0.8125rem;
+}
+:where(.dashboard-page, .config-page, .admin-page) {
+  font: var(--fd-body)/1.55 var(--fd-font);
+  background: var(--fd-bg);
+  color: var(--fd-ink);
+  margin: 0;
+  min-height: 100vh;
+  overflow-wrap: anywhere;
+}
+:where(.dashboard-page, .config-page, .admin-page) *,
+:where(.dashboard-page, .config-page, .admin-page) *::before,
+:where(.dashboard-page, .config-page, .admin-page) *::after { box-sizing: border-box; }
+:where(.dashboard-page, .config-page, .admin-page) [hidden] { display: none !important; }
+:where(.dashboard-page, .config-page, .admin-page) :is(a, button, input, select, summary, textarea):focus-visible {
+  outline: 3px solid var(--fd-focus);
+  outline-offset: 3px;
+}
+:where(.dashboard-page, .config-page, .admin-page) button {
+  font: 700 var(--fd-button)/1.4 var(--fd-font);
+  min-height: 44px;
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  border-radius: var(--fd-radius-control);
+}
+:where(.dashboard-page, .config-page, .admin-page) button:disabled { cursor: not-allowed; }
+:where(.config-page, .admin-page) :is(input:not([type=checkbox]):not([type=radio]), select, textarea) {
+  font: inherit;
+  max-width: 100%;
+  min-width: 0;
+}
+:where(.config-page, .admin-page) :is(input[type=checkbox], input[type=radio]) { accent-color: var(--fd-primary); }
+:where(.dashboard-page, .config-page, .admin-page) small { font-size: var(--fd-small); }
+:where(.dashboard-page, .config-page, .admin-page) :is(.nav-link, .page-nav a, .admin-nav a) {
+  font-size: var(--fd-nav);
+  line-height: 1.4;
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}

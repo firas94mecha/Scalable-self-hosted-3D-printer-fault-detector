@@ -28,6 +28,10 @@ class UniqueKeyLoader(yaml.SafeLoader):
         return super().construct_mapping(node, deep=deep)
 
 
+class PrinterConfigurationConflict(ValueError):
+    """The saved printer definition changed after the editor loaded it."""
+
+
 class ConfigManager:
     # Device IDs are sent over HTTP; printer IDs are saved configuration labels.
     # Monitor IDs are also used as ROS 2 namespace components (no hyphens).
@@ -353,6 +357,28 @@ class ConfigManager:
         self.save(config)
 
         return copy.deepcopy(config["printers"][printer_id])
+
+    def update_printer(self, printer_id, printer_config, *, expected):
+        """Replace a saved printer definition, preserving its ID and association.
+
+        Caller holds the same configuration lock as other configuration writes.
+        The expected definition prevents overwriting a stale browser edit.
+        No runtime printer or ROS operation is performed here.
+        """
+        self._identifier(printer_id, "Printer ID")
+        config = self.load()
+        if printer_id not in config["printers"]:
+            raise KeyError(f"Printer {printer_id} does not exist")
+        self._validate_printers({printer_id: expected})
+        self._validate_printers({printer_id: printer_config})
+        previous = config["printers"][printer_id]
+        if previous != expected:
+            raise PrinterConfigurationConflict("Saved printer settings changed. Reload before editing again.")
+        if previous == printer_config:
+            return False
+        config["printers"][printer_id] = copy.deepcopy(printer_config)
+        self.save(config)
+        return True
 
     def delete_device(self, device_id):
         """

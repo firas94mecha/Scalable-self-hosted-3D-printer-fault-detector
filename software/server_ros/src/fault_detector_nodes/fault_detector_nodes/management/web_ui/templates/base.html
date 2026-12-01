@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f5f8fc">
+  <title>3D Fault Detector — {% block title %}{% endblock %}</title>
+  {% block styles %}{% endblock %}
+  <script src="{{ url_for('static', filename='js/unified-v2-admin_navigation.js') }}" defer></script>
+  {% block scripts %}{% endblock %}
+</head>
+<body class="fd-app {% block body_class %}{% endblock %}">
+  <a class="fd-skip-link" href="#main-content">Skip to main content</a>
+  <div class="fd-shell">
+    <header class="fd-header">
+      <a class="fd-brand" href="/dashboard">
+        <span class="fd-brand-mark" aria-hidden="true"><svg width="29" height="29" viewBox="0 0 36 36" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M18 3 31 10.5v15L18 33 5 25.5v-15L18 3Z"/>
+            <path d="m5 10.5 13 7.5 13-7.5M18 18v15"/>
+            <path d="m11 21 5 3 9-12" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg></span>
+        <span><strong>3D Fault Detector</strong><small>Self-hosted monitoring</small></span>
+      </a>
+      <nav class="fd-nav" aria-label="Main navigation">
+        {% for key, label, href in [('dashboard', 'Dashboard', '/dashboard'), ('configuration', 'Configuration', '/configuration'), ('account', 'Account', '/account')] %}
+        <a href="{{ href }}"{% if active_page == key %} aria-current="page"{% endif %}>{{ label }}</a>
+        {% endfor %}
+      </nav>
+      <a class="fd-logout" id="fd-logout" href="/account" hidden>Log out</a>
+    </header>
+    <main class="fd-main" id="main-content" tabindex="-1">
+      <header class="fd-page-heading">
+        <div><h1 id="{% block heading_id %}page-heading{% endblock %}">{% block heading %}{% endblock %}</h1><p>{% block description %}{% endblock %}</p></div>
+        {% block heading_actions %}{% endblock %}
+      </header>
+      {% block content %}{% endblock %}
+    </main>
+    <footer class="fd-footer">3D Fault Detector · Monitoring is advisory. Always verify printer conditions before resuming a print.</footer>
+  </div>
+  {% block extra %}{% endblock %}
+</body>
+</html>

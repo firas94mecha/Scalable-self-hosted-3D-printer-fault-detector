@@ -1,0 +1,144 @@
+@import url("unified-v2-common.css");
+/* Shared configuration, system, provisioning and wizard layout. */
+.config-page {
+  --ink: var(--fd-ink);
+  --muted: var(--fd-muted);
+  --border: var(--fd-border);
+  --primary: var(--fd-primary);
+  margin: 0;
+  padding: 0;
+  background: var(--fd-bg);
+  color: var(--ink);
+  font: var(--fd-body)/1.55 var(--fd-font);
+}
+.config-page * { box-sizing: border-box; }
+.config-page h1 { font-size: clamp(1.75rem, 4vw, var(--fd-title)); letter-spacing: -.035em; margin: 0 0 8px; }
+.config-page .subtitle { margin: 0; color: var(--muted); line-height: 1.5; }
+.config-page button:focus-visible, .config-page input:focus-visible, .config-page select:focus-visible { outline: 3px solid var(--fd-focus); outline-offset: 2px; }
+.config-page .notice { margin-bottom: 14px; }
+.config-page .notice strong { display: block; }
+.config-page .panel-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; margin-top: 20px; }
+.config-page .panel { margin: 0; padding: 24px;     }
+.config-page .panel-wide { grid-column: 1 / -1; }
+.config-page .panel-heading { display: flex; align-items: flex-start; gap: 12px; margin-bottom: 22px; }
+.config-page .step-number { display: inline-grid; place-items: center; flex: 0 0 38px; height: 38px; border-radius: 10px; color: var(--primary); background: var(--fd-primary-soft); font-weight: 800; }
+.config-page h2 { margin: 0 0 5px; font-size: var(--fd-section); }
+.config-page .panel-heading p { color: var(--muted); margin: 0; font-size: var(--fd-label); line-height: 1.5; }
+.config-page form { display: flex; flex-direction: column; gap: 9px; }
+.config-page form > label, .config-page .field-grid label { margin-top: 5px; font-size: var(--fd-label); font-weight: 700; }
+.config-page fieldset { border: 1px solid var(--border); border-radius: 10px; padding: 12px 15px 15px; margin: 5px 0; }
+.config-page fieldset[hidden] { display: none; }
+.config-page fieldset label { display: block; margin: 8px 0 6px; font-size: var(--fd-label); font-weight: 700; }
+.config-page legend { font-weight: 700; padding: 0 6px; }
+.config-page button { align-self: flex-start; margin-top: 13px; }
+.config-page .checks { display: flex; gap: 16px; flex-wrap: wrap; padding: 10px 0 2px; }
+.config-page .checks label { display: inline-flex; align-items: center; gap: 7px; cursor: pointer; }
+.config-page .checks input { width: 17px; height: 17px; accent-color: var(--primary); }
+.config-page .field-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 22px; }
+.config-page .field-grid > div { display: flex; flex-direction: column; gap: 8px; }
+.config-page small { color: var(--muted); }
+.config-page .feedback { margin: 6px 0 0; min-height: 20px; color: var(--muted); line-height: 1.4; font-size: var(--fd-label); }
+.config-page .feedback[data-kind="success"] { color: var(--fd-success); }
+.config-page .feedback[data-kind="error"] { color: var(--fd-danger); }
+@media (max-width: 760px) {
+.config-page .panel-grid, .config-page .field-grid { grid-template-columns: 1fr; }
+.config-page .panel-wide { grid-column: auto; }
+.config-page .panel { padding: 20px; }
+}
+/* Telegram credentials panel uses the existing form, input and feedback styles. */
+.config-page .telegram-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.config-page .telegram-actions button { margin-top: 13px; }
+.config-page #telegram-test-button { background: var(--fd-secondary); }
+.config-page #telegram-test-button:hover:not(:disabled) { background: var(--fd-secondary-hover); }
+.config-page .telegram-restart-hint {
+  margin: 5px 0 0;
+  color: var(--muted);
+  font-size: var(--fd-detail);
+  line-height: 1.55;
+}
+/* ESP32-CAM credential controls. Tokens are rendered once, never persisted. */
+.config-page .security-label { display: block; margin: 2px 0 8px; font-weight: 700; }
+.config-page .security-actions { display: flex; gap: 10px; flex-wrap: wrap; }
+.config-page .security-actions button { margin-top: 10px; }
+.config-page .security-actions .danger-button { background: var(--fd-danger); }
+.config-page .security-actions .danger-button:hover:not(:disabled) { background: #912018; }
+.config-page .security-actions .secondary-button { background: var(--fd-secondary); }
+.config-page .security-actions .secondary-button:hover:not(:disabled) { background: var(--fd-secondary-hover); }
+.config-page .credential-reveal { margin-top: 20px; padding: 18px; border: 1px solid #b7c9e6; border-radius: 10px; background: #f0f6ff; }
+.config-page .credential-reveal[hidden] { display: none; }
+.config-page .credential-reveal h3 { margin: 0 0 8px; font-size: var(--fd-panel-title); }
+.config-page .credential-reveal p { line-height: 1.5; }
+.config-page .credential-reveal label { display: block; margin: 10px 0 8px; font-weight: 700; }
+.config-page #credential-new-token { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; }
+/* Device and printer removal (saved configuration only). */
+.config-page .removal-panel .notice { margin-bottom: 22px; }
+.config-page .removal-panel .removal-column { min-width: 0; }
+.config-page .removal-panel h3 { margin: 0 0 4px; font-size: var(--fd-panel-title); }
+.config-page .removal-panel .removal-details {
+  white-space: pre-line;
+  line-height: 1.6;
+  min-height: 88px;
+}
+.config-page .removal-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.config-page .removal-panel .danger-button { background: var(--fd-danger); }
+.config-page .removal-panel .danger-button:hover:not(:disabled) { background: #912018; }
+.config-page .removal-panel .secondary-button { background: var(--fd-secondary); }
+.config-page .removal-panel .secondary-button:hover:not(:disabled) { background: var(--fd-secondary-hover); }
+.config-page .removal-panel button { margin-top: 10px; }
+.config-page .removal-panel #removal-message { margin-top: 18px; }
+.config-page [hidden] { display:none !important; }
+.config-page .panel + .panel { margin-top:14px; }
+.config-page .panel-grid .panel + .panel { margin-top:0; }
+.config-page a:focus-visible { outline:3px solid var(--fd-focus);outline-offset:2px; }
+.config-page .panel:target { outline:2px solid var(--fd-focus); }
+.wizard-shell progress { width:100%; height:12px; accent-color:var(--fd-primary); display:block; margin-top:12px; }
+.wizard-shell .notice span { display:block;margin-top:6px; }
+.wizard-shell .wizard-footer { display:flex;gap:20px;align-items:center;flex-wrap:wrap;margin-top:20px; }
+.wizard-shell .wizard-link { display:inline-block;padding:10px 14px;border-radius: var(--fd-radius-control);background:var(--fd-primary-soft);color:var(--fd-primary);font-weight:750;text-decoration:none;margin:12px 10px 0 0; }
+.wizard-shell hr { border:0;border-top:1px solid var(--fd-border);margin:24px 0; }
+.wizard-summary { display:grid;grid-template-columns:minmax(130px,1fr) minmax(0,3fr);gap:12px 20px; }
+.wizard-summary dt { font-weight:750; }
+.wizard-summary dd { margin:0;overflow-wrap:anywhere; }
+.wizard-shell details { margin:20px 0; }
+.wizard-shell details summary { cursor:pointer;font-weight:700; }
+@media (max-width:600px) {
+.wizard-summary { grid-template-columns:1fr;gap:4px; }
+.wizard-summary dd { margin-bottom:12px; }
+}
+/* Forms and navigation share the same scale as the dashboard and account. */
+.config-page .panel-grid > *, .config-page .field-grid > * { min-width: 0; }
+.config-page label, .config-page legend { font-size: var(--fd-label); }
+.config-page .panel-heading p, .config-page .feedback { font-size: var(--fd-detail); }
+.config-page fieldset { min-width: 0; }
+.config-page label.checks { align-items: flex-start; gap: 8px; flex-wrap: nowrap; }
+.config-page .checks input { flex: 0 0 17px; }
+.config-page :is(.notice, .feedback, code) { overflow-wrap: anywhere; }
+.config-page .fd-main a:where(:not(.fd-subnav a, .fd-notice a, .fd-secondary-link, .wizard-link)) { color: var(--fd-primary); }
+.config-page .panel-grid { margin-top: 16px; }
+.config-page .panel-heading { margin-bottom: 16px; }
+.config-page .panel { padding: var(--fd-card-padding); }
+.config-page #device-form { max-width: 42rem; }
+.config-page .panel-grid > [data-section="devices"]:first-child { grid-column: 1 / -1; }
+
+/* Shared printer USB discovery; no impact on legacy forms. */
+.printer-port-picker { display: grid; gap: .55rem; min-width: 0; margin: .75rem 0 1rem; padding: .8rem; border: 1px solid #d5deeb; border-radius: 10px; }
+.printer-port-picker button { justify-self: start; max-width: 100%; }
+.printer-port-picker label, .printer-port-picker select { min-width: 0; width: 100%; }
+.printer-port-picker p, .printer-port-picker small { margin: 0; overflow-wrap: anywhere; }
+.printer-port-picker .port-picker-actions { display: flex; flex-wrap: wrap; gap: .5rem; min-width: 0; }
+.printer-port-picker details { min-width: 0; }
+.printer-port-picker details summary { cursor: pointer; font-weight: 600; }
+.printer-port-picker [data-port-verification] { overflow-wrap: anywhere; }
+
+/* Keep disabled controls distinguishable independently of action color. */
+.config-page button:disabled:not([hidden]) { background: #e2e8f0 !important; color: #475569 !important; opacity: 1; box-shadow: none; cursor: not-allowed; }

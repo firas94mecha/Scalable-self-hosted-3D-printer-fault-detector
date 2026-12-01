@@ -1,0 +1,51 @@
+/* Shared foundation is loaded through the existing configuration stylesheet. */
+@import url("unified-v2-configuration.css");
+.config-page .configuration-block { margin: 0 0 20px; }
+.config-page .register-block { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:16px; }
+.register-block p { margin:6px 0 0; color:var(--fd-muted); }
+.config-page .fd-main a.config-primary-link { display:inline-flex; align-items:center; justify-content:center; min-height:44px; padding:10px 18px; border-radius:var(--fd-radius-control); background:var(--fd-primary); color:#fff; font-weight:700; text-decoration:none; }
+.device-config-list { display:grid; gap:16px; margin:16px 0; }
+.device-config-card { min-width:0; border:1px solid var(--fd-border); border-radius:12px; padding:20px; background:var(--fd-surface); }
+.device-config-header { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px; padding-bottom:12px; border-bottom:1px solid var(--fd-border); }
+.device-config-header h3 { margin:0; font-size:var(--fd-card-title); overflow-wrap:anywhere; min-width:0; }
+.saved-label { font-size:var(--fd-detail); color:var(--fd-muted); }
+.device-config-columns { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,.8fr) minmax(0,1.35fr); gap:20px; padding:16px 0; }
+.device-config-columns form { min-width:0; align-items:stretch; }
+.device-config-columns form + form { border-left:1px solid var(--fd-border); padding-left:20px; }
+.device-config-columns h4 { font-size:var(--fd-panel-title); margin:0 0 4px; }
+.device-config-columns label { display:grid; gap:6px; font-size:var(--fd-label); font-weight:650; min-width:0; }
+.device-config-columns select,.device-config-columns input:not([type=checkbox]) { min-width:0; width:100%; }
+.device-printer-info { color:var(--fd-muted); margin:0 0 4px; white-space:pre-line; overflow-wrap:anywhere; }
+.device-checks { display:grid; gap:12px; margin:8px 0; }
+.device-checks label { display:flex; align-items:center; gap:8px; }
+.device-checks input { width:18px; height:18px; flex:none; accent-color:var(--fd-primary); }
+.device-detection-fields { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
+.device-config-actions { display:flex; align-items:center; flex-wrap:wrap; gap:16px; border-top:1px solid var(--fd-border); padding-top:12px; }
+.config-page .device-config-actions button { margin:0; }
+.config-page .device-config-columns button { margin-top:4px; }
+.equipment-details { margin-top:16px; border-top:1px solid var(--fd-border); padding-top:12px; }
+.equipment-details summary { font-weight:700; cursor:pointer; padding:6px 0; }
+.equipment-subpanel { padding:16px 0 0; }
+.printer-definition-list { display:grid; gap:8px; margin:12px 0; }
+.printer-definition-list p { margin:0; padding:10px; background:var(--fd-bg); border-radius:8px; overflow-wrap:anywhere; }
+.config-page #printer-form { max-width:42rem; }
+@media (max-width:900px) { .device-config-columns { grid-template-columns:1fr 1fr; } .device-config-columns form:last-child { grid-column:1/-1; border-left:0; padding-left:0; border-top:1px solid var(--fd-border); padding-top:16px; } }
+@media (max-width:600px) { .device-config-columns { grid-template-columns:1fr; } .device-config-columns form + form { border-left:0; padding-left:0; border-top:1px solid var(--fd-border); padding-top:16px; } .device-config-card { padding:14px; } .device-detection-fields { grid-template-columns:1fr; } }
+
+.device-config-columns select,.device-config-columns input:not([type=checkbox]) { font-weight:400; }
+.config-page .device-config-actions .secondary-button,.config-page .draft-discard { background:var(--fd-secondary); }
+.config-page .device-config-actions .secondary-button:hover:not(:disabled),.config-page .draft-discard:hover:not(:disabled) { background:var(--fd-secondary-hover); }
+
+/* Existing printer editors share the equipment card design. */
+.printer-edit-card { border:1px solid var(--fd-border); border-radius:12px; padding:12px 16px; background:var(--fd-surface); min-width:0; }
+.printer-edit-card summary { overflow-wrap:anywhere; }
+.printer-edit-card form { max-width:42rem; padding-top:12px; }
+.printer-edit-card label { display:grid; gap:6px; min-width:0; }
+.printer-edit-card fieldset { display:grid; gap:10px; min-width:0; }
+.printer-edit-card fieldset[hidden] { display:none; }
+.printer-edit-card input,.printer-edit-card select { min-width:0; width:100%; }
+.printer-edit-actions { display:flex; flex-wrap:wrap; gap:10px; }
+.printer-edit-card p.feedback { background:none; padding:0; }
+
+/* Keep disabled controls distinguishable independently of action color. */
+.config-page button:disabled:not([hidden]) { background: #e2e8f0 !important; color: #475569 !important; opacity: 1; box-shadow: none; cursor: not-allowed; }

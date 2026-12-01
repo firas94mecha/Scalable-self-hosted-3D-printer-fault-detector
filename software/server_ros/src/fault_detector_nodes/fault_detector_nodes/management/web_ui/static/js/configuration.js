@@ -183,7 +183,7 @@ async function saveTelegramCredentials(event) {
       ? "No credential changes needed."
       : "Telegram credentials saved successfully.";
     const restart = result.restart_required
-      ? " Apply saved settings from System if Telegram notifications are enabled."
+      ? " Apply saved settings from the Dashboard if Telegram notifications are enabled."
       : "";
     message("telegram-message", detail + restart, "success");
   } catch (error) {
@@ -229,7 +229,7 @@ async function sendForm(form, feedbackId, path, method, body, description) {
     });
     await refreshConfig();
     const detail = result.status === "unchanged" ? "No changes needed." : `${description} saved.`;
-    const restart = result.restart_required ? " Apply saved settings from System." : "";
+    const restart = result.restart_required ? " Apply saved settings from the Dashboard." : "";
     message(feedbackId, detail + restart, "success");
     return true;
   } catch (error) {
@@ -460,7 +460,7 @@ async function performEquipmentRemoval(action) {
       body: JSON.stringify(body),
     });
 
-    description += result.restart_required ? " Apply saved settings from System." : "";
+    description += result.restart_required ? " Apply saved settings from the Dashboard." : "";
     message("removal-message", description, "success");
 
     // If this refresh fails, the completed removal remains successful.

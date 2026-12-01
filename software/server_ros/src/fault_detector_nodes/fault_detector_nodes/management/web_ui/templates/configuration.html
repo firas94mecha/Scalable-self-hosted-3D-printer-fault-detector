@@ -1,57 +1,53 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>3D Fault Detector — Configuration</title>
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/configuration.css') }}">
-  <script src="{{ url_for('static', filename='js/configuration.js') }}" defer></script>
-  <script src="{{ url_for('static', filename='js/admin_navigation.js') }}" defer></script>
+{% extends 'base.html' %}
+{% from 'printer_port_picker_v2.html' import printer_port_picker %}
+{% set active_page = 'configuration' %}
+{% block title %}Configuration{% endblock %}
+{% block body_class %}config-page{% endblock %}
+{% block styles %}<link rel="stylesheet" href="{{ url_for('static', filename='css/unified-v2-configuration-page.css') }}">{% endblock %}
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/printer-port-picker-v2.js') }}" defer></script>
+<script src="{{ url_for('static', filename='js/configuration-v6.js') }}" defer></script>
 <script src="{{ url_for('static', filename='js/configuration_status.js') }}" defer></script>
-<script src="{{ url_for('static', filename='js/configuration_sections.js') }}" defer></script>
-</head>
-<body class="config-page">
-  <div class="page-shell">
-    <header class="page-header">
-      <div>
-        <p class="eyebrow">3D FAULT DETECTOR</p>
-        <h1 id="config-section-title">Devices</h1>
-        <p class="subtitle" id="config-section-subtitle">Manage saved device settings.</p>
-      </div>
-      <nav class="page-nav" aria-label="Main navigation">
-        <a href="/dashboard">Dashboard</a>
-        <a href="/configuration" aria-current="page">Configuration</a>
-        <a href="/system">System</a>
-      </nav>
-    </header>
-
-    <div id="configuration-lifecycle" class="notice" role="status" aria-live="polite">
+{% endblock %}
+{% block heading %}Configuration{% endblock %}
+{% block description %}Manage registered devices, printers, detection settings and notifications.{% endblock %}
+{% block content %}
+    <div id="configuration-lifecycle" class="fd-notice" role="status" aria-live="polite">
       <strong data-lifecycle-title>Checking configuration…</strong>
       <span data-lifecycle-detail>Waiting for backend status.</span>
-      <a href="/system">Open System</a>
+      <a href="/dashboard#backend-management">Manage backend</a>
     </div>
-    <p id="page-message" class="feedback" role="status" aria-live="polite">Loading configuration…</p>
-
-    <main class="panel-grid">
-      <section class="panel" aria-labelledby="device-title" data-section="devices">
-        <div class="panel-heading">
-          <div>
-            <h2 id="device-title">Register camera client</h2>
-            <p><a href="/wizard">Open guided setup for a new or existing device</a></p>
-            <p>A physical printer is optional; monitoring settings are created automatically.</p>
-          </div>
-        </div>
-        <form id="device-form">
-          <label for="device-id">Device ID</label>
-          <input id="device-id" name="device_id" placeholder="printer-client-03"
-                 pattern="[A-Za-z0-9_-]{1,64}" maxlength="64" required autocomplete="off">
-          <button type="submit">Register device</button>
-          <p id="device-message" class="feedback" role="status" aria-live="polite"></p>
-        </form>
-      </section>
-
-      <section class="panel" aria-labelledby="printer-title" data-section="printers">
+    <section class="panel configuration-block register-block" aria-labelledby="device-title">
+      <div><h2 id="device-title">Register new device</h2><p>Register and provision an ESP32-CAM. A physical printer is optional.</p></div>
+      <a class="config-primary-link" href="/wizard">Run Quick Wizard</a>
+    </section>
+    <section class="panel configuration-block" aria-labelledby="current-config-title">
+      <div class="panel-heading"><div><h2 id="current-config-title">Edit current configuration</h2><p>Each card shows saved settings for one device. Save each changed group, then apply settings from the Dashboard.</p></div></div>
+      <p id="page-message" class="feedback" role="status" aria-live="polite">Loading configuration…</p>
+      <p id="device-config-empty" hidden>No registered devices. Use the Quick Wizard to add one.</p>
+      <div id="device-config-list" class="device-config-list"></div>
+      <details class="equipment-details" id="printer-management"><summary>Printer management</summary>
+      <p class="muted">Edit saved printer definitions below. Associations are preserved. Changes take effect only after applying saved settings from the Dashboard. Verify the physical serial adapter before applying Marlin settings.</p>
+      <div id="printer-definition-list" class="printer-definition-list"></div>
+      <template id="printer-edit-template">
+        <details class="printer-edit-card">
+          <summary><span data-printer-label></span></summary>
+          <form data-printer-edit>
+            <label>Controller backend
+              <select name="backend"><option value="none">None — monitoring only</option><option value="mock">Mock — testing</option><option value="marlin">Marlin — serial</option></select>
+            </label>
+            <fieldset data-marlin-edit hidden>
+              <legend>Marlin connection</legend>
+              <label>Serial port<input name="serial_port" autocomplete="off" placeholder="/dev/serial/by-path/…" data-printer-port></label>
+              {{ printer_port_picker() }}
+              <label>Baud rate<input name="baud_rate" type="number" min="1" step="1"></label>
+            </fieldset>
+            <div class="printer-edit-actions"><button type="submit">Save printer settings</button><button type="button" class="draft-discard secondary-button" hidden>Discard edits</button></div>
+            <p class="feedback" data-feedback role="status" aria-live="polite"></p>
+          </form>
+        </details>
+      </template>
+      <section class="equipment-subpanel" aria-labelledby="printer-title">
         <div class="panel-heading">
           <div>
             <h2 id="printer-title">Register printer</h2>
@@ -72,94 +68,20 @@
             <legend>Marlin connection</legend>
             <label for="serial-port">Serial port</label>
             <input id="serial-port" name="serial_port"
-                   placeholder="/dev/serial/by-id/…" autocomplete="off">
+                   placeholder="/dev/serial/by-path/…" autocomplete="off" data-printer-port>
+            {{ printer_port_picker() }}
             <label for="baud-rate">Baud rate</label>
             <input id="baud-rate" name="baud_rate" type="number" min="1" step="1" value="250000">
           </fieldset>
           <button type="submit">Register printer</button>
           <p id="printer-message" class="feedback" role="status" aria-live="polite"></p>
         </form>
-      </section>
-
-      <section class="panel" aria-labelledby="association-title" data-section="printers">
+      </section></details>
+    </section>
+    <section class="panel configuration-block" aria-labelledby="telegram-title">
         <div class="panel-heading">
           <div>
-            <h2 id="association-title">Associate printer</h2>
-            <p>Each device can control at most one configured printer.</p>
-          </div>
-        </div>
-        <form id="association-form">
-          <label for="association-monitor">Device</label>
-          <select id="association-monitor" required></select>
-          <label for="association-printer">Printer</label>
-          <select id="association-printer">
-            <option value="">No printer — monitoring only</option>
-          </select>
-          <button type="submit">Save association</button>
-          <p id="association-message" class="feedback" role="status" aria-live="polite"></p>
-        </form>
-      </section>
-
-      <section class="panel" aria-labelledby="alarms-title" data-section="notifications">
-        <div class="panel-heading">
-          <div>
-            <h2 id="alarms-title">Alarm settings</h2>
-            <p>Choose notification channels for the selected device.</p>
-          </div>
-        </div>
-        <form id="alarms-form">
-          <label for="alarms-monitor">Device</label>
-          <select id="alarms-monitor" required></select>
-          <div class="checks">
-            <label><input id="alarm-telegram" type="checkbox"> Telegram</label>
-            <label><input id="alarm-buzzer" type="checkbox"> ESP32 buzzer</label>
-            <label><input id="alarm-pc" type="checkbox"> PC alarm</label>
-          </div>
-          <button type="submit">Save alarm settings</button>
-          <p id="alarms-message" class="feedback" role="status" aria-live="polite"></p>
-        </form>
-      </section>
-
-      <section class="panel panel-wide" aria-labelledby="detection-title" data-section="detection">
-        <div class="panel-heading">
-          <div>
-            <h2 id="detection-title">Detection settings</h2>
-            <p>Changes are validated against the same rules as your YAML configuration.</p>
-          </div>
-        </div>
-        <form id="detection-form">
-          <label for="detection-monitor">Device</label>
-          <select id="detection-monitor" required></select>
-          <div class="field-grid">
-            <div>
-              <label for="spaghetti-confidence">Spaghetti confidence threshold</label>
-              <input id="spaghetti-confidence" type="number" min="0.001" max="1" step="any" required>
-              <small>Greater than 0 and up to 1.</small>
-            </div>
-            <div>
-              <label for="spaghetti-buffer">Frame buffer size</label>
-              <input id="spaghetti-buffer" type="number" min="1" step="1" required>
-            </div>
-            <div>
-              <label for="spaghetti-count">Critical spaghetti count</label>
-              <input id="spaghetti-count" type="number" min="1" step="1" required>
-              <small>Must not exceed frame buffer size.</small>
-            </div>
-            <div>
-              <label for="filament-timeout">Filament motion timeout (ms)</label>
-              <input id="filament-timeout" type="number" min="1" step="1" required>
-            </div>
-          </div>
-          <button type="submit">Save detection settings</button>
-          <p id="detection-message" class="feedback" role="status" aria-live="polite"></p>
-        </form>
-      </section>
-
-      <!-- Global Telegram credentials (not tied to a specific monitor). -->
-      <section class="panel panel-wide" aria-labelledby="telegram-title" data-section="notifications">
-        <div class="panel-heading">
-          <div>
-            <h2 id="telegram-title">Telegram Credentials</h2>
+            <h2 id="telegram-title">Telegram configuration</h2>
             <p>Configure the shared bot used for Telegram fault notifications.</p>
           </div>
         </div>
@@ -194,59 +116,15 @@
           <small>Test notifications use saved credentials. Save changes before testing.</small>
           <p id="telegram-message" class="feedback" role="status" aria-live="polite"></p>
           <p class="telegram-restart-hint">
-            If Telegram notifications are enabled, apply saved settings from System to use the new credentials.
+            If Telegram notifications are enabled, apply saved settings from the Dashboard to use the new credentials.
             Sending a test does not restart the AlarmManager.
           </p>
         </form>
       </section>
-      <!-- Device-first credential lifecycle: token is never retrievable after creation. -->
-      <section class="panel panel-wide" aria-labelledby="credential-title" data-section="devices">
+    <section class="panel configuration-block removal-panel" aria-labelledby="removal-title">
         <div class="panel-heading">
           <div>
-            <h2 id="credential-title">ESP32-CAM device security</h2>
-            <p><a href="/provisioning">Provision an ESP32-CAM over USB</a></p>
-            <p>Issue, rotate or revoke a device's authentication token. Each camera has its own token.</p>
-          </div>
-        </div>
-        <label for="security-device" class="security-label">Registered device</label>
-        <select id="security-device" aria-describedby="security-hint"></select>
-        <p id="security-hint" class="telegram-restart-hint">
-          Register the device above before issuing a token. Newly registered devices still need a
-          ROS receiver restart to join its device registry; credential changes for existing devices take effect immediately.
-        </p>
-        <p id="credential-status" class="feedback" role="status" aria-live="polite">
-          Select a registered device to check its credential status.
-        </p>
-        <div class="security-actions">
-          <button id="credential-issue" type="button" disabled>Issue token</button>
-          <button id="credential-rotate" type="button" disabled>Rotate token</button>
-          <button id="credential-revoke" type="button" class="danger-button" disabled>Revoke token</button>
-        </div>
-        <p id="credential-message" class="feedback" role="status" aria-live="polite"></p>
-
-        <div id="credential-reveal" class="credential-reveal" hidden>
-          <h3>New token — shown only once</h3>
-          <p>Copy it now, then provision this device over serial using <code>SET TOKEN &lt;token&gt;</code> and <code>SAVE</code>. Restart the ESP32-CAM.</p>
-          <label for="credential-new-token">Device token</label>
-          <input id="credential-new-token" type="text" readonly autocomplete="off"
-                 spellcheck="false" aria-describedby="credential-once-note">
-          <p id="credential-once-note" class="telegram-restart-hint">
-            The server stores only its hash. Closing this panel or refreshing the page discards this copy.
-          </p>
-          <div class="security-actions">
-            <button id="credential-copy" type="button">Copy token</button>
-            <button id="credential-dismiss" type="button" class="secondary-button">I've saved it — hide token</button>
-          </div>
-          <p id="credential-copy-message" class="feedback" role="status" aria-live="polite"></p>
-        </div>
-      </section>
-
-
-      <!-- Saved configuration cleanup. All destructive actions are explicit. -->
-      <section class="panel panel-wide removal-panel" aria-labelledby="removal-title" data-section="devices printers">
-        <div class="panel-heading">
-          <div>
-            <h2 id="removal-title">Remove equipment</h2>
+            <h2 id="removal-title">Remove devices and printers</h2>
             <p>Detach printer associations or remove retired devices and unused printer definitions.</p>
           </div>
         </div>
@@ -258,7 +136,7 @@
         </div>
 
         <div class="field-grid">
-          <div class="removal-column" data-removal-section="devices">
+          <div class="removal-column">
             <h3>Remove device</h3>
             <label for="remove-device-select">Registered device</label>
             <select id="remove-device-select" aria-describedby="remove-device-details"></select>
@@ -266,7 +144,7 @@
             <button id="remove-device-button" type="button" class="danger-button" disabled>Remove device</button>
           </div>
 
-          <div class="removal-column" data-removal-section="printers">
+          <div class="removal-column">
             <h3>Remove printer</h3>
             <label for="remove-printer-select">Printer definition</label>
             <select id="remove-printer-select" aria-describedby="remove-printer-details"></select>
@@ -280,8 +158,42 @@
 
         <p id="removal-message" class="feedback" role="status" aria-live="polite"></p>
       </section>
-
-    </main>
-  </div>
-</body>
-</html>
+    <template id="device-config-template">
+  <article class="device-config-card">
+    <header class="device-config-header"><h3 data-field="device-id"></h3><span class="saved-label">Saved configuration</span></header>
+    <div class="device-config-columns">
+      <form data-group="printer">
+        <h4>Printer association</h4>
+        <p data-field="printer-info" class="device-printer-info"></p>
+        <label>Choose printer ID<select name="printer_id"></select></label>
+        <small>Choose no printer to disassociate. Runtime changes require applying settings.</small>
+        <button type="submit">Save association</button><button type="button" class="draft-discard secondary-button" hidden>Discard edits</button>
+        <p class="feedback" data-feedback role="status" aria-live="polite"></p>
+      </form>
+      <form data-group="alarms">
+        <h4>Notifications</h4>
+        <div class="device-checks">
+          <label><input type="checkbox" name="pc"> PC alarm</label>
+          <label><input type="checkbox" name="telegram"> Telegram</label>
+          <label><input type="checkbox" name="buzzer"> ESP32 buzzer</label>
+        </div>
+        <button type="submit">Save notifications</button><button type="button" class="draft-discard secondary-button" hidden>Discard edits</button>
+        <p class="feedback" data-feedback role="status" aria-live="polite"></p>
+      </form>
+      <form data-group="detection">
+        <h4>Advanced detection</h4>
+        <div class="device-detection-fields">
+          <label>Spaghetti confidence<input name="confidence" type="number" min="0.001" max="1" step="any" required></label>
+          <label>Frame buffer size<input name="buffer" type="number" min="1" step="1" required></label>
+          <label>Critical spaghetti count<input name="count" type="number" min="1" step="1" required></label>
+          <label>Filament motion timeout (ms)<input name="timeout" type="number" min="1" step="1" required></label>
+        </div>
+        <small>Critical count must not exceed the buffer size.</small>
+        <button type="submit">Save detection</button><button type="button" class="draft-discard secondary-button" hidden>Discard edits</button>
+        <p class="feedback" data-feedback role="status" aria-live="polite"></p>
+      </form>
+    </div>
+    <footer class="device-config-actions"><a data-action="provision" href="/provisioning">Reprovision over USB</a></footer>
+  </article>
+</template>
+{% endblock %}

@@ -8,6 +8,8 @@ import threading
 import time
 from flask import g,request,redirect,render_template
 from ros_system_manager import private_directory
+from printer_port_discovery import list_printer_ports
+from printer_serial_verification import resolve_verification_port, verify_marlin
 from serial_provisioner import (ESP32Provisioner,ProvisioningError,discover_ports,protected_ports,
                                select_port,validate_settings,DEVICE_ID)
 
@@ -91,6 +93,49 @@ def register_provisioning_routes(ui,require_login,require_csrf):
         if g.admin_setup_required:return redirect('/setup')
         if not g.admin_authenticated:return redirect('/login')
         return render_template('provisioning.html')
+    @app.get('/api/v1/printer-ports')
+    @require_login
+    def printer_ports():
+        # Read-only enumeration: do not probe, acquire a serial handle, or
+        # require a stopped backend. Snapshot both configuration views.
+        try:
+            with manager.lock, ui.config_lock:
+                saved = ui.config_manager.load()
+                return list_printer_ports(saved, ui.runtime_config), 200, {'Cache-Control': 'no-store, private'}
+        except Exception:
+            return {'error': 'Cannot list printer serial ports. Refresh or enter a path manually.'}, 503
+
+    @app.post('/api/v1/printer-ports/verify')
+    @require_login
+    @require_csrf
+    def verify_printer_port():
+        try:
+            data = body({'port', 'device', 'printer_id', 'baud_rate', 'confirm_idle_printer'})
+            path, device, owner, baud = (data[k] for k in ('port', 'device', 'printer_id', 'baud_rate'))
+            if (not isinstance(path, str) or not path or len(path) > 512
+                    or not isinstance(device, str) or not device or len(device) > 512
+                    or (owner is not None and (not isinstance(owner, str) or not DEVICE_ID.fullmatch(owner)))
+                    or type(baud) is not int or not 1 <= baud <= 4000000
+                    or data['confirm_idle_printer'] is not True):
+                raise ValueError('Select a detected adapter, enter a valid baud rate and explicitly confirm an idle printer.')
+            with manager.lock, provisioning_lifecycle_lock():
+                if not stopped_for_override(manager, manager.status(sessions=True)):
+                    raise ProvisioningError('Stop the backend and verify shutdown before testing a printer connection.')
+                with ui.config_lock:
+                    saved = ui.config_manager.load()
+                    if owner is not None and owner not in saved['printers']:
+                        raise ProvisioningError('Printer definition changed. Reload the page.')
+                    inventory = list_printer_ports(saved, ui.runtime_config)
+                    canonical = resolve_verification_port(inventory, path, device, owner)
+                    result = verify_marlin(path, canonical, baud)
+            return {'verified': True, **result}, 200, {'Cache-Control': 'no-store, private'}
+        except ValueError as exc:
+            return error(exc, 400)
+        except ProvisioningError as exc:
+            return error(exc, 409)
+        except Exception:
+            return {'error': 'Marlin verification failed. Check the adapter, permissions and configuration.'}, 503
+
     @app.get('/api/v1/provisioning/ports')
     @require_login
     def provisioning_ports():

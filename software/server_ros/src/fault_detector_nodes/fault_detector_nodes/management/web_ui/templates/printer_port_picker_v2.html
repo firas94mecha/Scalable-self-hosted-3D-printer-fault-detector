@@ -1,0 +1,22 @@
+{% macro printer_port_picker() %}
+<div class="printer-port-picker" data-port-picker>
+  <div class="port-picker-actions">
+    <button type="button" class="secondary-button" data-port-refresh>Refresh USB ports</button>
+    <button type="button" class="secondary-button" data-port-detect>Detect printer port</button>
+    <button type="button" class="secondary-button" data-port-cancel hidden>Cancel detection</button>
+  </div>
+  <label>Detected USB adapters
+    <select data-port-options aria-label="Detected USB adapters"><option value="">Refresh to list adapters</option></select>
+  </label>
+  <button type="button" class="secondary-button" data-port-use>Use selected adapter</button>
+  <details>
+    <summary>Advanced: alternative serial paths</summary>
+    <label>Path for selected adapter<select data-port-alias aria-label="Alternative serial path"><option value="">Select an adapter first</option></select></label>
+    <small>Manual path entry is also available in the Serial port field. A by-path alias is tied to a physical USB socket.</small>
+  </details>
+  <p class="feedback" data-port-status role="status" aria-live="polite">Select an adapter, detect a newly connected printer, or enter its path manually.</p>
+  <button type="button" class="secondary-button" data-port-verify>Verify Marlin connection</button>
+  <p class="feedback" data-port-verification role="status" aria-live="polite">Not tested. Optional: stop the backend and make sure the printer is idle before verifying. Opening serial may reset the printer.</p>
+  <small>USB discovery alone cannot identify Marlin firmware. Check the physical cable. Identical adapters may share a by-id identifier. Firmware verification sends only M115, not print-control commands.</small>
+</div>
+{% endmacro %}

@@ -1,7 +1,6 @@
 """Web UI credential lifecycle tests. All file writes use temporary directories.
 
-Run after copying the patch into the management UI source directory:
-  python3 -m unittest discover -s test -p 'test_device_credentials_web_ui.py' -v
+Run via management/run_m13_regression.sh (or add management to PYTHONPATH).
 
 Requires Flask and the existing web_ui_manager/config_manager/secrets_manager modules.
 """
@@ -14,7 +13,6 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from werkzeug.security import generate_password_hash
 from web_ui_manager import UIManager
 
 
@@ -33,8 +31,9 @@ class TestDeviceCredentialsWebUI(unittest.TestCase):
             "FAULT_DETECTOR_CONFIG_FILE": str(self.config_file),
             "FAULT_DETECTOR_SECRETS_FILE": str(self.secrets_file),
             "FAULT_DETECTOR_DEVICE_CREDENTIALS_FILE": str(self.credentials_file),
-            "FAULT_DETECTOR_WEB_SECRET_KEY": "integration-test-secret-only",
-            "FAULT_DETECTOR_ADMIN_PASSWORD_HASH": generate_password_hash("correct-test-password"),
+            "FAULT_DETECTOR_ADMIN_FILE": str(home / "admin.json"),
+            "FAULT_DETECTOR_WEB_SECRET_KEY": "",
+            "FAULT_DETECTOR_ADMIN_PASSWORD_HASH": "",
         })
         self.environment.start()
         self.addCleanup(self.environment.stop)
@@ -48,8 +47,17 @@ class TestDeviceCredentialsWebUI(unittest.TestCase):
         self.ui.config_manager.register_device("printer-client-01")
         self.ui.config_manager.register_device("printer-client-02")
         self.client = self.ui.app.test_client()
-        self.csrf = self.client.get("/csrf-token").get_json()["csrf_token"]
-        self.csrf_header = {"X-CSRF-Token": self.csrf}
+        setup = self.client.post("/setup", json={
+            "setup_token": self.ui.admin_security.local_setup_token(),
+            "password_enabled": True, "password": "correct-test-password",
+            "confirmation": "correct-test-password",
+        }, headers=self.fresh_csrf())
+        self.assertEqual(setup.status_code, 201, setup.json)
+        self.client = self.ui.app.test_client()
+        self.csrf_header = self.fresh_csrf()
+
+    def fresh_csrf(self):
+        return {"X-CSRF-Token": self.client.get("/csrf-token").get_json()["csrf_token"]}
 
     def url(self, device="printer-client-01", op=""):
         return f"/api/v1/devices/{device}/credentials{op}"
@@ -58,6 +66,9 @@ class TestDeviceCredentialsWebUI(unittest.TestCase):
         response = self.client.post("/login", json={"password": "correct-test-password"},
                                     headers=self.csrf_header)
         self.assertEqual(response.status_code, 200)
+        old = self.csrf_header
+        self.csrf_header = self.fresh_csrf()
+        self.assertNotEqual(old, self.csrf_header)
 
     def post(self, url):
         return self.client.post(url, json={}, headers=self.csrf_header)

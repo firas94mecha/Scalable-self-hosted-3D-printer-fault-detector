@@ -1,9 +1,23 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Fault Detector — System</title><link rel="stylesheet" href="{{ url_for('static', filename='css/configuration.css') }}"><script src="{{ url_for('static', filename='js/admin_navigation.js') }}" defer></script><script src="{{ url_for('static', filename='js/system.js') }}" defer></script><script src="{{ url_for('static', filename='js/configuration_status.js') }}" defer></script></head>
-<body class="config-page"><main class="page-shell"><header class="page-header"><div><p class="eyebrow">3D FAULT DETECTOR</p><h1>System</h1><p class="subtitle">Manage the ROS monitoring backend independently of individual device sessions.</p></div><nav class="page-nav" aria-label="Main navigation"><a href="/dashboard">Dashboard</a><a href="/configuration">Configuration</a><a href="/system" aria-current="page">System</a></nav></header>
-<div id="configuration-lifecycle" class="notice" role="status" aria-live="polite">
+{% extends 'base.html' %}
+{% set active_page = 'dashboard' %}
+{% block title %}System{% endblock %}
+{% block body_class %}config-page{% endblock %}
+{% block styles %}<link rel="stylesheet" href="{{ url_for('static', filename='css/unified-v2-configuration.css') }}">{% endblock %}
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/system.js') }}" defer></script>
+<script src="{{ url_for('static', filename='js/configuration_status.js') }}" defer></script>
+{% endblock %}
+{% block heading %}System{% endblock %}
+{% block description %}Manage the ROS monitoring backend independently of individual device sessions.{% endblock %}
+{% block heading_actions %}
+<div class="fd-heading-actions"><a class="fd-secondary-link" href="/dashboard">Back to Dashboard</a></div>
+{% endblock %}
+{% block content %}
+<div id="configuration-lifecycle" class="fd-notice" role="status" aria-live="polite">
       <strong data-lifecycle-title>Checking configuration…</strong>
       <span data-lifecycle-detail>Waiting for backend status.</span>
-      <a href="/system">Open System</a>
+      <a href="/dashboard">Open Dashboard</a>
     </div>
 <section class="panel"><h2 id="system-state">Checking system…</h2><p id="system-status" role="status" aria-live="polite"></p><p id="system-sessions"></p><div class="security-actions"><button id="system-start" disabled>Start backend</button><button id="system-stop" disabled>Stop backend</button><button id="system-restart" disabled>Apply saved settings / Restart</button><button id="system-refresh">Refresh</button></div><p id="system-feedback" class="feedback" role="status" aria-live="polite"></p><p class="telegram-restart-hint">Stopping or restarting ends monitoring, not physical printing. Never leave a printing machine unattended. After restart, start each device's monitoring session manually.</p></section>
-<section class="panel"><h2>Diagnostics</h2><p id="system-details" style="white-space:pre-wrap"></p><details><summary>Local diagnostic command</summary><p>Run this on the server to inspect the private user journal. Do not publish raw logs containing sensitive data.</p><code id="system-command"></code></details></section></main></body></html>
+<section class="panel"><h2>Diagnostics</h2><p id="system-details" style="white-space:pre-wrap"></p><details><summary>Local diagnostic command</summary><p>Run this on the server to inspect the private user journal. Do not publish raw logs containing sensitive data.</p><code id="system-command"></code></details></section>
+{% endblock %}

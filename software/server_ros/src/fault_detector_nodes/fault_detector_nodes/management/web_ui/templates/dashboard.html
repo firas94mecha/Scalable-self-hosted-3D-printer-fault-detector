@@ -1,139 +1,130 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#f5f8fc">
-  <title>3D Fault Detector — Live Dashboard</title>
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/dashboard.css') }}">
-  <script src="{{ url_for('static', filename='js/dashboard.js') }}" defer></script>
-  <script src="{{ url_for('static', filename='js/admin_navigation.js') }}" defer></script>
+{% extends 'base.html' %}
+{% set active_page = 'dashboard' %}
+{% block title %}Dashboard{% endblock %}
+{% block body_class %}dashboard-page{% endblock %}
+{% block styles %}<link rel="stylesheet" href="{{ url_for('static', filename='css/unified-v2-dashboard.css') }}">{% endblock %}
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/dashboard.js') }}" defer></script>
 <script src="{{ url_for('static', filename='js/configuration_status.js') }}" defer></script>
-</head>
-<body class="dashboard-page">
-  <div class="dash-shell">
-    <header class="dash-header">
-      <div class="brand">
-        <span class="brand-mark" aria-hidden="true">
-          <svg viewBox="0 0 36 36" fill="none" stroke="currentColor" stroke-width="2">
-            <path d="M18 3 31 10.5v15L18 33 5 25.5v-15L18 3Z"/>
-            <path d="m5 10.5 13 7.5 13-7.5M18 18v15"/>
-            <path d="m11 21 5 3 9-12" stroke-linecap="round" stroke-linejoin="round"/>
-          </svg>
-        </span>
-        <span><strong>3D Fault Detector</strong><small>Self-hosted monitoring</small></span>
-      </div>
-      <nav class="dash-nav" aria-label="Main navigation">
-        <a class="nav-link" href="/dashboard" aria-current="page">Overview</a>
-        <a class="nav-link" href="/configuration">Configuration</a>
-        <a class="nav-link" href="/system">System</a>
-      </nav>
-      <div class="header-actions">
+<script src="{{ url_for('static', filename='js/dashboard-system.js') }}" defer></script>
+{% endblock %}
+{% block heading_id %}dashboard-heading{% endblock %}
+{% block heading %}Dashboard{% endblock %}
+{% block description %}Live camera feeds, detection status, and controls for every applied device.{% endblock %}
+{% block heading_actions %}
+<div class="fd-heading-actions">
         <span class="poll-indicator" id="poll-indicator"><i aria-hidden="true"></i><span>Connecting</span></span>
         <button type="button" class="refresh-button" id="refresh-button">
           <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M20 7v5h-5M4 17v-5h5"/><path d="M5.9 9A7 7 0 0 1 18.4 7.1L20 12M4 12l1.6 4.9A7 7 0 0 0 18.1 15"/></svg>
           Refresh
         </button>
       </div>
-    </header>
-
-    <main>
-      <section class="dash-intro" aria-labelledby="dashboard-heading">
-        <div>
-          <div class="eyebrow"><span class="eyebrow-line"></span> SYSTEM OVERVIEW <span class="eyebrow-dot">/</span> M13</div>
-          <h1 id="dashboard-heading">Your devices, <span>at a glance.</span></h1>
-          <p>Live camera feeds, detection status, and controls for every applied device.</p>
-        </div>
-        <div class="sync-note"><span class="sync-dot" aria-hidden="true"></span><span id="last-update">Waiting for first update</span></div>
-      </section>
-
-      <div id="configuration-lifecycle" class="config-notice" role="status" aria-live="polite">
-      <strong data-lifecycle-title>Checking configuration…</strong>
-      <span data-lifecycle-detail>Waiting for backend status.</span>
-      <a href="/system">Open System</a>
+{% endblock %}
+{% block content %}
+<section class="panel fd-system-panel" id="backend-management" aria-labelledby="backend-heading">
+  <div class="fd-system-top">
+    <div class="fd-system-overview">
+      <div class="fd-system-title"><h2 id="backend-heading">Monitoring backend</h2><span id="system-state" class="status-pill" data-tone="unknown" role="status">Checking</span></div>
+      <p id="system-status" role="status" aria-live="polite">Checking backend readiness…</p>
+      <p id="system-sessions">Monitoring session state not verified.</p>
     </div>
+    <div class="fd-system-actions" role="group" aria-label="Backend lifecycle controls">
+      <button type="button" class="fd-system-primary" id="system-start" disabled>Start backend</button>
+      <button type="button" id="system-stop" disabled>Stop backend</button>
+      <button type="button" id="system-restart" disabled>Apply saved settings / Restart</button>
+    </div>
+  </div>
+  <div id="configuration-lifecycle" class="fd-notice" role="status" aria-live="polite">
+    <strong data-lifecycle-title>Checking configuration…</strong>
+    <span data-lifecycle-detail>Waiting for backend status.</span>
+    <a href="/configuration">Configuration</a>
+  </div>
+  <p id="system-feedback" class="feedback fd-system-feedback" role="status" aria-live="polite"></p>
+  <p class="fd-system-warning"><strong>Stopping or restarting ends monitoring, not physical printing.</strong> Never leave a printing machine unattended. Start each monitoring session manually after restart.</p>
+  <details class="fd-system-diagnostics">
+    <summary>Diagnostics and readiness details</summary>
+    <p id="system-readiness">Readiness not verified.</p>
+    <p id="system-details"></p>
+    <p id="system-command-help" hidden>Run this command on the server to inspect the private service journal. Do not publish raw logs containing sensitive data.</p>
+    <code id="system-command" hidden></code>
+  </details>
+</section>
 
       <section class="metrics" aria-label="System totals">
         <div class="metric"><span class="metric-label">Applied devices</span><strong id="metric-monitors">—</strong><span class="metric-note">Loaded by ROS</span></div>
-        <div class="metric"><span class="metric-label">Fresh camera feeds</span><strong id="metric-cameras">—</strong><span class="metric-note">Frame received within 15s</span></div>
-        <div class="metric"><span class="metric-label">Active faults</span><strong id="metric-faults">—</strong><span class="metric-note">Across reporting devices</span></div>
-        <div class="metric metric-attention"><span class="metric-label">Alarms needing acknowledgment</span><strong id="metric-alarms">—</strong><span class="metric-note">Devices with active, unacknowledged alarms</span></div>
+        <div class="metric"><span class="metric-label">Fresh camera feeds</span><strong id="metric-cameras">—</strong><span class="metric-note">Verified images within 15s · ≥ partial total</span></div>
+        <div class="metric"><span class="metric-label">Active faults</span><strong id="metric-faults">—</strong><span class="metric-note">Across devices · ≥ partial total</span></div>
+        <div class="metric metric-attention"><span class="metric-label">Alarms needing acknowledgment</span><strong id="metric-alarms">—</strong><span class="metric-note">Devices requiring acknowledgment · ≥ partial total</span></div>
       </section>
 
       <div class="section-header">
-        <div><div class="eyebrow">LIVE MONITORING</div><h2>Device fleet <span id="monitor-count" class="count-pill">0</span></h2></div>
-        <span class="auto-refresh-note">Auto-refresh every 5 seconds</span>
+        <div><h2>Device fleet <span id="monitor-count" class="count-pill">—</span></h2></div>
+        <div class="fd-heading-actions"><div class="sync-note"><span class="sync-dot" aria-hidden="true"></span><span id="last-update">Waiting for first update</span></div><span class="auto-refresh-note">Auto-refresh every 5 seconds</span></div>
       </div>
       <p id="dashboard-message" class="dashboard-message" role="status" aria-live="polite">Loading applied devices…</p>
-      <div id="dashboard-setup" class="config-notice" role="note" hidden><strong>Set up a device</strong><span>Register and provision an ESP32-CAM with guided setup. No ROS or Arduino commands needed.</span><a href="/wizard">Open guided setup</a></div>
+      <div id="dashboard-setup" class="fd-notice" role="note" hidden><strong>Set up a device</strong><span>Register and provision an ESP32-CAM with Quick Wizard. No ROS or Arduino commands needed.</span><a href="/wizard">Run Quick Wizard</a></div>
       <div id="monitor-grid" class="monitor-grid" aria-live="off"></div>
-    </main>
-    <footer class="dash-footer">3D Fault Detector <span>·</span> Monitoring is advisory. Always verify printer conditions before resuming a print.</footer>
-  </div>
-
-  <template id="monitor-card-template">
-    <article class="monitor-card">
-      <header class="card-header">
-        <div class="card-title-group">
-          <span class="monitor-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8 8h8v8H8zM9 2v2m6-2v2m-6 16v2m6-2v2m-13-7h2m-2-6h2m16 6h2m-2-6h2"/></svg></span>
-          <div><h3 class="monitor-title">—</h3><span class="device-name">—</span></div>
+{% endblock %}
+{% block extra %}
+<template id="monitor-card-template">
+  <article class="monitor-card fd-monitor-v3">
+    <header class="card-header">
+      <div class="card-title-group">
+        <span class="monitor-icon" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8 8h8v8H8zM9 2v2m6-2v2m-6 16v2m6-2v2m-13-7h2m-2-6h2m16 6h2m-2-6h2"/></svg></span>
+        <div><h3 class="monitor-title">Unknown device</h3><span class="device-name">Printer association unknown</span></div>
+      </div>
+      <div class="card-badges">
+        <span class="status-pill" data-role="device-status" data-tone="unknown"><i aria-hidden="true"></i><span>Connection unknown</span></span>
+        <span class="status-pill" data-role="monitoring-status" data-tone="unknown"><i aria-hidden="true"></i><span>Checking session</span></span>
+      </div>
+    </header>
+    <p class="fd-control-warning" data-role="control-warning" hidden></p>
+    <div class="card-body">
+      <section class="camera-panel" aria-label="Camera">
+        <div class="panel-heading"><h4>Camera preview</h4><span class="camera-status" data-role="camera-status" data-tone="unknown">Checking feed</span></div>
+        <div class="camera-frame">
+          <img class="camera-image" alt="Latest frame from this device" hidden>
+          <div class="camera-placeholder"><span class="camera-glyph" aria-hidden="true"><svg width="54" height="54" viewBox="0 0 56 56" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="9" y="15" width="38" height="27" rx="5"/><circle cx="28" cy="28" r="7"/><path d="M18 15l3-5h14l3 5M20 46h16"/></svg></span><strong class="camera-placeholder-title">Awaiting image</strong><span class="camera-placeholder-text">No JPEG received yet</span></div>
         </div>
-        <div class="card-badges">
-          <span class="backend-chip">MONITOR ONLY</span>
-          <span class="status-pill" data-role="monitoring-status" data-tone="unknown"><i aria-hidden="true"></i><span>Checking session</span></span>
-          <span class="status-pill" data-role="device-status" data-tone="unknown"><i aria-hidden="true"></i><span>Checking</span></span>
-        </div>
-      </header>
-      <div class="card-body">
-        <section class="camera-panel" aria-label="Camera">
-          <div class="panel-heading"><div><span class="section-kicker">VIDEO INPUT</span><h4>Camera preview</h4></div><span class="camera-status" data-role="camera-status" data-tone="unknown">Checking feed</span></div>
-          <div class="camera-frame">
-            <img class="camera-image" alt="Latest frame from this device" hidden>
-            <div class="camera-placeholder"><span class="camera-glyph" aria-hidden="true"><svg viewBox="0 0 56 56" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="9" y="15" width="38" height="27" rx="5"/><circle cx="28" cy="28" r="7"/><path d="M18 15l3-5h14l3 5M20 46h16"/></svg></span><strong class="camera-placeholder-title">Awaiting image</strong><span class="camera-placeholder-text">No JPEG received yet</span></div>
+        <div class="camera-meta"><span data-role="frame-id">Frame —</span><span data-role="frame-age">No recent frame</span></div>
+      </section>
+      <div class="status-panels">
+        <section class="status-panel printer-panel" aria-label="Printer state">
+          <div class="status-panel-head"><div><h4 class="printer-label">No printer associated</h4><span class="backend-chip">Monitor only</span></div><span class="mini-badge" data-role="printer-badge" data-tone="unknown">Checking</span></div>
+          <div class="fd-printer-facts">
+            <div class="printer-line"><span>Connection</span><strong data-role="printer-connection">Unknown</strong></div>
+            <div class="printer-line"><span>Printing state</span><strong data-role="printer-operation">Unknown</strong></div>
           </div>
-          <div class="camera-meta"><span data-role="frame-id">Frame —</span><span data-role="frame-age">No recent frame</span></div>
+          <p class="printer-note" data-role="printer-message"></p>
         </section>
-        <div class="status-panels">
-          <section class="status-panel" aria-label="Fault detection">
-            <div class="status-panel-head"><div><span class="section-kicker">DETECTION</span><h4>Active faults</h4></div><span class="mini-badge" data-role="fault-summary" data-tone="unknown">Checking</span></div>
-            <div class="signal-grid" data-group="faults">
-              <span class="signal" data-key="spaghetti"><i aria-hidden="true"></i>Spaghetti</span>
-              <span class="signal" data-key="runout"><i aria-hidden="true"></i>Runout</span>
-              <span class="signal" data-key="tangle"><i aria-hidden="true"></i>Tangle</span>
-              <span class="signal" data-key="stuck"><i aria-hidden="true"></i>Stuck filament</span>
-            </div>
-          </section>
-          <section class="status-panel" aria-label="Alarm state">
-            <div class="status-panel-head"><div><span class="section-kicker">NOTIFICATIONS</span><h4>Alarm status</h4></div><span class="mini-badge" data-role="alarm-summary" data-tone="unknown">Checking</span></div>
-            <div class="signal-grid" data-group="alarms">
-              <span class="signal" data-key="spaghetti"><i aria-hidden="true"></i>Spaghetti</span>
-              <span class="signal" data-key="runout"><i aria-hidden="true"></i>Runout</span>
-              <span class="signal" data-key="tangle"><i aria-hidden="true"></i>Tangle</span>
-              <span class="signal" data-key="stuck"><i aria-hidden="true"></i>Stuck filament</span>
-            </div>
-          </section>
-          <section class="status-panel printer-panel" aria-label="Printer state">
-            <div class="status-panel-head"><div><span class="section-kicker">PRINTER CONTROLLER</span><h4 class="printer-label">No printer associated</h4></div><span class="mini-badge" data-role="printer-badge" data-tone="muted">Monitor only</span></div>
-            <div class="printer-line"><span>Operation</span><strong data-role="printer-operation">Not applicable</strong></div>
-            <div class="printer-line"><span>Connection</span><strong data-role="printer-connection">Not applicable</strong></div>
-            <p class="printer-note" data-role="printer-message">Camera and fault detection remain available without a printer controller.</p>
-          </section>
-        </div>
+        <section class="status-panel" aria-label="Fault detection">
+          <div class="status-panel-head"><h4>Fault detection</h4><span class="mini-badge" data-role="fault-summary" data-tone="unknown">Checking</span></div>
+          <ul class="signal-grid" data-group="faults">
+              <li class="signal" data-key="spaghetti"><span class="signal-name">Spaghetti</span><span class="fd-signal-state"><i aria-hidden="true"></i><span class="signal-value">Unknown</span></span></li>
+              <li class="signal" data-key="runout"><span class="signal-name">Runout</span><span class="fd-signal-state"><i aria-hidden="true"></i><span class="signal-value">Unknown</span></span></li>
+              <li class="signal" data-key="tangle"><span class="signal-name">Tangle</span><span class="fd-signal-state"><i aria-hidden="true"></i><span class="signal-value">Unknown</span></span></li>
+              <li class="signal" data-key="stuck"><span class="signal-name">Stuck filament</span><span class="fd-signal-state"><i aria-hidden="true"></i><span class="signal-value">Unknown</span></span></li>
+          </ul>
+        </section>
+        <section class="status-panel" aria-label="Alarm state">
+          <div class="status-panel-head"><h4>Alarms</h4><span class="mini-badge" data-role="alarm-summary" data-tone="unknown">Checking</span></div>
+          <ul class="signal-grid" data-group="alarms">
+              <li class="signal" data-key="spaghetti"><span class="signal-name">Spaghetti</span><span class="fd-signal-state"><i aria-hidden="true"></i><span class="signal-value">Unknown</span></span></li>
+              <li class="signal" data-key="runout"><span class="signal-name">Runout</span><span class="fd-signal-state"><i aria-hidden="true"></i><span class="signal-value">Unknown</span></span></li>
+              <li class="signal" data-key="tangle"><span class="signal-name">Tangle</span><span class="fd-signal-state"><i aria-hidden="true"></i><span class="signal-value">Unknown</span></span></li>
+              <li class="signal" data-key="stuck"><span class="signal-name">Stuck filament</span><span class="fd-signal-state"><i aria-hidden="true"></i><span class="signal-value">Unknown</span></span></li>
+          </ul>
+        </section>
       </div>
-      <div class="card-footer">
-        <div class="control-buttons">
-          <div class="session-buttons" role="group" aria-label="Monitoring session controls">
-            <button type="button" class="action-button action-start" data-action="start" disabled>Start monitoring</button>
-            <button type="button" class="action-button action-end" data-action="end" disabled>End monitoring</button>
-          </div>
-          <button type="button" class="action-button action-ack" data-action="acknowledge" disabled>Acknowledge alarm</button>
-          <button type="button" class="action-button action-reset" data-action="reset" disabled>Reset faults</button>
-          <button type="button" class="action-button action-resume" data-action="resume" hidden disabled>Resume printer <span aria-hidden="true">↗</span></button>
-        </div>
-        <p class="action-feedback" role="status" aria-live="polite"></p>
+    </div>
+    <footer class="card-footer">
+      <div class="control-buttons">
+        <div class="fd-control-group" role="group" aria-label="Monitoring session controls"><span class="fd-control-label">Monitoring session</span><div class="session-buttons"><button type="button" class="action-button action-start" data-action="start" disabled>Start monitoring</button><button type="button" class="action-button action-end" data-action="end" disabled>End monitoring</button></div></div>
+        <div class="fd-control-group" role="group" aria-label="Fault and alarm controls"><span class="fd-control-label">Fault response</span><div class="fd-action-row"><button type="button" class="action-button action-ack" data-action="acknowledge" disabled>Acknowledge alarm</button><button type="button" class="action-button action-reset" data-action="reset" disabled>Reset faults</button></div></div>
+        <div class="fd-control-group fd-printer-actions" role="group" aria-label="Printer controls" hidden><span class="fd-control-label">Printer control</span><div class="fd-action-row"><button type="button" class="action-button action-resume" data-action="resume" hidden disabled>Resume printer</button></div></div>
       </div>
-    </article>
-  </template>
-</body>
-</html>
+      <p class="action-feedback" role="status" aria-live="polite"></p>
+    </footer>
+  </article>
+</template>
+{% endblock %}
