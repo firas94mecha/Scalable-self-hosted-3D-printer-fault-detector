@@ -1,4 +1,4 @@
-"""M13 Issue #1 — ConfigManager regression tests.
+"""M13 — schema-v2 ConfigManager regression tests.
 
 Run from software/server_ros/src/fault_detector_nodes:
     python3 -m pytest -q test/test_config_manager.py
@@ -23,10 +23,11 @@ config_manager_module = importlib.import_module(ConfigManager.__module__)
 @pytest.fixture
 def minimal_config():
     return {
-        "schema_version": 1,
+        "schema_version": 2,
         "server": {"receiver": {"host": "127.0.0.1", "port": 5000}},
         "printers": {},
         "devices": {},
+        "monitors": {},
     }
 
 
@@ -46,16 +47,16 @@ def full_config(minimal_config):
         "alarms": {"telegram": True, "buzzer": True, "pc": False},
     }
     data["printers"] = {
-        "printer01": {
-            **deepcopy(defaults),
-            "backend": "marlin",
-            "connection": {"serial_port": "/dev/ttyUSB0", "baud_rate": 250000},
-        },
-        "printer02": {**deepcopy(defaults), "backend": "mock"},
+        "printer01": {"backend": "marlin", "connection": {"serial_port": "/dev/ttyUSB0", "baud_rate": 250000}},
+        "printer02": {"backend": "mock"},
+    }
+    data["monitors"] = {
+        "monitor01": {**deepcopy(defaults), "printer_id": "printer01"},
+        "monitor02": {**deepcopy(defaults), "printer_id": "printer02"},
     }
     data["devices"] = {
-        "printer-client-01": {"printer_id": "printer01"},
-        "printer-client-02": {"printer_id": "printer02"},
+        "printer-client-01": {"monitor_id": "monitor01"},
+        "printer-client-02": {"monitor_id": "monitor02"},
     }
     return data
 
@@ -91,7 +92,8 @@ def test_load_two_printers_and_devices(tmp_path, full_config):
     write_yaml(path, full_config)
     loaded = ConfigManager(path).load()
     assert loaded == full_config
-    assert loaded["devices"]["printer-client-02"]["printer_id"] == "printer02"
+    assert loaded["devices"]["printer-client-02"]["monitor_id"] == "monitor02"
+    assert loaded["monitors"]["monitor02"]["printer_id"] == "printer02"
 
 
 @pytest.mark.parametrize("host,port", [
@@ -103,17 +105,18 @@ def test_valid_receiver_settings(host, port, minimal_config, tmp_path):
 
 
 def test_printer_may_have_no_device(full_config, tmp_path):
-    del full_config["devices"]["printer-client-02"]
+    full_config["monitors"]["monitor02"]["printer_id"] = None
     ConfigManager(tmp_path / "config.yaml").validate(full_config)
 
 
 def test_devices_may_be_empty(full_config, tmp_path):
     full_config["devices"] = {}
+    full_config["monitors"] = {}
     ConfigManager(tmp_path / "config.yaml").validate(full_config)
 
 
 def test_supported_spaghetti_confidence_integer(full_config, tmp_path):
-    full_config["printers"]["printer01"]["detection"]["spaghetti"]["critical_spaghetti_confidence"] = 1
+    full_config["monitors"]["monitor01"]["detection"]["spaghetti"]["critical_spaghetti_confidence"] = 1
     ConfigManager(tmp_path / "config.yaml").validate(full_config)
 
 
@@ -127,7 +130,7 @@ def test_invalid_root_is_rejected(bad_root, exception, minimal_config, tmp_path)
         ConfigManager(tmp_path / "config.yaml").validate(bad_root)
 
 
-@pytest.mark.parametrize("field", ["schema_version", "server", "printers", "devices"])
+@pytest.mark.parametrize("field", ["schema_version", "server", "printers", "devices", "monitors"])
 def test_required_root_fields(minimal_config, field, tmp_path):
     del minimal_config[field]
     with pytest.raises(ValueError):
@@ -139,19 +142,20 @@ def test_required_root_fields(minimal_config, field, tmp_path):
 INVALID_MINIMAL_FIELDS = [
     ("schema_version", True, TypeError),
     ("schema_version", "1", TypeError),
-    ("schema_version", 2, ValueError),
+    ("schema_version", 1, ValueError),
     ("server", [], TypeError),
     ("printers", [], TypeError),
     ("devices", [], TypeError),
+    ("monitors", [], TypeError),
     ("server.receiver", "<DELETE>", ValueError),
     ("server.receiver", [], TypeError),
     ("server.receiver.host", "<DELETE>", ValueError),
     ("server.receiver.host", "", ValueError),
     ("server.receiver.host", "   ", ValueError),
-    ("server.receiver.host", 123, TypeError),
+    ("server.receiver.host", 123, ValueError),
     ("server.receiver.port", "<DELETE>", ValueError),
-    ("server.receiver.port", "5000", TypeError),
-    ("server.receiver.port", True, TypeError),
+    ("server.receiver.port", "5000", ValueError),
+    ("server.receiver.port", True, ValueError),
     ("server.receiver.port", 0, ValueError),
     ("server.receiver.port", 65536, ValueError),
 ]
@@ -164,7 +168,7 @@ def test_invalid_global_configuration(minimal_config, tmp_path, path, value, err
         ConfigManager(tmp_path / "config.yaml").validate(minimal_config)
 
 
-INVALID_PRINTER_FIELDS = [
+INVALID_PRINTER_AND_MONITOR_FIELDS = [
     ("printers.printer01", [], TypeError),
     ("printers.printer01.backend", "<DELETE>", ValueError),
     ("printers.printer01.backend", "klipper", ValueError),
@@ -172,46 +176,46 @@ INVALID_PRINTER_FIELDS = [
     ("printers.printer01.connection", [], TypeError),
     ("printers.printer01.connection.serial_port", "<DELETE>", ValueError),
     ("printers.printer01.connection.serial_port", "  ", ValueError),
-    ("printers.printer01.connection.serial_port", 9, TypeError),
+    ("printers.printer01.connection.serial_port", 9, ValueError),
     ("printers.printer01.connection.baud_rate", "<DELETE>", ValueError),
-    ("printers.printer01.connection.baud_rate", "250000", TypeError),
-    ("printers.printer01.connection.baud_rate", True, TypeError),
+    ("printers.printer01.connection.baud_rate", "250000", ValueError),
+    ("printers.printer01.connection.baud_rate", True, ValueError),
     ("printers.printer01.connection.baud_rate", 0, ValueError),
     ("printers.printer02.connection", {"serial_port": "/dev/ttyUSB1"}, ValueError),
-    ("printers.printer01.detection", "<DELETE>", ValueError),
-    ("printers.printer01.detection", 4, TypeError),
-    ("printers.printer01.detection.spaghetti", "<DELETE>", ValueError),
-    ("printers.printer01.detection.spaghetti", [], TypeError),
-    ("printers.printer01.detection.spaghetti.critical_spaghetti_confidence", "<DELETE>", ValueError),
-    ("printers.printer01.detection.spaghetti.critical_spaghetti_confidence", True, TypeError),
-    ("printers.printer01.detection.spaghetti.critical_spaghetti_confidence", "0.8", TypeError),
-    ("printers.printer01.detection.spaghetti.critical_spaghetti_confidence", 0, ValueError),
-    ("printers.printer01.detection.spaghetti.critical_spaghetti_confidence", 1.2, ValueError),
-    ("printers.printer01.detection.spaghetti.critical_spaghetti_confidence", float("nan"), ValueError),
-    ("printers.printer01.detection.spaghetti.critical_spaghetti_confidence", float("inf"), ValueError),
-    ("printers.printer01.detection.spaghetti.spaghetti_frame_buffer_size", "<DELETE>", ValueError),
-    ("printers.printer01.detection.spaghetti.spaghetti_frame_buffer_size", True, TypeError),
-    ("printers.printer01.detection.spaghetti.spaghetti_frame_buffer_size", 0, ValueError),
-    ("printers.printer01.detection.spaghetti.critical_spaghetti_count", "<DELETE>", ValueError),
-    ("printers.printer01.detection.spaghetti.critical_spaghetti_count", False, TypeError),
-    ("printers.printer01.detection.spaghetti.critical_spaghetti_count", 0, ValueError),
-    ("printers.printer01.detection.spaghetti.critical_spaghetti_count", 6, ValueError),
-    ("printers.printer01.detection.filament", "<DELETE>", ValueError),
-    ("printers.printer01.detection.filament", [], TypeError),
-    ("printers.printer01.detection.filament.filament_motion_timeout_ms", "<DELETE>", ValueError),
-    ("printers.printer01.detection.filament.filament_motion_timeout_ms", True, TypeError),
-    ("printers.printer01.detection.filament.filament_motion_timeout_ms", -1, ValueError),
-    ("printers.printer01.alarms", "<DELETE>", ValueError),
-    ("printers.printer01.alarms", [], TypeError),
-    ("printers.printer01.alarms.telegram", "<DELETE>", ValueError),
-    ("printers.printer01.alarms.telegram", 1, TypeError),
-    ("printers.printer01.alarms.buzzer", "<DELETE>", ValueError),
-    ("printers.printer01.alarms.pc", "false", TypeError),
+    ("monitors.monitor01.detection", "<DELETE>", ValueError),
+    ("monitors.monitor01.detection", 4, TypeError),
+    ("monitors.monitor01.detection.spaghetti", "<DELETE>", ValueError),
+    ("monitors.monitor01.detection.spaghetti", [], TypeError),
+    ("monitors.monitor01.detection.spaghetti.critical_spaghetti_confidence", "<DELETE>", ValueError),
+    ("monitors.monitor01.detection.spaghetti.critical_spaghetti_confidence", True, ValueError),
+    ("monitors.monitor01.detection.spaghetti.critical_spaghetti_confidence", "0.8", ValueError),
+    ("monitors.monitor01.detection.spaghetti.critical_spaghetti_confidence", 0, ValueError),
+    ("monitors.monitor01.detection.spaghetti.critical_spaghetti_confidence", 1.2, ValueError),
+    ("monitors.monitor01.detection.spaghetti.critical_spaghetti_confidence", float("nan"), ValueError),
+    ("monitors.monitor01.detection.spaghetti.critical_spaghetti_confidence", float("inf"), ValueError),
+    ("monitors.monitor01.detection.spaghetti.spaghetti_frame_buffer_size", "<DELETE>", ValueError),
+    ("monitors.monitor01.detection.spaghetti.spaghetti_frame_buffer_size", True, ValueError),
+    ("monitors.monitor01.detection.spaghetti.spaghetti_frame_buffer_size", 0, ValueError),
+    ("monitors.monitor01.detection.spaghetti.critical_spaghetti_count", "<DELETE>", ValueError),
+    ("monitors.monitor01.detection.spaghetti.critical_spaghetti_count", False, ValueError),
+    ("monitors.monitor01.detection.spaghetti.critical_spaghetti_count", 0, ValueError),
+    ("monitors.monitor01.detection.spaghetti.critical_spaghetti_count", 6, ValueError),
+    ("monitors.monitor01.detection.filament", "<DELETE>", ValueError),
+    ("monitors.monitor01.detection.filament", [], TypeError),
+    ("monitors.monitor01.detection.filament.filament_motion_timeout_ms", "<DELETE>", ValueError),
+    ("monitors.monitor01.detection.filament.filament_motion_timeout_ms", True, ValueError),
+    ("monitors.monitor01.detection.filament.filament_motion_timeout_ms", -1, ValueError),
+    ("monitors.monitor01.alarms", "<DELETE>", ValueError),
+    ("monitors.monitor01.alarms", [], TypeError),
+    ("monitors.monitor01.alarms.telegram", "<DELETE>", ValueError),
+    ("monitors.monitor01.alarms.telegram", 1, TypeError),
+    ("monitors.monitor01.alarms.buzzer", "<DELETE>", ValueError),
+    ("monitors.monitor01.alarms.pc", "false", TypeError),
 ]
 
 
-@pytest.mark.parametrize("path,value,error", INVALID_PRINTER_FIELDS, ids=[x[0]+"="+str(x[1]) for x in INVALID_PRINTER_FIELDS])
-def test_invalid_printer_configuration(full_config, tmp_path, path, value, error):
+@pytest.mark.parametrize("path,value,error", INVALID_PRINTER_AND_MONITOR_FIELDS, ids=[x[0]+"="+str(x[1]) for x in INVALID_PRINTER_AND_MONITOR_FIELDS])
+def test_invalid_printer_or_monitor_configuration(full_config, tmp_path, path, value, error):
     set_at_path(full_config, path, value)
     with pytest.raises(error):
         ConfigManager(tmp_path / "config.yaml").validate(full_config)
@@ -234,11 +238,17 @@ def test_invalid_device_identifier(full_config, tmp_path, bad_id):
 @pytest.mark.parametrize("path,value,error", [
     ("devices.printer-client-01", [], TypeError),
     ("devices.printer-client-01", {}, ValueError),
-    ("devices.printer-client-01.printer_id", "<DELETE>", ValueError),
-    ("devices.printer-client-01.printer_id", True, TypeError),
-    ("devices.printer-client-01.printer_id", "printer 01", ValueError),
-    ("devices.printer-client-01.printer_id", "missing-printer", ValueError),
-    ("devices.printer-client-02.printer_id", "printer01", ValueError),
+    ("devices.printer-client-01.monitor_id", "<DELETE>", ValueError),
+    ("devices.printer-client-01.monitor_id", True, ValueError),
+    ("devices.printer-client-01.monitor_id", "monitor 01", ValueError),
+    ("devices.printer-client-01.monitor_id", "missing_monitor", ValueError),
+    ("devices.printer-client-02.monitor_id", "monitor01", ValueError),
+    ("monitors.monitor01.printer_id", "missing-printer", ValueError),
+    ("monitors.monitor02.printer_id", "printer01", ValueError),
+    ("monitors.monitor01.printer_id", True, ValueError),
+    ("monitors.monitor01.printer_id", "<DELETE>", ValueError),
+    ("monitors.monitor01", [], TypeError),
+    ("monitors.monitor01", {}, ValueError),
 ])
 def test_invalid_device_mapping(full_config, tmp_path, path, value, error):
     set_at_path(full_config, path, value)
@@ -303,7 +313,7 @@ def test_get_config_returns_deep_copy(tmp_path, full_config):
     manager = ConfigManager(path)
     manager.load()
     result = manager.get_config()
-    result["printers"]["printer01"]["detection"]["spaghetti"]["critical_spaghetti_count"] = 99
+    result["monitors"]["monitor01"]["detection"]["spaghetti"]["critical_spaghetti_count"] = 99
     assert manager.get_config() == full_config
 
 
@@ -312,7 +322,7 @@ def test_load_returns_deep_copy(tmp_path, full_config):
     write_yaml(path, full_config)
     manager = ConfigManager(path)
     loaded = manager.load()
-    loaded["printers"]["printer01"]["detection"]["spaghetti"]["critical_spaghetti_count"] = 99
+    loaded["monitors"]["monitor01"]["detection"]["spaghetti"]["critical_spaghetti_count"] = 99
     assert manager.get_config() == full_config
 
 
@@ -325,7 +335,7 @@ def test_save_round_trip_and_cleanup(tmp_path, full_config):
     assert path.exists()
     assert manager.get_config() == full_config
     assert ConfigManager(path).load() == full_config
-    assert list(yaml.safe_load(path.read_text(encoding="utf-8"))) == ["schema_version", "server", "printers", "devices"]
+    assert list(yaml.safe_load(path.read_text(encoding="utf-8"))) == ["schema_version", "server", "printers", "devices", "monitors"]
     assert not list(tmp_path.glob("*.tmp"))
 
 
@@ -443,3 +453,63 @@ def test_save_uses_temp_file_in_same_directory(tmp_path, minimal_config, monkeyp
     assert len(observed) == 1
     assert observed[0][0].parent == path.parent
     assert observed[0][1] == path
+
+
+# --- Current device-first operations ----------------------------------------
+
+def test_registration_defaults_and_independence(tmp_path, minimal_config):
+    manager = ConfigManager(tmp_path / "config.yaml")
+    manager.save(minimal_config)
+    manager.register_device("camera-a")
+    manager.register_device("camera-b")
+    data = manager.load()
+    a, b = (data["devices"][key]["monitor_id"] for key in ("camera-a", "camera-b"))
+    assert a != b
+    assert data["monitors"][a] == {
+        "printer_id": None,
+        "detection": {"spaghetti": {"critical_spaghetti_confidence": 0.8,
+                       "spaghetti_frame_buffer_size": 5, "critical_spaghetti_count": 3},
+                       "filament": {"filament_motion_timeout_ms": 15000}},
+        "alarms": {"telegram": False, "buzzer": True, "pc": False},
+    }
+    with pytest.raises(ValueError, match="already registered"):
+        manager.register_device("camera-a")
+    assert manager.load() == data
+    assert manager.update_monitor_alarms(a, {"pc": True})
+    assert manager.update_monitor_detection(a, {"spaghetti": {"critical_spaghetti_confidence": 0.9}})
+    after = manager.load()
+    assert after["monitors"][b] == data["monitors"][b]
+    assert after["monitors"][a]["alarms"]["pc"] is True
+    assert after["monitors"][a]["detection"]["spaghetti"]["critical_spaghetti_confidence"] == 0.9
+
+
+def test_association_removal_and_printer_preservation(tmp_path, full_config):
+    manager = ConfigManager(tmp_path / "config.yaml")
+    manager.save(full_config)
+    assert not manager.associate_printer("monitor01", "printer01")
+    with pytest.raises(ValueError, match="already associated"):
+        manager.associate_printer("monitor02", "printer01")
+    with pytest.raises(ValueError, match="associated"):
+        manager.delete_printer("printer01")
+    assert manager.associate_printer("monitor01", None)
+    assert manager.associate_printer("monitor02", "printer01")
+    manager.delete_device("printer-client-02")
+    data = manager.load()
+    assert "monitor02" not in data["monitors"]
+    assert "printer-client-02" not in data["devices"]
+    assert data["printers"] == full_config["printers"]
+    manager.delete_printer("printer01")
+    assert "printer01" not in manager.load()["printers"]
+
+
+def test_orphan_monitor_is_rejected(tmp_path, full_config):
+    del full_config["devices"]["printer-client-01"]
+    with pytest.raises(ValueError, match="Every monitor requires exactly one device"):
+        ConfigManager(tmp_path / "config.yaml").validate(full_config)
+
+
+def test_invalid_monitor_namespace_is_rejected(tmp_path, full_config):
+    full_config["monitors"]["bad-name"] = full_config["monitors"].pop("monitor01")
+    full_config["devices"]["printer-client-01"]["monitor_id"] = "bad-name"
+    with pytest.raises(ValueError, match="ROS namespace"):
+        ConfigManager(tmp_path / "config.yaml").validate(full_config)

@@ -17,23 +17,31 @@ Ubuntu desktop launcher
         │           └── optional printer controller
         ├── DashboardROSAdapter ── current ROS runtime generation
         ├── Serial provisioning ── USB ── ESP32 NVS
-        └── Guided wizard ── existing configuration/provisioning APIs
+        └── Quick Wizard ── shared provisioning / configuration APIs
 ```
 
 Each registered device has its own monitor namespace. Printer association is optional; a mock backend is available for tests. The local Web UI and LAN-facing ESP32 receiver are separate HTTP applications. The device receiver authenticates devices with their registered credentials; browser administrator authentication is separate.
 
 ## Configuration and lifecycle
 
-- `ConfigManager` validates the schema-version-2 configuration. Device registration creates a monitor; printer association, detection and notification settings are managed independently.
+- `ConfigManager` validates the schema-version-2 configuration. Device registration creates a monitor; printer association, detection and notification settings are managed independently. Printer definition updates use `PATCH /api/v1/printers/<printer_id>` with expected and replacement definitions under the configuration lock, rejecting stale edits without modifying the applied snapshot.
 - Saved settings remain distinct from the applied runtime snapshot until explicit start/restart. Runtime snapshots and unit invocation metadata reside in `.ros-runtime` beside the selected configuration file. Device credentials are managed live; token hashes, not recoverable plaintext device tokens, are stored on the server.
 - `ROSSystemManager` owns one `fault-detector-monitoring.service` user unit per Linux user. No root ROS process or arbitrary shell command is needed. A private lifecycle lock serializes cooperating start/stop/restart and provisioning operations. Active unit ownership is checked against configuration, credentials and invocation ID. An external ROS launch is not automatically adopted or terminated.
 - Readiness checks require the active unit, expected unique ROS nodes and services, and the receiver health response. The presence of `printer/ready` is not proof of a physical printer connection. Printer availability is verified separately. Unexpected child-process crashes still trigger launch-wide shutdown; known printer connection failures are recoverable.
 - A successful shutdown must be verified; stale DDS discovery entries may delay verification. The shutdown fix extends the discovery window to 30 seconds and permits recovery from a latched shutdown verification error after successful shutdown is established. It does not ignore a genuine restart or stop failure.
 - Dashboard subscriptions and images are bound to the applied runtime generation. New sessions are explicit; stop/restart ends monitoring without cancelling or automatically resuming physical prints.
 
+## Refined Web UI
+
+Authenticated pages inherit `base.html`; primary navigation is Dashboard, Configuration and Account. The Dashboard embeds the existing lifecycle controls and diagnostics. The old `/system` route is retained for compatibility. Configuration has four sections and independent per-device forms; printer definitions are editable without altering associations. Token issuance/rotation/revocation controls are no longer exposed in the ordinary UI: USB provisioning generates/replaces credentials and device removal revokes them. The authenticated credential APIs remain available for compatibility.
+
+The Quick Wizard is a six-step, new-device-only workflow. It embeds ESP32 provisioning, coordinates start/apply/readiness and first connectivity verification, verifies stop before optional printer configuration, saves notifications, and performs a final fresh authenticated connectivity check before opening Dashboard. First verification may be explicitly deferred; Finish cannot succeed without fresh authenticated connectivity. Advanced detection defaults are created by ConfigManager and edited separately in Configuration. Interrupted setup leaves durable saved settings accessible through Configuration.
+
+The current browser assets are local, plain HTML/CSS/JavaScript with shared styling and responsive layouts. The Dashboard retains a decoded fresh camera frame while the next frame loads, expires it at the original deadline, and clears runtime-bound data on generation changes. Unknown or incomplete data is not displayed as verified healthy. Mock control is explicitly simulated. A paused printer may report restricted control; an unavailable status service remains unverified, with any last reported state identified separately.
+
 ## Serial provisioning and security
 
-Relevant modules: `management/serial_provisioner.py`, `management/provisioning_routes.py`, the provisioning template and JavaScript. The wizard reuses the same page.
+Relevant modules: `management/serial_provisioner.py`, `management/provisioning_routes.py`, the provisioning template and JavaScript. The standalone provisioning page and wizard share embedded fields and JavaScript.
 
 The server enumerates USB serial adapters with PySerial, validates the selected path, and uses an exclusive 115200-baud serial connection with DTR/RTS deasserted. A five-second stabilization delay precedes identification. The existing firmware protocol is checked with `PING`, `HELP` and `STATUS`. Validated fixed commands configure Wi-Fi, server endpoint, device identity and token; `SAVE` acknowledges persistence to NVS. User reset and a fresh authenticated heartbeat complete verification.
 
@@ -49,6 +57,12 @@ The routes require administrator authentication; mutations require CSRF protecti
 The original reservation filter silently hid ports whose canonical path matched a saved/applied Marlin definition. During real integration testing, a non-unique CH340 by-id path resolved to the ESP32 adapter. The corrected API returns reservation metadata (`reserved_by`, `selectable`). A reserved adapter may be used only with verified stopped ROS, no active/unknown sessions and explicit physical-device/reservation confirmation. Probe and save recheck these conditions under the shared lifecycle lock. Active or unverified ROS cannot authorize a reserved-port override. Normal non-reserved provisioning still requires verified safe session state.
 
 This is not cryptographic USB identity verification. Physically distinguish printer and ESP32 adapters; use dedicated physical USB paths when identifiers are ambiguous. A live Marlin controller must never be allowed to reconnect to a conflicting ESP32 adapter.
+
+## Printer discovery and optional verification
+
+`GET /api/v1/printer-ports` uses USB enumeration without opening hardware. The reusable printer selector groups aliases per physical adapter, prefers stable `by-path` aliases, displays saved/applied reservations and allows manual paths for offline equipment. Guided disconnect/reconnect detection requires verified stopped backend and rejects ambiguous inventory changes. Physical confirmation is still required; enumeration alone cannot identify printer firmware.
+
+`POST /api/v1/printer-ports/verify` requires authentication, CSRF, explicit idle-printer confirmation, verified shutdown and the shared lifecycle/configuration lock. The selected path is rechecked against current inventory and reservations. `printer_serial_verification.py` requests exclusive serial access, rechecks identity and sends only `M115`. Opening a serial port may reset a board. Verification is optional, does not alter saved settings, and does not guarantee future control readiness. Reservation information in discovery is advisory; manual paths retain existing validation. The same picker is used for registration, editing and Quick Wizard.
 
 ## Printer connection failure isolation
 
@@ -73,25 +87,23 @@ Integration work performed in November 2026 on Ubuntu/Jazzy laptop and main work
 
 Development packages also recorded simulated unit/API/JS regression results. The latest degraded-monitoring patch recorded 20 Python printer/receiver tests, 7 route/adapter tests and 8 mocked JavaScript checks passing. These are simulation results, not substitutes for physical testing. No complete final test transcript or clean-machine installer log was supplied with the final status; the table records the maintainer's reported outcome rather than an independent reproduction.
 
+### December 2026 refinement record
+
+The maintainer accepted the incremental UI, lifecycle panel, monitor cards, Configuration, printer discovery/verification, Quick Wizard and accessibility stages during development. These are reported local acceptances, not a complete hardware regression transcript. The final cumulative automated checks and outstanding local acceptance steps are recorded in [m13-refinement-acceptance.md](m13-refinement-acceptance.md). The optional Windows preview was dropped when development moved exclusively to Ubuntu.
+
 ### Repeatable regression commands
 
-Run from the repository root after sourcing the current built environment. Review the tests before executing them on a machine with real hardware. Keep printers idle and use temporary configurations or mocks.
+Run from the repository root in the existing Ubuntu/Jazzy environment. Review the tests, keep printers idle and stop monitoring safely first. The runner isolates paths including administrator state and uses temporary configurations, mocks and local Flask test clients; it does not operate a physical printer.
 
 ```bash
 source software/server_ros/launcher/load_environment.sh
 M=software/server_ros/src/fault_detector_nodes/fault_detector_nodes/management
-for test in test_admin_flask.py test_admin_graphical_routes.py \
-    test_admin_graphical_auth.py test_admin_web_security.py \
-    test_ros_system_manager.py test_system_api.py test_printer_fault_gate.py \
-    test_configuration_lifecycle.py test_serial_provisioner.py \
-    test_provisioning_api.py test_frontend_contract.py test_wizard_api.py \
-    test_printer_disconnect.py test_monitoring_confirmation.py; do
-    python3 "$M/$test" || break
-done
-python3 software/server_ros/launcher/test_bootstrap_local_config.py
-# If Node.js is installed:
-node "$M/test_monitoring_confirmation.js"
+bash "$M/run_m13_regression.sh"
+# Optional browser suite (requires Playwright and Chromium):
+bash "$M/run_m13_regression.sh" --browser
 ```
+
+The runner includes the migrated schema-v2 ConfigManager tests, credential and removal regressions, Flask/API tests, ROS-import tests and JS checks. Existing device receiver/authentication, credential-manager and bootstrap tests may also be run after checking their fixtures. Browser tests use simulated responses, not physical hardware.
 
 The isolated offline-kit launcher may be used for wizard/regression testing with a fresh private directory and ROS domain 73. Stop the production backend and Web UI first: isolated and normal installations share the same user-systemd unit name and web port. Export `FD_TRAIN_TEST_DIR` or supply it inline to the launcher; a shell-only assignment on a preceding line is not inherited. Keep in mind that an isolated server does not isolate physical ESP32 NVS: reprovision the device for production afterward, rotating credentials explicitly if needed.
 
@@ -103,4 +115,5 @@ The isolated offline-kit launcher may be used for wizard/regression testing with
 - Unexpected node crashes can still stop the entire launch; only recoverable printer connection failures are isolated by this change.
 - No automatic rollback of an unsuccessful configuration restart or atomic transaction across ESP32 and server credential stores.
 - USB identifiers can be non-unique. The reservation override depends on explicit physical confirmation and verified stopped ROS.
+- A transient ROS printer-status timeout during Marlin pause confirmation remains an open backend investigation. The UI distinguishes timeout, restricted paused control and disconnect; it does not declare a timed-out printer healthy. Do not interpret the improved presentation as a fix to executor blocking.
 - Full dependency installation and deployment on a clean OS require the project's broader installation procedure.

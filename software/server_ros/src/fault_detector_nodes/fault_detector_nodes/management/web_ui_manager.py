@@ -6,7 +6,7 @@ from admin_web_security import AdminWebSecurity, admin_path
 from functools import wraps
 import sys
 import secrets
-from config_manager import ConfigManager
+from config_manager import ConfigManager, PrinterConfigurationConflict
 from secrets_manager import SecretsManager
 import re
 import threading
@@ -649,6 +649,34 @@ class UIManager:
                 "printer_id": printer_id,
                 "restart_required": True
             }, 201
+
+        @self.app.patch("/api/v1/printers/<printer_id>")
+        @require_login
+        @require_csrf
+        def update_printer(printer_id):
+            body = request.get_json(silent=True)
+            if not isinstance(body, dict) or set(body) != {"printer", "expected"}:
+                return {"error": "Provide the replacement printer definition and its expected saved definition"}, 400
+
+            with self.config_lock:
+                try:
+                    changed = self.config_manager.update_printer(
+                        printer_id, body["printer"], expected=body["expected"]
+                    )
+                except KeyError:
+                    return {"error": "Unknown printer"}, 404
+                except PrinterConfigurationConflict as exc:
+                    return {"error": "printer_configuration_conflict", "message": str(exc)}, 409
+                except (ValueError, TypeError) as exc:
+                    return {"error": str(exc)}, 400
+                except (OSError, yaml.YAMLError):
+                    return {"error": "Cannot verify saved printer settings. Reload configuration before retrying."}, 503
+
+            return {
+                "status": "updated" if changed else "unchanged",
+                "printer_id": printer_id,
+                "restart_required": changed,
+            }, 200
 
         @self.app.delete("/api/v1/printers/<printer_id>")
         @require_login

@@ -1,21 +1,19 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>3D Fault Detector — Administrator security</title>
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/admin.css') }}">
-  <script src="{{ url_for('static', filename='js/admin_common.js') }}" defer></script>
-  <script src="{{ url_for('static', filename='js/account.js') }}" defer></script>
-<script src="{{ url_for('static', filename='js/admin_navigation.js') }}" defer></script>
-</head>
-<body class="admin-page admin-wide">
-  <main class="admin-shell">
-    <header class="admin-brand"><span class="admin-mark" aria-hidden="true">FD</span><div><strong>3D Fault Detector</strong><small>Local management console</small></div></header>
-    <nav class="admin-nav" aria-label="Main navigation"><a href="/dashboard">Dashboard</a><a href="/configuration">Configuration</a><a href="/system">System</a><a href="/account" aria-current="page">Account</a></nav>
-    <section class="admin-card">
-      <div class="admin-heading"><div><p class="admin-kicker">Administrator security</p><h1>Manage access</h1></div><span id="account-mode" class="admin-badge">Checking…</span></div>
-      <p class="admin-muted">Password settings apply immediately. Your monitoring processes are not restarted.</p>
+{% extends 'base.html' %}
+{% set active_page = 'account' %}
+{% block title %}Account{% endblock %}
+{% block body_class %}admin-page{% endblock %}
+{% block styles %}<link rel="stylesheet" href="{{ url_for('static', filename='css/unified-v2-admin.css') }}">{% endblock %}
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/admin_common.js') }}" defer></script>
+<script src="{{ url_for('static', filename='js/account.js') }}" defer></script>
+{% endblock %}
+{% block heading %}Account{% endblock %}
+{% block description %}Password settings apply immediately. Your monitoring processes are not restarted.{% endblock %}
+{% block heading_actions %}
+<div class="fd-heading-actions"><span id="account-mode" class="admin-badge" role="status">Checking…</span></div>
+{% endblock %}
+{% block content %}
+<section class="admin-card fd-form-column" aria-label="Manage access">
       <p id="account-message" class="admin-feedback" role="status" aria-live="polite"></p>
       <section id="protected-panel" hidden>
         <h2>Change password</h2>
@@ -49,7 +47,4 @@
         </form>
       </section>
     </section>
-    <footer class="admin-footer">Self-hosted · Local management only</footer>
-  </main>
-</body>
-</html>
+{% endblock %}
