@@ -63,7 +63,7 @@
     $('wizard-connect-status').textContent = (applied() ? 'Device is loaded in the ready backend.' : 'Device is not yet applied to a ready backend.') + ' ' + (checked() ? 'Fresh authenticated heartbeat verified.' : 'Fresh authenticated heartbeat not verified for the current backend.');
   }
   function renderSummary() {
-    const m=config.monitors[monitorId()], values=[['Device',device],['Credential',hasCredential()?'Active server credential':'Missing or revoked — provision device'],['Printer',m.printer_id ? `${m.printer_id} (${config.printers[m.printer_id].backend})` : 'Monitor only'],['Detection','Existing default or saved detection settings; edit later in Configuration.'],['Notifications',Object.keys(m.alarms).filter(k=>m.alarms[k]).join(', ')||'None'],['Configuration',lifecycle?.message||'Not verified'],['Connectivity',checked()?'Fresh authenticated heartbeat verified.':'Fresh heartbeat verification required at Finish']];
+    const m=config.monitors[monitorId()], values=[['Device',device],['Credential',hasCredential()?'Active server credential':'Missing or revoked — provision device'],['Printer',m.printer_id ? `${m.printer_id} (${config.printers[m.printer_id].backend})` : 'Monitor only'],['Detection','Existing default or saved detection settings; edit later in Configuration.'],['Notifications',Object.keys(m.alarms).filter(k=>m.alarms[k]).map(k=>({pc:'Desktop notifications',buzzer:'ESP32 buzzer',telegram:'Telegram'}[k]||k)).join(', ')||'None'],['Configuration',lifecycle?.message||'Not verified'],['Connectivity',checked()?'Fresh authenticated heartbeat verified.':'Fresh heartbeat verification required at Finish']];
     const dl=$('wizard-summary');dl.replaceChildren();for(const [key,value] of values){const dt=document.createElement('dt'),dd=document.createElement('dd');dt.textContent=key;dd.textContent=value;dl.append(dt,dd);}
     $('wizard-completion').textContent='Finish applies saved settings and verifies connectivity. The wizard never starts a monitoring session automatically.';
   }
@@ -205,6 +205,7 @@
   const clearTelegram=()=>{$('wizard-bot').value='';$('wizard-chat').value='';};
   function discardTelegramDraft(){if(($('wizard-bot').value||$('wizard-chat').value)&&!confirm('Unsaved Telegram credentials will be discarded. Continue?'))return false;clearTelegram();return true;}
   $('wizard-telegram-form').addEventListener('submit',e=>{e.preventDefault();action(async()=>{try{await api('/api/v1/telegram/credentials','PATCH',{bot_token:$('wizard-bot').value,chat_id:$('wizard-chat').value});message('Telegram credentials saved.','success');await getTelegram();}finally{clearTelegram();}});});
+  $('wizard-test-desktop').addEventListener('click',()=>action(async()=>{const result=await api('/api/v1/pc/test','POST',{});message(result.message,'success');}));
   $('wizard-test-telegram').addEventListener('click',()=>action(async()=>{const result=await api('/api/v1/telegram/test','POST',{});message(result.message,'success');}));
   $('wizard-alarms').addEventListener('submit',e=>{e.preventDefault();action(async()=>{
     if(!discardTelegramDraft())return;
