@@ -78,20 +78,23 @@ function snapshot(monitor, group) {
   if (group === "printer") return monitor.printer_id ?? null;
   if (group === "alarms") return {pc:monitor.alarms.pc,telegram:monitor.alarms.telegram,buzzer:monitor.alarms.buzzer};
   const s = monitor.detection.spaghetti;
-  return {spaghetti:{critical_spaghetti_confidence:s.critical_spaghetti_confidence,spaghetti_frame_buffer_size:s.spaghetti_frame_buffer_size,critical_spaghetti_count:s.critical_spaghetti_count},filament:{filament_motion_timeout_ms:monitor.detection.filament.filament_motion_timeout_ms}};
+  return {spaghetti:{critical_spaghetti_confidence:s.critical_spaghetti_confidence,spaghetti_frame_buffer_size:s.spaghetti_frame_buffer_size,critical_spaghetti_count:s.critical_spaghetti_count},filament:{filament_motion_timeout_ms:monitor.detection.filament.filament_motion_timeout_ms,preparation_timeout_ms:monitor.detection.filament.preparation_timeout_ms ?? 600000}};
 }
 const same = (a,b) => JSON.stringify(a) === JSON.stringify(b);
+// Display seconds in the form; keep snapshots and API payloads in integer milliseconds.
+const secondsToMs = value => Math.round(Number(value) * 1000);
+const msToSeconds = value => value / 1000;
 function readGroup(form, group) {
   const e = form.elements;
   if (group === "printer") return e.printer_id.value || null;
   if (group === "alarms") return {pc:e.pc.checked,telegram:e.telegram.checked,buzzer:e.buzzer.checked};
-  return {spaghetti:{critical_spaghetti_confidence:Number(e.confidence.value),spaghetti_frame_buffer_size:Number(e.buffer.value),critical_spaghetti_count:Number(e.count.value)},filament:{filament_motion_timeout_ms:Number(e.timeout.value)}};
+  return {spaghetti:{critical_spaghetti_confidence:Number(e.confidence.value),spaghetti_frame_buffer_size:Number(e.buffer.value),critical_spaghetti_count:Number(e.count.value)},filament:{filament_motion_timeout_ms:secondsToMs(e.timeout.value),preparation_timeout_ms:secondsToMs(e.preparation_timeout.value)}};
 }
 function writeGroup(form, group, value) {
   const e = form.elements;
   if (group === "printer") e.printer_id.value = value ?? "";
   else if (group === "alarms") for (const key of ["pc","telegram","buzzer"]) e[key].checked = value[key];
-  else { e.confidence.value = value.spaghetti.critical_spaghetti_confidence; e.buffer.value = value.spaghetti.spaghetti_frame_buffer_size; e.count.value = value.spaghetti.critical_spaghetti_count; e.timeout.value = value.filament.filament_motion_timeout_ms; }
+  else { e.confidence.value = value.spaghetti.critical_spaghetti_confidence; e.buffer.value = value.spaghetti.spaghetti_frame_buffer_size; e.count.value = value.spaghetti.critical_spaghetti_count; e.timeout.value = msToSeconds(value.filament.filament_motion_timeout_ms); e.preparation_timeout.value = msToSeconds(value.filament.preparation_timeout_ms); }
 }
 function updatePrinterChoices(card, value) {
   const select = card.groups.printer.form.elements.printer_id;

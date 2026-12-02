@@ -18,6 +18,7 @@ from device_credential_manager import DeviceCredentialManager
 from admin_graphical_routes import register_graphical_admin_routes
 from system_routes import register_system_routes
 from configuration_lifecycle import register_configuration_lifecycle
+from stuck_protection_status import read_stuck_protection
 from provisioning_routes import register_provisioning_routes
 from desktop_notification_test import register_desktop_notification_test
 
@@ -1454,7 +1455,8 @@ class UIManager:
 
             return {
                 "monitor_id": monitor_id,
-                "active": response.active
+                "active": response.active,
+                "stuck_detection": read_stuck_protection(self.ros_adapter, monitor_id, response)
             }, 200
 
         @self.app.post("/api/v1/monitors/<monitor_id>/monitoring/start")

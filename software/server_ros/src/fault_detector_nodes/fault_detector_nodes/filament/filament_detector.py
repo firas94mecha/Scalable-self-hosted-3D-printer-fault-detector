@@ -1,5 +1,11 @@
+if __package__:
+    from .stuck_detection import StuckDetectionArming
+else:
+    from stuck_detection import StuckDetectionArming
+
+
 class FilamentDetector:
-    def __init__(self, filament_motion_timeout_ms=15000):
+    def __init__(self, filament_motion_timeout_ms=15000, preparation_timeout_ms=600000):
 
         self.is_runout_sensor_connected = True
         self.is_motion_sensor_connected = True
@@ -12,6 +18,9 @@ class FilamentDetector:
         self.allowed_runout_states = ["unknown", "present", "absent"]
         self.allowed_tangle_states = ["unknown", "normal", "tangle"]
         self.filament_motion_timeout_ms = filament_motion_timeout_ms
+        self.stuck_arming = StuckDetectionArming(
+            filament_motion_timeout_ms, preparation_timeout_ms
+        )
 
     def get_filament_flags(self, runout_state, filament_pulse_age_ms, tangle_state):
 
@@ -40,6 +49,22 @@ class FilamentDetector:
                 print("this tangle state is unsupported!")
 
         return runout_detected, stall_detected, tangle_detected
+
+
+    def get_session_filament_flags(self, session_id, boot_id, frame_id,
+                                   runout_state, pulse_count, pulse_age_ms, tangle_state):
+        """Session-aware path. None means discard an obsolete observation."""
+        stall = self.stuck_arming.observe(
+            session_id, boot_id, frame_id, pulse_count, pulse_age_ms
+        )
+        if stall is None:
+            return None
+        runout = (self.is_runout_sensor_connected and self.detect_runout_flag
+                  and runout_state == "absent")
+        tangle = (self.is_tangle_sensor_connected and self.detect_tangle_flag
+                  and tangle_state == "tangle")
+        stall = bool(stall and self.is_motion_sensor_connected and self.detect_motion_flag)
+        return bool(runout), stall, bool(tangle)
 
 
 if __name__ == "__main__":

@@ -48,6 +48,7 @@ class ConfigManager:
             "spaghetti_frame_buffer_size": 5,
             "critical_spaghetti_count": 3,
             "filament_motion_timeout_ms": 15000,
+            "preparation_timeout_ms": 600000,
             "telegram": False,
             "buzzer": True,
             "pc": False
@@ -160,11 +161,17 @@ class ConfigManager:
         filament = detection["filament"]
         context_filament = f"{context}.filament"
         self._mapping(filament, context_filament)
-        self._fields(filament, context_filament, required={"filament_motion_timeout_ms"})
+        self._fields(filament, context_filament, required={"filament_motion_timeout_ms"},
+                     allowed={"filament_motion_timeout_ms", "preparation_timeout_ms"})
         self._positive_integer(
             filament["filament_motion_timeout_ms"],
             f"{context_filament}.filament_motion_timeout_ms",
         )
+        if "preparation_timeout_ms" in filament:
+            timeout = filament["preparation_timeout_ms"]
+            self._positive_integer(timeout, f"{context_filament}.preparation_timeout_ms")
+            if timeout > 86400000:
+                raise ValueError(f"{context_filament}.preparation_timeout_ms must not exceed 86400000 (24 hours)")
 
     def _validate_alarms(self, alarms, context):
         self._mapping(alarms, context)
@@ -293,7 +300,8 @@ class ConfigManager:
                     "critical_spaghetti_count": self.default_config_values["critical_spaghetti_count"]
                 },
                 "filament": {
-                    "filament_motion_timeout_ms": self.default_config_values["filament_motion_timeout_ms"]
+                    "filament_motion_timeout_ms": self.default_config_values["filament_motion_timeout_ms"],
+                    "preparation_timeout_ms": self.default_config_values["preparation_timeout_ms"]
                 }
             },
             "alarms": {
@@ -499,7 +507,8 @@ class ConfigManager:
                 "critical_spaghetti_count"
             },
             "filament": {
-                "filament_motion_timeout_ms"
+                "filament_motion_timeout_ms",
+                "preparation_timeout_ms"
             }
         }
 

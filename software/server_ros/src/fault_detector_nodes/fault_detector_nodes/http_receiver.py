@@ -98,7 +98,10 @@ class HTTPReceiverNode(Node):
             raise ValueError("Missing device credentials file path")
         
         credential_manager = DeviceCredentialManager(device_credentials_file_path)
-        self.receiver = HTTPReceiver(device_to_monitor, self.on_frame_received, credential_manager=credential_manager)
+        self.receiver = HTTPReceiver(
+            device_to_monitor, self.on_frame_received, credential_manager=credential_manager,
+            on_session_changed_callback=self.on_session_changed)
+        self._end_reset_pending = {}
 
         self.declare_parameter("printer_monitors", "[]")
 
@@ -166,6 +169,13 @@ class HTTPReceiverNode(Node):
 
                     
 
+    def on_session_changed(self, monitor_id, session_id, active):
+        marker = FilamentTelemetry()
+        marker.session_id = session_id
+        marker.session_active = active
+        marker.session_transition = True
+        self.filament_publishers[monitor_id].publish(marker)
+
     def on_frame_received(self, received_frame):
         monitor_id = self.device_to_monitor[received_frame.device_id]
         image = CompressedImage()
@@ -175,7 +185,16 @@ class HTTPReceiverNode(Node):
         self.image_publishers[monitor_id].publish(image)
 
         filament_telemetry = FilamentTelemetry()
+        filament_telemetry.session_id = received_frame.session_id
+        filament_telemetry.session_active = True
+        filament_telemetry.session_transition = False
         filament_telemetry.frame_id = received_frame.frame_id
+        filament_telemetry.boot_id = received_frame.boot_id
+        filament_telemetry.filament_pulse_count_available = received_frame.filament_pulse_count is not None
+        filament_telemetry.filament_pulse_count = (
+            received_frame.filament_pulse_count
+            if received_frame.filament_pulse_count is not None else 0
+        )
         filament_telemetry.capture_uptime_ms = received_frame.capture_uptime_ms
         filament_telemetry.runout_sensor_activated = received_frame.runout_state
         filament_telemetry.filament_pulse_age_ms = received_frame.filament_pulse_age_ms
@@ -207,6 +226,10 @@ class HTTPReceiverNode(Node):
         return response
 
     def start_monitoring(self, request, response, monitor_id, *, allow_without_printer_control=False):
+        if monitor_id in self._end_reset_pending:
+            response.success = False
+            response.message = "Previous monitoring fault reset is pending; retry Start after it completes"
+            return response
         printer_ready = self.printer_ready_to_start(monitor_id)
         if not printer_ready and not allow_without_printer_control:
             response.success = False
@@ -227,13 +250,19 @@ class HTTPReceiverNode(Node):
         return response
 
     def get_monitoring_status(self, request, response, monitor_id):
-        response.active = self.receiver.get_monitoring_state(monitor_id)
+        response.active, response.session_id = self.receiver.get_monitoring_session(monitor_id)
         return response
 
     def end_monitoring(self, request, response, monitor_id):
 
         # Stop accepting new frames immediately.
         changed = self.receiver.set_monitoring_state(monitor_id, False)
+
+        # Never let an earlier End reset clear a later session.
+        if monitor_id in self._end_reset_pending:
+            response.success = True
+            response.message = f"Monitoring stopped for {monitor_id}; fault reset pending"
+            return response
 
         # Request fault reset.
         client = self.fault_reset_clients[monitor_id]
@@ -248,6 +277,7 @@ class HTTPReceiverNode(Node):
 
         try:
             future = client.call_async(ResetFault.Request())
+            self._end_reset_pending[monitor_id] = future
 
             future.add_done_callback(
                 lambda future, mid=monitor_id:
@@ -278,6 +308,9 @@ class HTTPReceiverNode(Node):
 
 
     def handle_monitoring_reset_response(self, future, monitor_id):
+        if self._end_reset_pending.get(monitor_id) is not future:
+            return
+        self._end_reset_pending.pop(monitor_id, None)
 
         try:
             result = future.result()

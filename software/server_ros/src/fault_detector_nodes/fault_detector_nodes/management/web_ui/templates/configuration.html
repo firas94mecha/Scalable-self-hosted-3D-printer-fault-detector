@@ -192,9 +192,10 @@
           <label>Spaghetti confidence<input name="confidence" type="number" min="0.001" max="1" step="any" required></label>
           <label>Frame buffer size<input name="buffer" type="number" min="1" step="1" required></label>
           <label>Critical spaghetti count<input name="count" type="number" min="1" step="1" required></label>
-          <label>Filament motion timeout (ms)<input name="timeout" type="number" min="1" step="1" required></label>
+          <label>Filament motion timeout (s)<input name="timeout" type="number" min="0.001" step="0.001" required></label>
+          <label>Preparation warning timeout (s)<input name="preparation_timeout" type="number" min="0.001" max="86400" step="0.001" required></label>
         </div>
-        <small>Critical count must not exceed the buffer size.</small>
+        <small>Critical count must not exceed the buffer size. The preparation warning (default 600 seconds / 10 min) is shown if initial filament movement has not been detected; it does not arm stuck detection or pause the printer.</small>
         <button type="submit">Save detection</button><button type="button" class="draft-discard secondary-button" hidden>Discard edits</button>
         <p class="feedback" data-feedback role="status" aria-live="polite"></p>
       </form>

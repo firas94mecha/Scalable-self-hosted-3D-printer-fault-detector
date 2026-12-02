@@ -16,6 +16,21 @@ class ReceivedFrame:
     tangle_state: str
     image_bytes: bytes
     alarm_acknowledged: bool
+    # None denotes legacy firmware, not a measured zero.
+    filament_pulse_count: int | None = None
+    session_id: int = 0
+
+
+def parse_filament_pulse_count(value):
+    """Optional unsigned decimal uint64 header; None means unsupported."""
+    if value is None:
+        return None
+    if re.fullmatch(r"[0-9]{1,20}", value) is None:
+        raise ValueError("Invalid filament pulse count")
+    count = int(value)
+    if count > (1 << 64) - 1:
+        raise ValueError("Filament pulse count exceeds uint64")
+    return count
 
 
 def validate_registry(registry: dict):
@@ -61,7 +76,8 @@ class HTTPReceiver:
     JPEG_END = b"\xFF\xD9"
     IDENTIFIER_PATTERN = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
 
-    def __init__(self, registry, on_frame_received_callback=None, credential_manager=None):
+    def __init__(self, registry, on_frame_received_callback=None, credential_manager=None,
+                 on_session_changed_callback=None):
         validate_registry(registry)
         if credential_manager is None:
             raise ValueError("Device credential manager is required")
@@ -69,6 +85,7 @@ class HTTPReceiver:
         self.credential_manager = credential_manager
         self.device_to_monitor = registry
         self.on_frame_received_callback = on_frame_received_callback
+        self.on_session_changed_callback = on_session_changed_callback
 
         self.last_received_at = {
             device_id: None
@@ -81,6 +98,8 @@ class HTTPReceiver:
             monitor_id: False
             for monitor_id in set(registry.values())
         }
+
+        self.monitoring_session = {mid: 0 for mid in self.monitoring_active}
 
         self.last_poll_at = {
             device_id: None
@@ -207,7 +226,12 @@ class HTTPReceiver:
                 }, 401
 
             monitor_id = self.device_to_monitor[device_id]
-            if not self.get_monitoring_state(monitor_id):
+            # Snapshot before reading the JPEG; do not relabel an in-flight upload
+            # after an End/Start transition.
+            with self.monitoring_lock:
+                active = self.monitoring_active[monitor_id]
+                session_id = self.monitoring_session[monitor_id]
+            if not active:
                 return {
                     "status": "rejected",
                     "error": "monitoring_inactive",
@@ -252,6 +276,16 @@ class HTTPReceiver:
                     "status": "error",
                     "error": "invalid_numeric_header",
                 }, 400
+
+            try:
+                filament_pulse_count = parse_filament_pulse_count(
+                    request.headers.get("X-Filament-Pulse-Count")
+                )
+            except ValueError:
+                return {
+                    "status": "error",
+                    "error": "invalid_filament_pulse_count",
+                }, 422
 
             # reject negative values
             if frame_id < 0 or capture_uptime_ms < 0:
@@ -350,10 +384,13 @@ class HTTPReceiver:
                                            capture_uptime_ms=capture_uptime_ms, runout_state=runout_state,
                                            filament_pulse_age_ms=filament_pulse_age_ms,
                                            tangle_state=tangle_state, image_bytes=image_bytes,
-                                           alarm_acknowledged=alarm_acknowledged)
+                                           alarm_acknowledged=alarm_acknowledged,
+                                           filament_pulse_count=filament_pulse_count,
+                                           session_id=session_id)
 
             with self.monitoring_lock:
-                if not self.monitoring_active[monitor_id]:
+                if (not self.monitoring_active[monitor_id]
+                        or self.monitoring_session[monitor_id] != session_id):
                     return {
                         "status": "rejected",
                         "error": "monitoring_inactive",
@@ -409,6 +446,11 @@ class HTTPReceiver:
         with self.monitoring_lock:
             return self.monitoring_active[monitor_id]
 
+    def get_monitoring_session(self, monitor_id):
+        """Return the active flag and session generation under one lock."""
+        with self.monitoring_lock:
+            return self.monitoring_active[monitor_id], self.monitoring_session[monitor_id]
+
     def set_monitoring_state(self, monitor_id, active):
         if type(active) is not bool:
             raise ValueError("Monitoring state must be boolean")
@@ -418,9 +460,16 @@ class HTTPReceiver:
                 raise KeyError(f"Unknown monitor: {monitor_id}")
 
             previous = self.monitoring_active[monitor_id]
+            if previous == active:
+                return False
+            session_id = self.monitoring_session[monitor_id] + int(active)
+            # Same lock and publisher as data frames: order boundary markers
+            # before any accepted frame of the new session.
+            if self.on_session_changed_callback is not None:
+                self.on_session_changed_callback(monitor_id, session_id, active)
+            self.monitoring_session[monitor_id] = session_id
             self.monitoring_active[monitor_id] = active
-
-        return previous != active
+            return True
     def error_response(self, error_name: str, status_code: int):
         """Return one consistent JSON error format."""
         # TODO

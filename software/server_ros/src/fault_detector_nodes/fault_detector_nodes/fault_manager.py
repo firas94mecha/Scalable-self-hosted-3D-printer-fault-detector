@@ -1,4 +1,5 @@
 import rclpy
+import time
 from rclpy.node import Node
 from fault_detector_interfaces.msg import VisionResult, FilamentResult, FaultEvent
 from fault_detector_interfaces.srv import PrinterMotion, ResetFault, GetActiveFaults
@@ -23,7 +24,12 @@ class FaultManagerNode(Node):
         self.filament_subscription
 
         self.printer_motion_client = self.create_client(PrinterMotion, 'is_printer_moving')
-        self.printer_motion_check_request = PrinterMotion.Request()
+        self._motion_future = None
+        self._motion_sent_at = None
+        self._last_stall_at = None
+        self.session_id = 0
+        self.session_active = False
+        self._motion_timer = self.create_timer(1.0, self.expire_motion_check)
 
         self.user_reset_fault_server = self.create_service(ResetFault, "fault_reset", self.reset_fault)
 
@@ -31,6 +37,7 @@ class FaultManagerNode(Node):
 
         self.last_processed_vision_frame = None
         self.last_processed_filament_frame = None
+        self.last_processed_filament_key = None
 
         self.device_id = self.get_parameter("device_id").value
 
@@ -54,22 +61,45 @@ class FaultManagerNode(Node):
 
         self.fault_manager.check_vision_results(spaghetti_confidence)
 
-    def filament_fault_callback(self, filament_result_msg):
-        print(filament_result_msg)
-        frame_id = filament_result_msg.frame_id
-        capture_uptime_ms = filament_result_msg.capture_uptime_ms
-        if self.last_processed_filament_frame == frame_id:
+    MOTION_CHECK_TIMEOUT = 15.0
+
+    def filament_fault_callback(self, msg):
+        if msg.session_id == 0 or msg.session_id < self.session_id:
             return
-
-        filament_runout_flag_raised = filament_result_msg.filament_runout_flag_raised
-        filament_stuck_flag_raised = filament_result_msg.filament_stuck_flag_raised
-        filament_tangle_flag_raised = filament_result_msg.filament_tangle_flag_raised
-        self.last_processed_filament_frame = frame_id
-
-        self.fault_manager.check_filament_results(filament_runout_flag_raised,
-                                                  filament_tangle_flag_raised,
-                                                  filament_stuck_flag_raised,
-                                                  capture_uptime_ms)
+        if msg.session_id > self.session_id:
+            self.invalidate_motion_check()
+            self.session_id = msg.session_id
+            self.session_active = msg.session_active
+            self.last_processed_filament_key = None
+        elif msg.session_transition and not msg.session_active:
+            self.invalidate_motion_check()
+            self.session_active = False
+            # End reset may arrive before the queued final filament results.
+            # Clear any fault raised in that interval once the boundary arrives.
+            if any(self.fault_manager.get_active_faults().values()):
+                self.fault_manager.reset_active_fault_state()
+        elif not self.session_active:
+            return
+        if msg.session_transition or not self.session_active or not msg.session_active:
+            return
+        frame_key = (msg.boot_id, msg.frame_id)
+        if self.last_processed_filament_key == frame_key:
+            return
+        # A reboot or a fresh non-stall sample invalidates the previous request.
+        if (self.last_processed_filament_key is not None
+                and self.last_processed_filament_key[0] != msg.boot_id):
+            self.invalidate_motion_check()
+        self.last_processed_filament_frame = msg.frame_id
+        self.last_processed_filament_key = frame_key
+        stalled = (msg.filament_stuck_flag_raised and msg.stuck_telemetry_available
+                   and msg.stuck_detection_state == "ARMED")
+        if stalled:
+            self._last_stall_at = time.monotonic()
+        else:
+            self.invalidate_motion_check()
+        self.fault_manager.check_filament_results(msg.filament_runout_flag_raised,
+                                                  msg.filament_tangle_flag_raised,
+                                                  stalled, msg.capture_uptime_ms)
 
     def publish_fault_event_callback(self, fault: str, active):
         msg = FaultEvent()
@@ -84,16 +114,54 @@ class FaultManagerNode(Node):
         msg.active = active
         self.publisher.publish(msg)
 
+    def invalidate_motion_check(self):
+        future = self._motion_future
+        self._motion_future = None
+        self._motion_sent_at = None
+        self._last_stall_at = None
+        self.fault_manager.reset_pending_printer_motion_check()
+        if future is not None:
+            # Local invalidation is authoritative even if the request has already
+            # completed or the ROS client is being torn down.
+            try:
+                self.printer_motion_client.remove_pending_request(future)
+            except Exception as exc:
+                self.get_logger().warning(f"Could not remove obsolete motion request: {exc}")
+
+    def expire_motion_check(self):
+        if (self._motion_future is not None and
+                time.monotonic() - self._motion_sent_at >= self.MOTION_CHECK_TIMEOUT):
+            self.invalidate_motion_check()
+
     def send_printer_motion_check_request_callback(self, start_time=1):
+        if not self.session_active or self._last_stall_at is None:
+            return False
         if not self.printer_motion_client.service_is_ready():
             self.get_logger().warning("Printer motion service unavailable")
             return False
-        self.printer_motion_check_request.start_time = start_time
-        future = self.printer_motion_client.call_async(self.printer_motion_check_request)
+        request = PrinterMotion.Request()
+        request.start_time = start_time
+        try:
+            future = self.printer_motion_client.call_async(request)
+        except Exception as exc:
+            self.get_logger().warning(f"Printer motion request failed: {exc}")
+            return False
+        self._motion_future = future
+        self._motion_sent_at = time.monotonic()
         future.add_done_callback(self.handle_printer_motion_response)
         return True
 
     def handle_printer_motion_response(self, future):
+        # Identity check prevents a late reply from satisfying a newer request.
+        if future is not self._motion_future:
+            return
+        if (not self.session_active or self._last_stall_at is None
+                or time.monotonic() - self._last_stall_at >= self.MOTION_CHECK_TIMEOUT
+                or time.monotonic() - self._motion_sent_at >= self.MOTION_CHECK_TIMEOUT):
+            self.invalidate_motion_check()
+            return
+        self._motion_future = None
+        self._motion_sent_at = None
         try:
             response = future.result()
         except Exception as exc:
@@ -103,6 +171,7 @@ class FaultManagerNode(Node):
         self.fault_manager.on_printer_motion_check_response(response.printer_is_moving)
 
     def reset_fault(self, request, response):
+        self.invalidate_motion_check()
         self.fault_manager.reset_active_fault_state()
         response.success = True
         response.message = "reseted fault"

@@ -75,7 +75,9 @@ def launch_setup(context, *args, **kwargs):
         node_parameters = {
             "filament_monitor": {
                 "filament_motion_timeout_ms":
-                    monitor_config["detection"]["filament"]["filament_motion_timeout_ms"]
+                    monitor_config["detection"]["filament"]["filament_motion_timeout_ms"],
+                "preparation_timeout_ms":
+                    monitor_config["detection"]["filament"].get("preparation_timeout_ms", 600000)
             },
 
             "fault_manager": {
