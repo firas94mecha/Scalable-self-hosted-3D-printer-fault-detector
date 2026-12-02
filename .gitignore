@@ -28,3 +28,15 @@ log/
 /home/test-user/Fault Detector/Documentation/ESP32-CAM/User Manual
 software/server/receiver/captures
 software/server/filament_module/captures
+
+# Local installation and runtime state
+.ros-runtime/
+device_credentials.json
+secrets.yaml
+admin.json
+web_security.json
+web.env
+
+# Local server configuration
+/software/server_ros/src/fault_detector_nodes/fault_detector_nodes/config.yaml
+/software/server_ros/src/fault_detector_nodes/fault_detector_nodes/config (Copy).yaml*
