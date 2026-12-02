@@ -78,13 +78,19 @@
         </form>
       </section></details>
     </section>
-    <section class="panel configuration-block" aria-labelledby="telegram-title">
+    <section class="panel configuration-block" aria-labelledby="notification-services-title">
         <div class="panel-heading">
           <div>
-            <h2 id="telegram-title">Telegram configuration</h2>
-            <p>Configure the shared bot used for Telegram fault notifications.</p>
+            <h2 id="notification-services-title">Notification services</h2>
+            <p>Test delivery channels independently of monitoring.</p>
           </div>
         </div>
+        <h3 id="desktop-notification-title">Desktop notifications</h3>
+        <p>Native notifications appear on the computer hosting the fault detector. A graphical session and libnotify-bin are required.</p>
+        <button id="desktop-test-button" type="button" disabled>Send desktop test notification</button>
+        <p id="desktop-test-message" class="feedback" role="status" aria-live="polite"></p>
+        <h3 id="telegram-title">Telegram configuration</h3>
+        <p>Configure the shared bot used for Telegram fault notifications.</p>
 
         <p id="telegram-status" class="feedback" role="status" aria-live="polite">
           Checking Telegram credentials…
@@ -173,7 +179,7 @@
       <form data-group="alarms">
         <h4>Notifications</h4>
         <div class="device-checks">
-          <label><input type="checkbox" name="pc"> PC alarm</label>
+          <label><input type="checkbox" name="pc"> Desktop notifications</label>
           <label><input type="checkbox" name="telegram"> Telegram</label>
           <label><input type="checkbox" name="buzzer"> ESP32 buzzer</label>
         </div>

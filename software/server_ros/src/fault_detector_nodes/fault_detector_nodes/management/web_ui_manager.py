@@ -19,6 +19,7 @@ from admin_graphical_routes import register_graphical_admin_routes
 from system_routes import register_system_routes
 from configuration_lifecycle import register_configuration_lifecycle
 from provisioning_routes import register_provisioning_routes
+from desktop_notification_test import register_desktop_notification_test
 
 
 def require_login(func):
@@ -1541,6 +1542,7 @@ class UIManager:
         register_system_routes(self, require_login, require_csrf)
         register_configuration_lifecycle(self, require_login)
         register_provisioning_routes(self, require_login, require_csrf)
+        register_desktop_notification_test(self, require_login, require_csrf)
 
         @self.app.get("/wizard")
         def guided_setup():

@@ -310,6 +310,20 @@ async function saveTelegramCredentials(event) {
   }
 }
 
+async function sendDesktopTest() {
+  const button = $("desktop-test-button");
+  button.disabled = true;
+  message("desktop-test-message", "Sending desktop test notification…");
+  try {
+    const result = await api("/api/v1/pc/test", {method: "POST", body: JSON.stringify({})});
+    message("desktop-test-message", result.message, "success");
+  } catch (error) {
+    message("desktop-test-message", error.message, "error");
+  } finally {
+    button.disabled = false;
+  }
+}
+
 // Do not create another TelegramAlarm: this endpoint sends one direct test message.
 async function sendTelegramTest() {
   const testButton = $("telegram-test-button");
@@ -530,6 +544,7 @@ function installHandlers() {
 
   $("telegram-credentials-form").addEventListener("submit", saveTelegramCredentials);
   $("telegram-test-button").addEventListener("click", sendTelegramTest);
+  $("desktop-test-button").addEventListener("click", sendDesktopTest);
 
   window.addEventListener("pagehide",()=>{$("telegram-bot-token").value="";$("telegram-chat-id").value="";});
   updateMarlinVisibility();
@@ -540,10 +555,11 @@ async function initialize() {
   try {
     const response = await api("/csrf-token");
     csrfToken = response.csrf_token;
+    $("desktop-test-button").disabled = false;
     try {
       await refreshConfig();
       const section=new URLSearchParams(location.search).get("section");
-      const target={devices:"current-config-title",printers:"printer-management",detection:"current-config-title",notifications:"telegram-title"}[section];
+      const target={devices:"current-config-title",printers:"printer-management",detection:"current-config-title",notifications:"notification-services-title"}[section];
       if(target){const el=$(target);if(el.tagName==="DETAILS")el.open=true;el.scrollIntoView({block:"start"});}
     } catch (error) {
       message("page-message", error.message, "error");
