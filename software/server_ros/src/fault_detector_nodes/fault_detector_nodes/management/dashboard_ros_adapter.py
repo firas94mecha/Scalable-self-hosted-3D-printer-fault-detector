@@ -37,6 +37,7 @@ class DashboardROSAdapter(Node):
         self.monitoring_start_confirmed_clients = dict()
         self.monitoring_end_clients = dict()
         self.monitoring_status_clients = dict()
+        self.stuck_status_clients = dict()
 
         for monitor_id in monitor_ids:
             self.image_subscriptions[monitor_id] = self.create_subscription(
@@ -85,6 +86,9 @@ class DashboardROSAdapter(Node):
             self.monitoring_status_clients[monitor_id] = self.create_client(
                 GetMonitoringStatus,
                 f"/{monitor_id}/monitoring/status"
+            )
+            self.stuck_status_clients[monitor_id] = self.create_client(
+                GetMonitoringStatus, f"/{monitor_id}/filament/status"
             )
         self.image_lock = threading.Lock()
         self.alarm_status_client = self.create_client(GetAlarmStatus, '/get_alarm_status')
@@ -252,6 +256,13 @@ class DashboardROSAdapter(Node):
         request = Trigger.Request()
         future = client.call_async(request)
 
+        return self.wait_for_response(client, future, timeout)
+
+    def get_stuck_detection_status(self, monitor_id, timeout=0.6):
+        client = self.stuck_status_clients[monitor_id]
+        if not client.wait_for_service(timeout_sec=timeout):
+            raise RuntimeError(f"Filament status service unavailable for {monitor_id}")
+        future = client.call_async(GetMonitoringStatus.Request())
         return self.wait_for_response(client, future, timeout)
 
     def get_monitoring_status(self, monitor_id, timeout=2.0):

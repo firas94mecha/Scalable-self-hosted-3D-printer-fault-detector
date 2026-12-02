@@ -146,25 +146,58 @@ function renderDevice(state) {
   setBadge(state.element, '[data-role="device-status"]', label, tone);
 }
 
+// Do not display a clear stuck signal if this session lacks verified protection.
+function stuckProtectionView(monitoring, faults) {
+  if (faults?.stuck === true) return {label:"Fault active", tone:"error", signal:"active", note:"Stuck fault detected. Check the printer before resetting or resuming."};
+  if (monitoring.error || typeof monitoring.data?.active !== "boolean") return {label:"Unavailable", tone:"unknown", signal:"unknown", note:"Stuck protection status could not be verified."};
+  if (!monitoring.data.active) return {label:"Disabled", tone:"muted", signal:"unknown", note:"Start monitoring to enable filament detection."};
+  const p = monitoring.data.stuck_detection;
+  if (!p || !["WAITING_FOR_EXTRUSION", "ARMED"].includes(p.state)) return {label:"Unavailable", tone:"warn", signal:"unknown", note:"Waiting for verified protection status for this monitoring session."};
+  const waiting = p.state === "WAITING_FOR_EXTRUSION";
+  const warning = waiting && p.preparation_timeout_reached === true;
+  if (p.telemetry_available !== true) {
+    const reason = ({pulse_counter_unavailable:"Update ESP32 firmware to enable stuck detection.", stale_telemetry:"Filament telemetry is stale.", invalid_pulse_measurement:"Filament pulse measurement is invalid.", waiting_for_telemetry:"Waiting for fresh filament telemetry."})[p.reason] || "Fresh filament pulse data is unavailable.";
+    return {label:warning ? "Initial movement not detected" : "Unavailable", tone:"warn", signal:"unknown", note:reason + (warning ? " Preparation timeout exceeded; stuck detection is not armed. Check extrusion." : " Stuck protection is unavailable.")};
+  }
+  if (waiting) return {label:warning ? "Initial movement not detected" : "Waiting for extrusion", tone:"warn", signal:"unknown", note:warning ? "Preparation timeout exceeded. Stuck detection is not armed. Check printer preparation and extrusion." : "Stuck detection will arm after new filament movement is observed."};
+  return {label:"Armed", tone:"ok", signal:"clear", note:"Filament stall and printer movement are checked using the configured motion timeout."};
+}
+
+function renderStuckProtection(state, faults) {
+  const view = stuckProtectionView(state.live.monitoring, faults);
+  setBadge(state.element, '[data-role="stuck-protection"]', view.label, view.tone);
+  putText(state.element, '[data-role="stuck-protection-note"]', view.note);
+  // Preserve actual faults and unknown fault-query results. Never infer clear from arming alone.
+  if (faults?.stuck === false && state.live.monitoring.data?.active === true && view.signal !== "clear") {
+    const signal = state.element.querySelector('[data-group="faults"] [data-key="stuck"]');
+    if (signal) { signal.dataset.state = "unknown"; putText(signal, ".signal-value", view.label); }
+  }
+  return view;
+}
+
 function renderFaults(state) {
   const result = state.live.faults;
   if (result.error) {
     setBadge(state.element, '[data-role="fault-summary"]', "Unavailable", "error");
     updateSignals(state, "faults", null);
+    renderStuckProtection(state, null);
     return;
   }
   const data = result.data?.faults;
   if (!data || !FAULT_NAMES.every(key => typeof data[key] === "boolean")) {
     setBadge(state.element, '[data-role="fault-summary"]', "Unavailable", "error");
-    updateSignals(state, "faults", null); return;
+    updateSignals(state, "faults", null); renderStuckProtection(state, null); return;
   }
   const count = activeCount(data);
   if (!count && state.live.monitoring.data?.active !== true) {
     setBadge(state.element, '[data-role="fault-summary"]', state.live.monitoring.data?.active === false && !state.live.monitoring.error ? "Monitoring inactive" : "Session unknown", "muted");
-    updateSignals(state, "faults", null, false, state.live.monitoring.data?.active === false && !state.live.monitoring.error); return;
+    updateSignals(state, "faults", null, false, state.live.monitoring.data?.active === false && !state.live.monitoring.error);
+    renderStuckProtection(state, data); return;
   }
-  setBadge(state.element, '[data-role="fault-summary"]', count ? `${count} ACTIVE` : "CLEAR", count ? "error" : "ok");
   updateSignals(state, "faults", data);
+  const protection = renderStuckProtection(state, data);
+  const limited = protection.signal !== "clear";
+  setBadge(state.element, '[data-role="fault-summary"]', count ? `${count} ACTIVE` : limited ? "LIMITED PROTECTION" : "CLEAR", count ? "error" : limited ? "warn" : "ok");
 }
 
 function renderAlarms(state) {

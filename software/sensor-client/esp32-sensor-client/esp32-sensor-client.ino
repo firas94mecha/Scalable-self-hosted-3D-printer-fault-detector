@@ -4,6 +4,9 @@
 #include <WiFi.h>
 #include <HTTPClient.h>
 #include <atomic>
+#include <esp_timer.h>
+#include <inttypes.h>
+#include "tachometer_state.h"
 #include "device_config.h"
 #include "serial_provisioning.h"
 
@@ -39,9 +42,9 @@ DeviceConfig deviceConfig;
 DeviceConfig pendingConfig;
 bool configLoaded = false;
 
-// volatile tells the compiler: This variable can change unexpectedly, so always read it from memory.
-volatile unsigned long lastEdgeMicros = 0;
-volatile unsigned long lastValidPulseMicros = 0;
+// Serialize the ISR and task snapshot; volatile alone cannot protect 64-bit state.
+static portMUX_TYPE tachometerMux = portMUX_INITIALIZER_UNLOCKED;
+static TachometerState tachometer(MIN_PERIOD_US, MAX_PERIOD_US);
 
 unsigned long capture_up_time_Ms = 0;
 uint32_t lastSendMillis = 0;
@@ -84,6 +87,7 @@ enum class TangleSensorState {
 struct FilamentSensorStatus{
   RunoutSensorState runout = RunoutSensorState::Unknown;
   uint32_t filamentPulseAgeMs = 0;
+  uint64_t filamentPulseCount = 0;
   TangleSensorState tangle = TangleSensorState::Unknown;
 };
 
@@ -415,10 +419,15 @@ void getTangleSensorReading(){
 }
 
 void getMotionSensorReading(){
-  unsigned long nowMicros = micros();
+  // Read time and measurement state under the same lock as the ISR.
+  portENTER_CRITICAL(&tachometerMux);
+  const auto sample = tachometer.snapshot(static_cast<uint64_t>(esp_timer_get_time()));
+  portEXIT_CRITICAL(&tachometerMux);
 
-  // If no pulse timestamp exists, treat the sensor as timed out. Otherwise, calculate the time since the latest pulse in milliseconds.
-  filamentStatus.filamentPulseAgeMs =  (nowMicros - lastValidPulseMicros) / 1000;
+  filamentStatus.filamentPulseAgeMs = sample.pulseAgeMs();
+  filamentStatus.filamentPulseCount = sample.validPulseCount;
+  Serial.printf("Filament pulse count=%" PRIu64 " age_ms=%" PRIu32 "\n",
+                filamentStatus.filamentPulseCount, filamentStatus.filamentPulseAgeMs);
 }
 
 void printFilamentStatus(){
@@ -430,25 +439,10 @@ void printFilamentStatus(){
   Serial.print(" filamet tangle sensor reading: ");
   Serial.println(static_cast<int>(filamentStatus.tangle));
 }
-void tachISR() {  
-  unsigned long now = micros();
-  if (lastEdgeMicros == 0){
-    // First edge establishes the starting timestamp.
-    lastEdgeMicros = now;
-    return;
-  }
-  unsigned long candidatePeriod = now - lastEdgeMicros;
-  lastEdgeMicros = now;
-
-  if (candidatePeriod < MIN_PERIOD_US || candidatePeriod > MAX_PERIOD_US) {
-    // Invalid edge: do not update the valid-pulse timestamp.
-    return;
-  }
-  // pulsePeriodMicros = candidatePeriod; // this variable is not important and can be discarded
-  lastValidPulseMicros  = now;
-  // unsigned long later = micros() - now; // code for checking interrupt execution time
-  // Serial.print("interrupt function time: ");
-  // Serial.println(later);
+void tachISR() {
+  portENTER_CRITICAL_ISR(&tachometerMux);
+  tachometer.observeEdge(static_cast<uint64_t>(esp_timer_get_time()));
+  portEXIT_CRITICAL_ISR(&tachometerMux);
 }
 
 void buzzerTask(void *parameter)
@@ -686,6 +680,10 @@ bool sendFullData(
     http.addHeader("X-Capture-Uptime-Ms", String(capture_up_time_Ms));
     http.addHeader("X-Runout-State", runoutStateToProtocol(status.runout));
     http.addHeader("X-Filament-Pulse-Age-Ms", String(status.filamentPulseAgeMs));
+    // Avoid narrowing the boot-scoped 64-bit count through Arduino String overloads.
+    char pulseCountText[21];
+    snprintf(pulseCountText, sizeof(pulseCountText), "%" PRIu64, status.filamentPulseCount);
+    http.addHeader("X-Filament-Pulse-Count", pulseCountText);
     http.addHeader("X-Tangle-State", tangleStateToProtocol(status.tangle));
     http.addHeader("X-alarm-acknowledged", alarmAcknowledged ? "true" : "false");
 

@@ -469,7 +469,7 @@ def test_registration_defaults_and_independence(tmp_path, minimal_config):
         "printer_id": None,
         "detection": {"spaghetti": {"critical_spaghetti_confidence": 0.8,
                        "spaghetti_frame_buffer_size": 5, "critical_spaghetti_count": 3},
-                       "filament": {"filament_motion_timeout_ms": 15000}},
+                       "filament": {"filament_motion_timeout_ms": 15000, "preparation_timeout_ms": 600000}},
         "alarms": {"telegram": False, "buzzer": True, "pc": False},
     }
     with pytest.raises(ValueError, match="already registered"):

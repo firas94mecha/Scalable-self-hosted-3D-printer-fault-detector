@@ -1,2 +1,8 @@
 ---
 bool active
+uint64 session_id
+# Populated by filament/status; monitoring/status only owns active and session_id.
+string stuck_detection_state
+bool stuck_telemetry_available
+string stuck_status_reason
+bool preparation_timeout_reached
