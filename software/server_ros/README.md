@@ -1,13 +1,62 @@
 ## ros server
 Wrapping the server in ros 2.
 
-## run
+## Current Community Edition installation (M13)
 
-cd ~/software/server_ros
-source .venv/bin/activate
-colcon build
-source install/setup.bash
-ros2 run fault_detector_nodes talker
+From the repository root, run `./install.sh` for the CPU server or
+`./install.sh --desktop` for desktop integration. On a new machine that
+requires ROS APT source setup, explicitly add `--configure-ros-repo`.
+Stop existing monitoring and the Web UI before installing or rebuilding.
+The installer preserves existing private configuration and rejects an
+incompatible existing virtual environment; it does not convert CUDA to CPU.
+
+After installation, run `bash software/server_ros/launcher/start_web_ui.sh`
+from the repository root, or use the installed desktop launcher.
+For developer commands, `source software/server_ros/setup.sh` loads the
+installed runtime environment only; it no longer builds or changes routing.
+
+### Reinstallation and interrupted installation recovery
+
+Run the same `./install.sh` command again after explicitly stopping the Web UI,
+managed monitoring service, and any manually launched ROS nodes. Do not run
+concurrent installers or start monitoring while installation is in progress.
+A compatible existing CPU environment is reused; private configuration is
+preserved. An interrupted ROS build can normally be retried at the same path.
+
+If installation was interrupted during creation of `.venv`, and the installer
+rejects that environment, **do not delete it** or run pip against system Python.
+For a known incomplete environment (not a working CUDA or custom environment),
+from the repository root, after stopping all processes and installers:
+
+```bash
+cd software/server_ros
+backup=$(mktemp -d "$HOME/fd-venv-recovery.XXXXXXXX") &&
+    mv -- .venv "$backup/venv"
+cd ../..
+./install.sh --desktop  # omit --desktop for headless installation
+```
+
+This explicit user action preserves the old directory and recreates `.venv` at
+its original absolute path. A moved virtual environment is a backup, not a
+runnable environment. If the build cache is incomplete or references another
+interpreter, use a separate checkout with a fresh build instead of deleting
+build artifacts. Keep the backup until the new installation has been verified.
+Never move or remove `~/.config/fault-detector` for recovery. Restore missing
+configuration or credentials from a trusted private backup; do not generate
+replacement credentials automatically. Reinstallation is not a GPU migration or
+an automatic dependency upgrade mechanism.
+
+See the [installation guide](../../docs/installation.md) for supported setup and
+[system architecture](../../docs/m13-architecture.md) for current behavior.
+
+## Historical ROS design notes
+
+The remaining message, topic and QoS notes record earlier development designs.
+They are not the current interface contract: use the `.msg` and `.srv` files
+under `src/fault_detector_interfaces` and the current node implementations.
+Do not use the former manual installation, system-first PYTHONPATH, direct
+node launch, legacy administrator environment variables or machine-specific
+network routing recipes for Community Edition installation.
 
 ## Nodes
 
@@ -385,156 +434,3 @@ software/
 | `fault/event`        | Keep Last |    10 | **Reliable**    | Volatile*  |  none |
 
 * We should revisit durability once we define fault/event semantics.
-
-## pre-requirements
-
-### Create project's virtual environment
-#### Windows (needs verifying)
-cd ~/Scalable-self-hosted-3D-printer-fault-detector/software/server_ros
-py -m venv --system-site-packages .venv
-
-nano .venv/bin/activate 
-at the end add:
-export PYTHONPATH="/usr/lib/python3/dist-packages${PYTHONPATH:+:$PYTHONPATH}"
-
-#### Ubuntu
-cd ~/Scalable-self-hosted-3D-printer-fault-detector/software/server_ros
-python3 -m venv --system-site-packages .venv
-
-nano .venv/bin/activate 
-at the end add:
-export PYTHONPATH="/usr/lib/python3/dist-packages${PYTHONPATH:+:$PYTHONPATH}"
-
-### Activate project's virtual environment
-#### Windows
-.venv\Scripts\activate
-
-#### Ubuntu
-source .venv/bin/activate
-
-### installing requirements 
-cd ~/Scalable-self-hosted-3D-printer-fault-detector/software/server_ros
-
-### windows
-.venv\Scripts\activate
-py -m pip install -r E:/Scalable-self-hosted-3D-printer-fault-detector/software/server_ros/src/fault_detector_nodes/fault_detector_nodes/receiver/requirements.txt
-py -m pip install -r E:/Scalable-self-hosted-3D-printer-fault-detector/software/server_ros/src/fault_detector_nodes/fault_detector_nodes/vision/requirements.txt
-
-### Ubuntu
-source .venv/bin/activate
-python3 -m pip install -r ~/Scalable-self-hosted-3D-printer-fault-detector/software/server_ros/src/fault_detector_nodes/fault_detector_nodes/receiver/requirements.txt
-python3 -m pip install -r ~/Scalable-self-hosted-3D-printer-fault-detector/software/server_ros/src/fault_detector_nodes/fault_detector_nodes/vision/requirements.txt
-python3 -m pip install -r ~/Scalable-self-hosted-3D-printer-fault-detector/software/server_ros/src/fault_detector_nodes/fault_detector_nodes/alarms/requirements.txt
-
-
-### creating ros workspace
-cd ~/Scalable-self-hosted-3D-printer-fault-detector/software/server_ros
-PYTHONPATH=/usr/lib/python3/dist-packages python3 -m colcon build
-
-## Run 
-cd ~/Scalable-self-hosted-3D-printer-fault-detector/software/server_ros
-source software/server_ros/setup.sh
-ros2 run fault_detector_nodes http_receiver
-ros2 run fault_detector_nodes vision_detector
-ros2 run fault_detector_nodes filament_monitor
-ros2 run fault_detector_nodes printer_motion_detector
-ros2 run fault_detector_nodes fault_manager
-
-## make wifi hotspot 
-
-### ubuntu
-iw dev #get device name
-sudo iw dev wlxf03575ae0026 station dump # check connected devices
-nmcli device status
-sudo nmcli connection modify ESP32-Hotspot connection.interface-name wlan_test0
-sudo nmcli connection modify ESP32-Hotspot \
-    802-11-wireless.mode ap \
-    802-11-wireless.band bg \
-    802-11-wireless.channel 6 \
-    wifi-sec.key-mgmt wpa-psk \
-    wifi-sec.psk "REDACTED"
-
-sudo nmcli radio wifi on
-sudo nmcli connection up ESP32-Hotspot
-
-
-## Exclude VPN from affecting local network
-sudo ip -4 rule add priority 8999 to 10.42.0.0/24 lookup main
-
-## check ros service 
-ros2 service echo <service_name>
-
-## creating and saving password hash and secret key for web ui
-### Ubuntu
-python3 -c "from werkzeug.security import generate_password_hash; import getpass; print(generate_password_hash(getpass.getpass('Admin password: ')))"
-python3 -c "import secrets; print(secrets.token_hex(32))"
-
-mkdir -p ~/.config/fault-detector
-chmod 700 ~/.config/fault-detector
-nano ~/.config/fault-detector/web.env
-put the following inside:
-FAULT_DETECTOR_ADMIN_PASSWORD_HASH='PASTE_YOUR_COMPLETE_SCRYPT_HASH_HERE'
-FAULT_DETECTOR_WEB_SECRET_KEY='PASTE_YOUR_GENERATED_SECRET_KEY_HERE'
-FAULT_DETECTOR_CONFIG_FILE='PASTE_YOUR_'
-FAULT_DETECTOR_SECRETS_FILE='PASTE_YOUR_'
-save and exit
-
-chmod 600 ~/.config/fault-detector/web.env
-
-set -a
-source ~/.config/fault-detector/web.env
-set +a
-
-- source reads the variables from your file.
-- set -a automatically exports them to programs started from your terminal.
-- set +a turns that automatic exporting off again.
-Now Python can retrieve them using:
-import os
-
-password_hash = os.environ.get("FAULT_DETECTOR_ADMIN_PASSWORD_HASH")
-secret_key = os.environ.get("FAULT_DETECTOR_WEB_SECRET_KEY")
-
-### Windows
-py -c "from werkzeug.security import generate_password_hash; import getpass; print(generate_password_hash(getpass.getpass('Admin password: ')))"
-py -c "import secrets; print(secrets.token_hex(32))"
-
-mkdir "%USERPROFILE%\.config\fault-detector"
-notepad "%USERPROFILE%\.config\fault-detector\web-secrets.cmd"
-put the following inside:
-@echo off
-set "FAULT_DETECTOR_ADMIN_PASSWORD_HASH=PASTE_COMPLETE_HASH_HERE"
-set "FAULT_DETECTOR_WEB_SECRET_KEY=PASTE_SECRET_KEY_HERE"
-save and exit
-
-## load password hash and secret key for web ui
-### Ubuntu
-set -a
-source ~/.config/fault-detector/web.env
-set +a
-
-### Windows
-call "%USERPROFILE%\.config\fault-detector\web-secrets.cmd"
-
-## add config.yaml path to environment
-### Ubuntu
-
-
-### Windows
-set "FAULT_DETECTOR_CONFIG_FILE=E:\path\to\config.yaml"
-
-## test
-### Ubuntu
-python3 web_ui_manager.py --test
-
-### Windows
-python web_ui_manager.py --test
-
-## run web ui 
-python3 /home/test-user/Fault-Detector/software/server_ros/src/fault_detector_nodes/fault_detector_nodes/management/web_ui_manager.py
-
-
-## find web-ui PID and kill it
-pgrep -af '[p]ython3 web_ui_manager.py'
-ss -ltnp 'sport = :5000'
-kill -TERM <pid>
-

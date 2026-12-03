@@ -44,7 +44,7 @@ If **Issue Token** is disabled because the credential exists, do **not** issue a
 
 ## 3. Flash the standard ESP32-CAM firmware
 
-1. Flash the project's standard ESP32-CAM firmware using the existing hardware setup and board configuration.
+1. Build and flash the project's standard ESP32-CAM firmware using the [pinned board and library profile](../software/sensor-client/README.md).
 2. Do not hardcode Wi-Fi passwords, device IDs or authentication tokens into the source.
 3. Avoid a full-flash erase if you wish to preserve an existing NVS configuration. Erasing NVS requires repeating provisioning.
 4. Open the serial monitor at **115200 baud** and send `HELP` or `PING` to verify the command interface is active.
@@ -84,16 +84,16 @@ Start (or keep running) the ROS receiver with the appropriate `device_credential
 ros2 param get /http_receiver device_credentials_file
 ```
 
-An ESP32-CAM frame request is sent to `POST /api/v1/frames` with the device ID and a standard HTTP header:
+The ESP32-CAM uses authenticated polling at `GET /api/v1/devices/<device_id>/monitoring`. A successful poll (HTTP 200) establishes connectivity even when monitoring is inactive. During an active monitoring session it sends JPEG frames to `POST /api/v1/frames` with the device ID and the following authentication header:
 
 ```http
 X-Device-ID: printer-client-01
-Authorization: Bearer <device_token>
+X-Authorization: Bearer <device_token>
 ```
 
-The header name must be **`Authorization`**, not `X-Authorization`.
+The project-specific header name is **`X-Authorization`**, not `Authorization`. Both polling and frame uploads use it.
 
-With a valid registration and token, the receiver responds **HTTP 200**, and the associated monitor receives image frames and filament telemetry. Replace `<monitor_id>` with the monitor namespace associated with the device:
+With a valid registration, token and active monitoring session, a valid frame receives **HTTP 200**, and the associated monitor receives image frames and filament telemetry. Inactive-session frame requests receive HTTP 409. Start monitoring explicitly when testing uploads; an authenticated idle heartbeat alone is not evidence of frame delivery. Replace `<monitor_id>` with the monitor namespace associated with the device:
 
 ```bash
 ros2 topic hz /<monitor_id>/image/compressed
@@ -125,7 +125,7 @@ Do not revoke or rotate credentials during an active print unless stopping monit
 
 | Symptom | What to check |
 | --- | --- |
-| **HTTP 401** | Registered `X-Device-ID`, exact token, `Authorization: Bearer ...` header, revoked status, and whether `SAVE` + ESP restart were completed. |
+| **HTTP 401** | Registered `X-Device-ID`, exact token, `X-Authorization: Bearer ...` header, revoked status, and whether `SAVE` + ESP restart were completed. |
 | **HTTP 503** | Credential file path and permissions, JSON validity, and Web UI/ROS access to the same file. The receiver rejects requests when credential verification is unavailable. |
 | **Transport error / negative HTTP client code** | Wi-Fi connection, server LAN IP, port, receiver listening interface and firewall. This is different from HTTP 401. |
 | **No new ROS frames but HTTP 200** | Monitor namespace, running ROS publishers, and subscription; verify the device's registry mapping. |

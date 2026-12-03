@@ -14,19 +14,22 @@ The Web UI operates independently of the ROS monitoring system.
 - ROS 2 Jazzy
 - Configured Python virtual environment
 - Built ROS workspace
-- Configured application environment and administrator credentials
+- Private application environment (initialized by the installer); administrator setup on first launch
 - Default web browser
 - `curl`, `flock`, `nohup`, `xdg-open`, `zenity` and standard Linux utilities
 
 ## Installation
 
-From the repository root:
+For a new installation, follow the [installation guide](../../../docs/installation.md)
+and run `./install.sh --desktop` from the repository root. To repair desktop
+integration alone on an already installed system:
 
 ```bash
-./software/server_ros/launcher/install_launcher.sh
+./software/server_ros/launcher/install_launcher.sh --with-polkit
 ```
 
-Installation does not require root privileges.
+Run as the intended non-root user. Installing a missing system Polkit policy
+may request sudo; an existing identical policy is preserved.
 
 Search for **3D Printer Fault Detector** in the Ubuntu application menu.
 
@@ -43,15 +46,15 @@ The launcher:
 1. Acquires an exclusive startup lock.
 2. Checks whether the Web UI is already running.
 3. Detects conflicting applications occupying port 5000.
-4. Prepares the runtime environment and starts the backend when necessary.
+4. Prepares the runtime environment and starts the Web UI when necessary.
 5. Waits for the application to become ready.
 6. Opens the default web browser.
 
-Repeated launches reuse the existing backend.
+Repeated launches reuse the existing healthy Web UI process; they do not start ROS.
 
 The Web UI is available at:
 
-`http://127.0.0.1:5000`
+`http://127.0.0.1:5000/login`
 
 ## Logging and troubleshooting
 
@@ -64,7 +67,7 @@ Application state and logs are stored in:
 └── web-ui.previous.log
 ```
 
-Inspect the current backend log:
+Inspect the current Web UI log:
 
 ```bash
 tail -n 50 ~/.local/state/fault-detector/web-ui.log
@@ -104,7 +107,7 @@ Uninstallation removes desktop integration only. Configuration files, credential
 
 - The server environment must be configured before using the launcher.
 - Moving the repository requires reinstalling the desktop entry.
-- Multiple launches may open multiple browser tabs but do not start duplicate backend instances.
-- Log preservation occurs during backend startup rather than according to file size.
+- Multiple launches may open multiple browser tabs but do not start duplicate Web UI instances.
+- Log preservation occurs during Web UI startup rather than according to file size.
 - Startup synchronization applies to cooperating launcher processes.
 - The launcher provides browser-based desktop integration rather than a native desktop application.

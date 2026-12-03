@@ -1,25 +1,26 @@
 #!/usr/bin/env bash
-# M13 Stage 2.3: system prerequisites only. Build and launcher integration follow.
+# M13 installation entry point: system prerequisites and application installation.
 
 fail() { printf 'FAIL: %s\n' "$*" >&2; return 1; }
 usage() {
     cat <<'HELP'
-Usage: ./install.sh [--check | --system-deps] [--desktop] [--configure-ros-repo]
-  --check               Read-only prerequisite check (default).
+Usage: ./install.sh [--install | --check | --system-deps] [--desktop] [--configure-ros-repo]
+  --install             Full CPU server installation (default).
+  --check               Read-only prerequisite check.
   --system-deps         Install missing APT/ROS dependencies using sudo as needed.
   --desktop             Include launcher, graphical authorization and notifications.
   --configure-ros-repo   Allow adding Universe and official ROS APT source if needed;
-                        requires --system-deps. Existing ROS sources are not replaced.
+                        requires --install or --system-deps. Existing ROS sources are not replaced.
   --help                Show this help.
-Stage 2.3 does not build, start the application, or initialize private configuration.
+No monitoring or application processes are started by installation.
 HELP
 }
 
 parse_args() {
-    mode=check desktop=0 configure_repo=0 mode_seen=0
+    mode=install desktop=0 configure_repo=0 mode_seen=0
     while (( $# )); do
         case "$1" in
-            --check|--system-deps)
+            --install|--check|--system-deps)
                 (( mode_seen == 0 )) || { fail 'Specify only one mode.'; return 1; }
                 mode_seen=1; mode=${1#--} ;;
             --desktop) desktop=1 ;;
@@ -28,8 +29,8 @@ parse_args() {
         esac
         shift
     done
-    if (( configure_repo )) && [[ $mode != system-deps ]]; then
-        fail '--configure-ros-repo requires --system-deps.'; return 1
+    if (( configure_repo )) && [[ $mode == check ]]; then
+        fail '--configure-ros-repo requires --install or --system-deps.'; return 1
     fi
 }
 
@@ -192,11 +193,14 @@ main() {
        -f "$workspace/src/fault_detector_interfaces/package.xml" &&
        -s "$workspace/src/fault_detector_nodes/fault_detector_nodes/vision/best.pt" ]] || {
         fail 'Required source, requirements or trusted local model missing.'; return 1; }
-    printf 'M13 Stage 2.3 — system prerequisites (%s)\n' "$mode"
+    printf 'Fault Detector — system prerequisites (%s)\n' "$mode"
+    if [[ $mode == install ]]; then
+        bash "$workspace/tools/install_application.sh" --preflight || return 1
+    fi
     select_packages
     collect_missing
     rosdep_args
-    if [[ $mode == system-deps ]]; then
+    if [[ $mode != check ]]; then
         if (( ${#missing[@]} )); then
             prepare_apt || return 1
             collect_missing
@@ -221,7 +225,11 @@ main() {
         return 0
     fi
     serial_report
-    printf 'PASS: Stage 2.3 system prerequisites. No application build or launch performed.\n'
+    if [[ $mode == install ]]; then
+        bash "$workspace/tools/install_application.sh" "$desktop" || return 1
+    else
+        printf 'PASS: Stage 2.3 system prerequisites. No application build or launch performed.\n'
+    fi
 }
 
 if [[ ${BASH_SOURCE[0]} == "$0" ]]; then main "$@"; fi

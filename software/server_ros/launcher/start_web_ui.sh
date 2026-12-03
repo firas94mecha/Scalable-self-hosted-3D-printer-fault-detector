@@ -29,6 +29,6 @@ if [[ ! -r "$WEB_UI_FILE" ]]; then
     echo "Error: web_ui_manager file is not readable." >&2
     exit 1
 fi
-exec python3 web_ui_manager.py
+exec "$WORKSPACE_DIR/.venv/bin/python3" web_ui_manager.py
 
 

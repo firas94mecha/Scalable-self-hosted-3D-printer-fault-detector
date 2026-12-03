@@ -1,4 +1,6 @@
 # Basic spaghetti detector
+
+> Historical standalone development component, not the current ROS server installation. For Community Edition use the [server installation guide](../../../docs/installation.md). The commands below describe earlier experiments and are not a supported installation path.
 The AI_detector.py is the main detecting script.
 
 

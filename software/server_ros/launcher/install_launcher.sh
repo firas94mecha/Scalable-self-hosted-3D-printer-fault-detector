@@ -64,7 +64,16 @@ if (( WITH_POLKIT )); then
     POLICY="$LAUNCHER_DIR/../src/fault_detector_nodes/fault_detector_nodes/management/org.faultdetector.admin.policy"
     [[ -f "$POLICY" && -r "$POLICY" ]] || fail 'Polkit policy file is missing.'
     command -v pkcheck >/dev/null 2>&1 || fail 'pkcheck is unavailable.'
-    sudo install -o root -g root -m 644 -- "$POLICY" /usr/share/polkit-1/actions/org.faultdetector.admin.policy || fail 'Unable to install Polkit policy.'
+    POLICY_DEST=/usr/share/polkit-1/actions/org.faultdetector.admin.policy
+    if [[ -e "$POLICY_DEST" || -L "$POLICY_DEST" ]]; then
+        [[ ! -L "$POLICY_DEST" && -f "$POLICY_DEST" ]] && cmp -s -- "$POLICY" "$POLICY_DEST" ||
+            fail 'Existing Polkit policy differs or is unsafe; review it manually before replacing it.'
+        [[ $(stat -c '%u:%g:%a' "$POLICY_DEST") == '0:0:644' ]] ||
+            fail 'Existing Polkit policy permissions differ; review them manually.'
+        printf 'Existing identical Polkit policy preserved.\n'
+    else
+        sudo install -o root -g root -m 644 -- "$POLICY" "$POLICY_DEST" || fail 'Unable to install Polkit policy.'
+    fi
 fi
 
 # Generate the installed entry without modifying the repository template.

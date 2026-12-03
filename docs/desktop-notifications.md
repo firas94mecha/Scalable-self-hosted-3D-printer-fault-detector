@@ -16,7 +16,7 @@ Headless installations do not require this dependency if desktop notifications a
 
 ## Configure notifications
 
-1. Open the Web UI at `http://127.0.0.1:5000` and sign in if required.
+1. Open the Web UI at `http://127.0.0.1:5000/login` and sign in if required.
 2. In Configuration, select the desired device and enable **Desktop notifications** in its alarm settings.
 3. Save the settings and apply the pending configuration using the Dashboard's managed backend controls. Restart only when it is safe to interrupt monitoring.
 4. Start monitoring for the device.

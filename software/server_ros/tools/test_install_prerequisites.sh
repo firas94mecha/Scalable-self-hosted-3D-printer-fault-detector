@@ -6,11 +6,13 @@ source "$root/install.sh"
 fail_test() { echo "FAIL: $*" >&2; exit 1; }
 contains() { local wanted=$1; shift; local item; for item; do [[ $item != "$wanted" ]] || return 0; done; return 1; }
 parse_args
-[[ $mode == check && $desktop == 0 ]] || fail_test default
+[[ $mode == install && $desktop == 0 ]] || fail_test default
+parse_args --install --configure-ros-repo
+[[ $mode == install && $configure_repo == 1 ]] || fail_test full-install-repo-consent
 parse_args --system-deps --desktop --configure-ros-repo
 [[ $mode == system-deps && $desktop == 1 && $configure_repo == 1 ]] || fail_test options
 if parse_args --check --system-deps; then fail_test conflicting; fi
-if parse_args --configure-ros-repo; then fail_test consent; fi
+if parse_args --check --configure-ros-repo; then fail_test consent; fi
 if parse_args --unknown; then fail_test unknown; fi
 printf 'PASS: option parsing and repository opt-in\n'
 parse_args --check

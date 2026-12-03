@@ -4,7 +4,13 @@ Configuration and onboarding interface for the **Scalable Self-Hosted 3D Printer
 
 This component provides a local, administrator-authenticated Flask interface for managing the saved **schema-v2** system configuration. It does **not** run fault detection, control printers directly, or apply configuration changes to an already-running ROS 2 graph.
 
-## Implemented functionality
+## Historical Issue #123 implementation record
+
+The feature list, layouts and API notes below describe the initial configuration
+interface and may not reflect the final M13 API. For current behavior see the
+[system architecture](../../../../../../../docs/m13-architecture.md).
+
+### Implemented functionality
 
 - Administrator password login, cookie-based session, logout, and CSRF protection for state-changing requests.
 - Browser pages for login, a configured-system overview, and configuration forms.
@@ -59,34 +65,22 @@ management/
 
 ## Setup and local development
 
-This application requires Flask, Werkzeug, and PyYAML in its Python environment, plus the project's management package.
-
-Set the following environment variables **outside the Git repository**:
-
-| Variable | Purpose |
-| --- | --- |
-| `FAULT_DETECTOR_ADMIN_PASSWORD_HASH` | Werkzeug-compatible password hash; **not** the plaintext password |
-| `FAULT_DETECTOR_WEB_SECRET_KEY` | Random Flask session-signing secret |
-| `FAULT_DETECTOR_CONFIG_FILE` | Absolute path to the schema-v2 YAML configuration |
-
-Use the project's existing local secrets-loading workflow. Do not commit secrets, generated hashes, live credentials, or private configuration data.
-
-With the environment configured, use the packaged module after sourcing ROS 2 and your built workspace:
+Use the current [installation guide](../../../../../../../docs/installation.md).
+From the repository root, after installation, run:
 
 ```bash
-cd ~/Fault-Detector/software/server_ros
-source /opt/ros/jazzy/setup.bash
-source install/setup.bash
-python3 -m fault_detector_nodes.management.web_ui_manager
+bash software/server_ros/launcher/start_web_ui.sh
 ```
 
-The development server binds to **`127.0.0.1:5000`**. Open:
+Open `http://127.0.0.1:5000/login`. Complete administrator setup through the
+supported first-run authorization flow. Do not manually generate password hashes
+or signing keys using the old Issue #123 environment-variable recipe. The private
+installation environment and administrator state are maintained separately from Git.
 
-- `http://127.0.0.1:5000/login` — sign in.
-- `http://127.0.0.1:5000/dashboard` — view configured devices, monitors, and printers.
-- `http://127.0.0.1:5000/configuration` — manage saved configuration.
-
-> **Security:** Localhost HTTP is for local development. `SESSION_COOKIE_SECURE=False` is appropriate only for this local HTTP setup. Do not expose the Flask development server to a public network. Remote deployment requires a production server, HTTPS, and secure cookie settings.
+The Web UI is localhost-only. Its lifecycle API starts/stops the independent
+managed ROS backend; saving configuration does not silently apply it. See the
+[current operation guide](../../../../../../../docs/m13-user-guide.md) and
+[administrator security](../../../../../../../administrator-security.md).
 
 ## Configuration API
 

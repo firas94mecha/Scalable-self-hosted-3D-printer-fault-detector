@@ -63,10 +63,10 @@ Ensure that interrupting fault monitoring is safe before proceeding. Stopping mo
 
 ```bash
 systemctl --user stop fault-detector-monitoring.service
-pkill -TERM -f '^python3 web_ui_manager.py$'
+pgrep -af web_ui_manager.py
 ```
 
-If the Web UI was started in a foreground terminal, stop it with `Ctrl+C` instead. Confirm that both components are stopped before continuing:
+Prefer stopping the backend through Dashboard when it is available. If the Web UI was started in a foreground terminal, stop it with `Ctrl+C`. For a background process, verify the PID and its command and workspace (for example `ps -p PID -o pid,args` and `readlink -f /proc/PID/cwd`, replacing `PID` with the actual number), then send `kill -TERM PID` only to that verified process. Do not use a broad process-name kill. Confirm that both components are stopped before continuing:
 
 ```bash
 systemctl --user is-active fault-detector-monitoring.service
@@ -117,10 +117,10 @@ This configuration selects the loopback interface explicitly, disables multicast
 
 ### 4. Configure the launcher environment
 
-Back up the existing environment file and edit it:
+Back up the existing environment file and edit it. If the backup already exists, preserve it and choose a new backup name before proceeding. Keep the private file permissions intact:
 
 ```bash
-cp -p ~/.config/fault-detector/web.env ~/.config/fault-detector/web.env.before-dds
+cp -pi ~/.config/fault-detector/web.env ~/.config/fault-detector/web.env.before-dds
 nano ~/.config/fault-detector/web.env
 ```
 

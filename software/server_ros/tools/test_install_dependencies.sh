@@ -37,15 +37,9 @@ export PATH="$test_root/.venv/bin:/usr/bin:/bin"
 export PIP_CONFIG_FILE=/dev/null
 pip_cmd=("$python" -m pip --isolated --disable-pip-version-check --no-cache-dir)
 
-printf '\n=== Download CPU wheels only ===\n'
-"${pip_cmd[@]}" download --no-deps --only-binary=:all: \
-    --index-url https://download.pytorch.org/whl/cpu \
-    --dest "$test_root/wheels" 'torch==2.14.0+cpu' 'torchvision==0.29.0+cpu'
-
-printf '\n=== Resolve candidate dependencies in one transaction ===\n'
-"${pip_cmd[@]}" install --only-binary=:all: \
-    --index-url https://pypi.org/simple \
-    -r "$workspace/requirements.txt" "$test_root"/wheels/*.whl
+printf '\n=== Install candidate CPU dependencies ===\n'
+source "$workspace/tools/install_cpu_dependencies.sh"
+install_cpu_dependencies "$python" "$workspace/requirements.txt" "$test_root/wheels"
 
 # Use the existing overlay only for imports. No build, node startup or web.env.
 source /opt/ros/jazzy/setup.bash

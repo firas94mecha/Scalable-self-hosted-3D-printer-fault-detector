@@ -1,5 +1,7 @@
 # Server-Side Components
 
+> Historical standalone development component, not the current ROS server installation. For Community Edition use the [server installation guide](../../docs/installation.md). The commands below describe earlier experiments and are not a supported installation path.
+
 This directory contains the reusable Python components of the 3D printer fault detector server.
 
 The server-side software is organized as a single Python package called `server`. Individual components are grouped into subpackages according to their responsibility.
