@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Integration test: run only against a retained isolated Stage 2.4 installation.
+"""Integration test: run only against a retained isolated Stage 2 or Stage 8 installation.
 
 No production home or workspace is used. Recovery is an explicit simulation of
 an interrupted dependency install, not an actual power loss or SIGKILL test.
@@ -143,8 +143,8 @@ def run(root):
     require(os.geteuid() != 0, 'Run as the normal user')
     require(root.is_dir() and not root.is_symlink() and root.resolve() == root,
             'Supply a real, absolute test directory')
-    require(root.parent == Path.home().resolve() and root.name.startswith('fd-full-install-test.'),
-            'Only an isolated Stage 2.4 directory under the real home is supported')
+    require(root.parent == Path.home().resolve() and root.name.startswith(('fd-full-install-test.', 'fd-final-install-test.')),
+            'Only an isolated installation test directory under the real home is supported')
     repository = root / 'repository'
     workspace = repository / 'software/server_ros'
     venv = workspace / '.venv'
