@@ -30,6 +30,10 @@ If the ROS APT source needs to be configured, explicitly opt in with `./install.
 4. Disconnect the programming adapter, power the ESP32 normally, optionally associate a printer, configure notifications and finish setup with authenticated connectivity verification.
 5. On Dashboard, explicitly start monitoring for the desired device.
 
+## Performance
+
+On the tested Threadripper 1920X workstation, two ESP32 clients at a three-second frame interval used approximately 1.31 GiB of host memory and 26.76% of one logical CPU with CPU inference. Optional RTX 2060 CUDA inference reduced active CPU consumption to 6.44% of one logical CPU, with approximately 2.72 GiB host memory and 424 MiB combined vision-process VRAM. These are measured results for this configuration, not minimum hardware requirements or a maximum client count. See the [benchmark report](docs/benchmarks/m13-performance.md).
+
 ## Documentation
 
 - [Server installation, first launch and updates](docs/installation.md)
@@ -48,4 +52,4 @@ If the ROS APT source needs to be configured, explicitly opt in with `./install.
 
 The management interface is bound to localhost. ESP32 HTTP traffic is authenticated but not encrypted; use a trusted isolated network. This project is not a safety-rated interlock or a replacement for supervising a printer. Loss of a detector or printer connection can degrade protection; a required ROS node failure stops the monitoring backend. Do not rely on notifications or monitoring as the sole means of ensuring safe operation.
 
-The CPU installation workflow has been tested on an existing Ubuntu installation with isolated configuration and workspace directories. A pristine Ubuntu Server installation, optional GPU installation and final integrated release validation are still pending. See the installation guide for the current validation boundaries.
+The CPU installation workflow has been tested on existing Ubuntu installations, including an isolated checkout and a workstation with two physical ESP32 clients. Optional NVIDIA CUDA was manually validated on that workstation; the standard installer remains CPU-only. Pristine Ubuntu Server installation, actual last-session logout and SSH access remain unverified. Final acceptance and repository security/licensing review are separate release gates. See the installation guide for the current validation boundaries.

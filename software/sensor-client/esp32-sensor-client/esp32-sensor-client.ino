@@ -24,8 +24,8 @@ std::atomic<bool> buzzerEnabled{false};
 #define BUZZER_PIN 4
 #define ALARM_RESET_PIN 2
 
-#define FRAME_SIZE FRAMESIZE_VGA // for the bad ESP use  FRAMESIZE_VGA , for he good use FRAMESIZE_XGA
-#define FB_LOCATION  CAMERA_FB_IN_DRAM //for good ESP CAMERA_FB_IN_PSRAM; for bad ESP CAMERA_FB_IN_DRAM
+#define FRAME_SIZE FRAMESIZE_XGA // for the bad ESP use  FRAMESIZE_VGA , for he good use FRAMESIZE_XGA
+#define FB_LOCATION  CAMERA_FB_IN_PSRAM //for good ESP CAMERA_FB_IN_PSRAM; for bad ESP CAMERA_FB_IN_DRAM
 
 // experiment variables
 // inline constexpr char RESULT_ENDPOINT[] = "/api/v1/exp_data"; // "/api/v1/frames";

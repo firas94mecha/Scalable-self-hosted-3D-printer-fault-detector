@@ -15,7 +15,7 @@
 
 Use a complete, trusted repository checkout at a stable absolute path, including the ROS interfaces, nodes, local `best.pt` model and frontend assets. The installer does not download a replacement model. The supplied weights must be available locally; provenance, redistribution permission and project-level licensing must be verified before public release. A successful inference test is not a license verification. You need administrative privileges for missing OS packages, but run the installer itself as the intended non-root application owner. Do not move an installed workspace and expect its generated executables or virtual environment to remain valid.
 
-The tested CPU installation used an isolated workspace and private home on an existing Ubuntu 24.04 system. The first-run, backend lifecycle and simulated headless tests passed in that environment. Firmware compilation, flashing and provisioning were tested separately on the workstation. A fresh OS without desktop packages, combined fresh-server/device installation, GPU support and actual last-session logout behavior remain pending final validation. No broader board, OS or printer compatibility is claimed.
+The tested CPU installation used an isolated workspace and private home on an existing Ubuntu 24.04 system. The first-run, backend lifecycle and simulated headless tests passed in that environment. Firmware compilation, flashing and provisioning were tested separately on the workstation. The final isolated checkout installation and workstation two-client validation were reported successful. Optional NVIDIA CUDA deployment was manually validated on the workstation (see section 8). A pristine OS without desktop packages, a combined pristine-server/device installation, actual last-session logout and SSH tunnel access remain unverified. No broader board, OS or printer compatibility is claimed.
 
 ## 2. Install
 
@@ -129,3 +129,83 @@ See the [diagnostic guide and operational limitations](troubleshooting/README.md
 - Do not share credentials, private configuration, full request URLs containing tokens or sensitive network information in logs.
 
 To remove desktop integration after stopping monitoring safely, run `./software/server_ros/launcher/uninstall_launcher.sh`. This is not a full data removal or OS package uninstaller. Retain the private configuration until you intentionally decide how to archive or remove it.
+
+## 8. Optional NVIDIA CUDA deployment (manual)
+
+The standard installer remains CPU-only. This optional deployment was tested with Ubuntu 24.04, ROS Jazzy, Python 3.12, RTX 2060, NVIDIA driver 595.112.07, PyTorch 2.14.0+cu130 and Torchvision 0.29.0+cu130. Other hardware, drivers and wheel versions are not validated here. The CUDA wheels supply their runtime; the tested configuration did not require a separate CUDA Toolkit installation. The existing CPU installation and system prerequisites must be functional first. Do not convert a working CPU virtual environment in place.
+
+Stop monitoring safely and stop the backend and Web UI. Commit intended source changes or choose an appropriate committed revision before creating a separate checkout. From the CPU repository root in a clean Bash terminal:
+
+```bash
+git status --short --ignore-submodules=all
+nvidia-smi
+git worktree add --detach "$HOME/fault-detector-gpu-test" HEAD
+cd "$HOME/fault-detector-gpu-test/software/server_ros"
+/usr/bin/python3 -m venv --system-site-packages .venv
+source .venv/bin/activate
+unset PYTHONPATH PYTHONHOME PYTHONUSERBASE
+export PYTHONNOUSERSITE=1
+mkdir -p ../../wheels
+python -m pip --isolated download --no-deps --only-binary=:all: \
+    --index-url https://download.pytorch.org/whl/cu130 \
+    --dest ../../wheels 'torch==2.14.0+cu130' 'torchvision==0.29.0+cu130'
+python -m pip --isolated install --only-binary=:all: \
+    --index-url https://pypi.org/simple -r requirements.txt ../../wheels/*.whl
+python -m pip check
+```
+
+Run the steps sequentially and stop on failure. The detached worktree must contain the local model and frontend assets. Keep dependency wheels and generated files out of commits. Use a fresh directory; do not overwrite an existing workspace. The CPU installer is not a CUDA installer and must not be used to repair this environment.
+
+Verify real CUDA computation, not just device discovery:
+
+```bash
+python - <<'PY'
+import torch
+import torchvision
+assert torch.cuda.is_available()
+print(torch.__version__, torchvision.__version__, torch.version.cuda)
+print(torch.cuda.get_device_name(0), torch.cuda.get_device_capability(0))
+a = torch.rand((1024, 1024), device='cuda')
+b = a @ a
+boxes = torch.tensor([[0., 0., 10., 10.]], device='cuda')
+scores = torch.tensor([0.9], device='cuda')
+print(torchvision.ops.nms(boxes, scores, 0.5))
+torch.cuda.synchronize()
+print(b.device, 'CUDA computation passed')
+PY
+```
+
+In a fresh terminal, build the separate ROS workspace using its own interpreter:
+
+```bash
+cd "$HOME/fault-detector-gpu-test/software/server_ros"
+source /opt/ros/jazzy/setup.bash
+source .venv/bin/activate
+export PYTHONNOUSERSITE=1
+python3 -m colcon build --symlink-install \
+    --cmake-args "-DPython3_EXECUTABLE=$(which python3)"
+source install/setup.bash
+ros2 pkg prefix fault_detector_interfaces
+ros2 pkg prefix fault_detector_nodes
+head -n 1 "$(ros2 pkg prefix fault_detector_nodes)/lib/fault_detector_nodes/vision_detector"
+```
+
+Confirm both prefixes and the executable interpreter refer to the GPU worktree. The separate worktree shares the original user's private configuration and monitoring service name. It is not a second independent running backend. Do not run CPU and GPU backends concurrently, and do not reprovision existing devices just to change inference environments. Keep a private configuration backup before switching.
+
+Ensure the original backend is stopped and the original Web UI has released port 5000. In a fresh terminal:
+
+```bash
+cd "$HOME/fault-detector-gpu-test"
+source software/server_ros/launcher/load_environment.sh
+python3 -c 'import torch; assert torch.cuda.is_available(); print(torch.__version__)'
+bash software/server_ros/launcher/start_web_ui.sh
+```
+
+Start the backend and explicitly start the monitoring sessions in Dashboard. Production inference uses the model library's device selection; CUDA availability alone does not establish GPU use. Match the vision process PIDs to CUDA allocations:
+
+```bash
+pgrep -af '/lib/fault_detector_nodes/vision_detector'
+nvidia-smi --query-compute-apps=pid,process_name,used_gpu_memory --format=csv
+```
+
+Check live frames and fault detection with supervised tests. Stop the GPU backend and Web UI before returning to the original CPU checkout. In a fresh terminal there, load its environment, confirm `torch.version.cuda is None`, then start its Web UI and backend normally. Do not delete the working CPU environment. See the [performance report](benchmarks/m13-performance.md) for measured trade-offs and limitations.

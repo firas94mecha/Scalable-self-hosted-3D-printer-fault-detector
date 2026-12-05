@@ -70,6 +70,30 @@ See the [device authentication guide](../esp32_cam_provisioning_and_authenticati
 
 Connectivity loss can leave a monitoring session active while its inputs are stale. A fresh heartbeat and fresh camera/filament data must be checked after recovery. Reboot establishes a new pulse-counter baseline; it does not automatically clear latched faults or disarm an already armed session. Never use a stale image or unavailable telemetry as evidence that the print is healthy.
 
+### VPN interference with the ESP32 local network
+
+A VPN may route replies to an ESP32 through a tunnel instead of the local network. Inspect the actual ESP32 address, route and policy rules first:
+
+```bash
+ip -4 rule show
+ip -4 route show table main
+ip -4 route get 10.42.0.2
+```
+
+The address above is an example; substitute the actual ESP32 IP. Prefer the VPN application's own trusted-LAN or split-tunnel option where available. For the tested dedicated hotspot subnet `10.42.0.0/24`, the original optional workaround was:
+
+```bash
+sudo ip -4 rule add priority 8999 to 10.42.0.0/24 lookup main
+```
+
+This selects the main IPv4 routing table for destinations in that subnet, provided the main table has the correct local route and earlier policy rules or VPN firewall restrictions do not override it. Adapt the subnet and priority to your own configuration, avoid duplicate/conflicting rules, and verify the route and authenticated device connectivity afterward. This is a runtime routing rule, not a persistent installer change. Remove only the rule you added if no longer needed:
+
+```bash
+sudo ip -4 rule del priority 8999 to 10.42.0.0/24 lookup main
+```
+
+The installer intentionally does not alter routing or disable VPN protection.
+
 ## 5. Printer connection and control
 
 If Marlin is unavailable, inspect the printer locally, verify the USB adapter identity and check for other programs using that serial port. A generic adapter identifier may not uniquely identify physical hardware. Keep the port reservation checks in place. The controller retries connection at five-second intervals; a connection handshake can take additional time. Check Dashboard for restored control availability before relying on it.
@@ -92,6 +116,10 @@ Use the [administrator security guide](../../administrator-security.md) for priv
 
 A useful issue report includes the affected revision, Ubuntu/ROS/Python versions, firmware profile if relevant, symptom, steps to reproduce, expected and actual behavior, readiness diagnostics and selected redacted log lines. Remove bot tokens, Wi-Fi passwords, device tokens and hashes, administrator hashes, setup tokens, signing keys, cookies, CSRF tokens, private network details and identifying paths. Do not attach private configuration, environment files, runtime snapshots, full logs or camera images without reviewing their contents. Never put real credentials in a test fixture.
 
+### Optional CUDA diagnostics
+
+If CUDA is unavailable, check `nvidia-smi`, the selected virtual environment, `torch.version.cuda`, `torch.cuda.is_available()` and `python3 -m pip check`. Verify actual computation and the running vision process allocations using the [manual CUDA deployment guide](../installation.md#8-optional-nvidia-cuda-deployment-manual). Stop the backend before switching environments. Do not install CUDA wheels into the validated CPU environment or run the CPU installer on the GPU checkout. One-second GPU sampling may miss brief inference bursts, and idle model allocations can remain resident until backend shutdown.
+
 ## 8. Operational limitations and deferred validation
 
 These boundaries describe the current implementation, not a safety certification:
@@ -109,4 +137,4 @@ These boundaries describe the current implementation, not a safety certification
 | Dependencies | HTTP lifecycle supervision depends on the pinned Waitress implementation; repeat lifecycle tests before changing that dependency. |
 | Deployment | No automatic monitoring startup after reboot. Last-session logout behavior depends on host user-manager policy. |
 
-The CPU installer and application startup have been tested in an isolated workspace on an existing Ubuntu installation, and physical firmware and reliability tests have been reported on a workstation. Pristine Ubuntu/ROS Base installation, combined fresh-server/device validation, actual headless last-session logout, SSH access, GPU support, actual internet-interruption recovery and extended resource measurements still require final validation. Do not describe those as verified until test evidence exists. The final repository security, model redistribution and licensing review is a separate release gate.
+The CPU installer and application startup have been tested on existing Ubuntu installations. The operator reported workstation physical two-client and internet-interruption recovery tests successful; CPU and optional CUDA resource measurements are summarized in the [performance report](../benchmarks/m13-performance.md). Pristine Ubuntu/ROS Base installation, combined pristine-server/device validation, actual headless last-session logout and SSH access remain unverified. Maximum client capacity and extended GPU endurance are not established. The final repository security, model redistribution and licensing review is a separate release gate.

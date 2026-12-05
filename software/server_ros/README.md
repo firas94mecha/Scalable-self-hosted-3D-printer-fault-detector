@@ -49,6 +49,15 @@ an automatic dependency upgrade mechanism.
 See the [installation guide](../../docs/installation.md) for supported setup and
 [system architecture](../../docs/m13-architecture.md) for current behavior.
 
+## Inference deployment and performance
+
+CPU is the standard dependency profile. Optional NVIDIA CUDA was manually
+validated in a separate worktree with its own virtual environment and ROS build.
+See the [manual CUDA procedure](../../docs/installation.md#8-optional-nvidia-cuda-deployment-manual)
+and [M13 performance report](../../docs/benchmarks/m13-performance.md).
+Both deployments share the user configuration and managed service name; run
+only one backend at a time. The installer does not convert inference profiles.
+
 ## Historical ROS design notes
 
 The remaining message, topic and QoS notes record earlier development designs.
