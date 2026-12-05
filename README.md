@@ -27,7 +27,7 @@ If the ROS APT source needs to be configured, explicitly opt in with `./install.
 1. Open **3D Printer Fault Detector** from the desktop application menu, or follow the headless launch instructions.
 2. Complete administrator setup and open Configuration → **Run Quick Wizard**.
 3. Flash an AI Thinker ESP32-CAM with the pinned firmware build, then register and provision it through the wizard.
-4. Verify connectivity, optionally associate a printer, configure notifications and finish setup.
+4. Disconnect the programming adapter, power the ESP32 normally, optionally associate a printer, configure notifications and finish setup with authenticated connectivity verification.
 5. On Dashboard, explicitly start monitoring for the desired device.
 
 ## Documentation

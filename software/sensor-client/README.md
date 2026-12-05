@@ -68,7 +68,7 @@ Reset into normal boot mode if needed. If serial output is unreadable or command
 
 ## Provisioning (separate from flashing)
 
-Register the device in the server Web UI and use the Quick Setup Wizard or USB provisioning controls to configure Wi-Fi, receiver address, device ID and per-device authentication token. Save the settings and restart the ESP32-CAM. The same firmware is used by every detector. Close Arduino Serial Monitor before opening the serial port through the Web UI.
+Register the device in the server Web UI and use the Quick Setup Wizard or USB provisioning controls to configure Wi-Fi, receiver address, device ID and per-device authentication token. Save the settings, power down the ESP32-CAM, disconnect its programming adapter, and restart on its normal power supply. Arduino IDE is not required for wireless operation. The same firmware is used by every detector. Close Arduino Serial Monitor before opening the serial port through the Web UI.
 
 See the [provisioning and authentication guide](../../docs/esp32_cam_provisioning_and_authentication.md) for credential handling, manual serial commands and recovery. Use only a trusted isolated LAN: the device HTTP transport is not encrypted. Never commit or share Wi-Fi passwords or device tokens.
 

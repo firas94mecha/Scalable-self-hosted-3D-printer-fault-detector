@@ -25,11 +25,10 @@ Open Configuration → **Run Quick Wizard**, or the Dashboard's first-device set
 | Step | Action |
 | --- | --- |
 | 1 — Register new device | Choose a unique device ID (1–64 ASCII letters, numbers, underscores or hyphens). The internal monitor is created automatically. |
-| 2 — Provision ESP32-CAM | Use the embedded USB interface to identify firmware, configure Wi-Fi and the server address, save the settings and generated credential, then reset the ESP32. |
-| 3 — Connectivity | **Verify connection** starts/applies the backend if necessary and checks a fresh authenticated heartbeat (at least 21 seconds). **Continue** stops the backend and verifies shutdown before advancing. Skipping this initial verification requires explicit confirmation. |
-| 4 — Printer | Optionally register a printer above the association form, or associate an existing unused printer. Select No printer for monitoring-only operation. Marlin USB discovery and optional firmware verification are available here. |
-| 5 — Notifications | Choose PC, ESP32 buzzer and/or Telegram. Save and test global Telegram credentials if required. |
-| 6 — Review and finish | **Finish** applies saved settings, starts the backend if needed, waits for readiness, and verifies a fresh authenticated heartbeat before opening Dashboard. Retry if any required operation fails. |
+| 2 — Provision ESP32-CAM | Use the embedded USB interface to identify firmware, configure Wi-Fi and the server address, save the settings and generated credential, then power down, disconnect the programming adapter and power the ESP32 normally. Continue verifies backend shutdown before printer configuration. |
+| 3 — Printer | Optionally register a printer above the association form, or associate an existing unused printer. Select No printer for monitoring-only operation. Marlin USB discovery and optional firmware verification are available here. |
+| 4 — Notifications | Choose PC, ESP32 buzzer and/or Telegram. Save and test global Telegram credentials if required. |
+| 5 — Review and finish | **Finish** applies saved settings, starts the backend if needed, waits for readiness, and verifies a fresh authenticated heartbeat before opening Dashboard. Retry if any required operation fails. |
 
 Detection and alarm settings use the [defaults described below](#advanced-detection-settings); edit them later on the device card in Configuration. Each completed save is durable. If setup is interrupted, the registered device remains available through Configuration; do not register it twice. Finish never starts monitoring or issues a printer pause/resume/cancel command. Start or restart can interrupt other sessions; read and explicitly approve the warning only when it is safe.
 
@@ -41,7 +40,7 @@ Detection and alarm settings use the [defaults described below](#advanced-detect
 4. Click **Refresh USB adapters**. Choose the physically verified ESP32 adapter and confirm its identity. Click **Check firmware and read status**.
 5. Set the Wi-Fi SSID/password and the server's reachable LAN IPv4 address or hostname. Obtain local addresses with `ip -4 -br addr`. The default receiver port is **8080**; use the configured port if different. Port 5000 is the local management UI, not the ESP32 receiver. Do not enter `localhost`, `127.0.0.1` or `0.0.0.0` as the ESP32's destination.
 6. Save the ESP32 settings; the server generates and saves the device credential automatically. Explicitly approve any device identity replacement or credential rotation. The firmware persists settings in NVS.
-7. Physically reset the ESP32. Disconnect the programming adapter if it conflicts with a configured printer path; power the ESP32 separately. In Quick Wizard, verify the authenticated connection in Step 3. For standalone reprovisioning, start/apply the backend on Dashboard if necessary and check that the device reports Connected. The provisioning form itself has no separate connectivity section.
+7. Power down the ESP32, disconnect its USB programming adapter, then power it from its normal supply. Some adapters can interfere with standalone operation when no serial monitor is open. In Quick Wizard, verify the authenticated connection at Finish (Step 5). For standalone reprovisioning, start/apply the backend on Dashboard if necessary and check that the device reports Connected. The provisioning form itself has no separate connectivity section.
 
 ### Reserved USB adapters
 
@@ -110,7 +109,7 @@ Device removal requires verified stopped monitoring and revokes its credential. 
 
 ### Marlin printer serial port
 
-In Configuration's Printer management or Quick Wizard Step 4, select Marlin. Use **Refresh USB ports** to list physical adapters grouped by device, with preferred stable paths and alternative aliases. Confirm that the adapter belongs to the intended printer before selecting it. The selector flags saved/applied reservations and blocks selection of another printer's reserved adapter. A manually entered path remains possible for disconnected equipment; it is not proof of identity.
+In Configuration's Printer management or Quick Wizard Step 3, select Marlin. Use **Refresh USB ports** to list physical adapters grouped by device, with preferred stable paths and alternative aliases. Confirm that the adapter belongs to the intended printer before selecting it. The selector flags saved/applied reservations and blocks selection of another printer's reserved adapter. A manually entered path remains possible for disconnected equipment; it is not proof of identity.
 
 With the monitoring backend verified stopped and the printer idle, use **Detect printer port**: disconnect its USB cable, record the disconnected adapter list, reconnect the cable and find the reconnected printer. Exactly one newly detected adapter can be selected; ambiguous changes require retry. Discovery only enumerates devices, never opens a serial port.
 
@@ -132,7 +131,7 @@ Enable the desired alarm channels per device, save and apply the settings. A new
 | --- | --- |
 | Desktop (PC) | A functioning Linux desktop notification service on the server. Use **Send desktop test notification**; see [desktop notifications](desktop-notifications.md). |
 | ESP32 buzzer | Configured buzzer hardware, a reachable device and applied buzzer setting. The physical acknowledgment button acknowledges its alarm; it does not repair or reset a fault. |
-| Telegram | Reachable Telegram Bot API, valid global bot token and chat ID, and Telegram enabled for the monitor. Save and test credentials in Configuration or Step 5 of the wizard. Telegram Desktop need not be running. |
+| Telegram | Reachable Telegram Bot API, valid global bot token and chat ID, and Telegram enabled for the monitor. Save and test credentials in Configuration or Step 4 of the wizard. Telegram Desktop need not be running. |
 
 A successful notification test does not prove that the entire fault detection pipeline or physical printer control works. Global Telegram credentials are shared, while each monitor's enable/disable setting and alarm state are independent. Never include tokens in screenshots, diagnostic logs or issue comments. Network failures can prevent delivery; polling retries after a five-second interruptible delay, but failed outgoing notifications are not guaranteed to be resent. Do not rely on any single alarm channel as proof of protection.
 
@@ -209,7 +208,7 @@ See the [diagnostic guide and operational limitations](troubleshooting/README.md
 | System FAILED or UNAVAILABLE | Inspect Dashboard diagnostics and the user-unit journal. An existing backend owned by another configuration must be stopped safely before switching environments. |
 | Missing readiness services after `git pull` | Rebuild the ROS workspace; restart the Web UI to load the updated environment. Do not infer a missing package from an assumed `site-packages` layout under symlink installation. |
 | Printer status briefly not responding during fault pause | Check the physical printer. The controller may be waiting for pause confirmation; the UI cannot confirm protection during a timeout. A reported Paused state with restricted control is not a USB disconnect. See architecture known boundaries. |
-| No authenticated heartbeat | Check actual receiver port, LAN reachability, Wi-Fi, device ID, applied configuration and current token. Reset the ESP32 after saving. |
+| No authenticated heartbeat | Check actual receiver port, LAN reachability, Wi-Fi, device ID, applied configuration and current token. Power down, disconnect the programming adapter and power the ESP32 normally after saving. |
 | Telegram polling ConnectionError | Check network/API access separately from the desktop app and verify configured credentials. |
 
 Useful local diagnostics:
