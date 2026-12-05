@@ -46,6 +46,7 @@ def load_subjects():
             return Mock()
         create_subscription = create_client = create_timer = create_service
     module('rclpy'); module('rclpy.node', Node=Node)
+    module('rclpy.executors', ExternalShutdownException=type('ExternalShutdownException', (Exception,), {}))
     module('rclpy.qos', **{x: Mock() for x in ('QoSProfile','ReliabilityPolicy','DurabilityPolicy','HistoryPolicy')})
     module('std_srvs'); module('std_srvs.srv', Trigger=Trigger, SetBool=object)
     module('fault_detector_interfaces')
@@ -54,7 +55,6 @@ def load_subjects():
     module('fault_detector_nodes', __path__=[])
     mgmt = module('fault_detector_nodes.management', __path__=[])
     module('fault_detector_nodes.receiver', HTTPReceiver=object)
-    module('waitress', serve=Mock())
     class SerialException(OSError): pass
     class SerialTimeoutException(SerialException): pass
     serial = module('serial', Serial=Mock(side_effect=SerialException('USB absent')),
@@ -67,6 +67,7 @@ def load_subjects():
         mgmt.MarlinController = marlin.MarlinController
         mgmt.DeviceCredentialManager = object
         controller = load('fault_detector_nodes.printer_controller', ROOT/'printer_controller.py')
+        load('fault_detector_nodes.http_server_lifecycle', ROOT/'http_server_lifecycle.py')
         receiver = load('fault_detector_nodes.http_receiver', ROOT/'http_receiver.py')
     return backend, marlin, controller, receiver, serial
 
@@ -193,6 +194,7 @@ class ReceiverTests(unittest.TestCase):
         self.node.printer_ready_clients = {'monitor01': self.client}
         self.node._printer_ready_at = {}
         self.node._printer_ready_pending = {}
+        self.node._end_reset_pending = {}
         self.node.receiver = Mock()
         self.node.get_logger = Mock()
 

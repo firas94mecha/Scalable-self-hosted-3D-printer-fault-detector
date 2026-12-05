@@ -48,7 +48,7 @@ def bootstrap(root):
     if config.exists() or config.is_symlink():
         check_private(config)
     else:
-        if any((root/name).exists() or (root/name).is_symlink() for name in ('admin.json','web_security.json','device_credentials.json')):
+        if any((root/name).exists() or (root/name).is_symlink() for name in ('admin.json','web_security.json','device_credentials.json','secrets.yaml','.ros-runtime')):
             raise RuntimeError('Existing installation state without web.env/config.yaml. Restore its environment manually; refusing to create replacement config.')
         create_file(config,DEFAULT_CONFIG)
     values={'FAULT_DETECTOR_CONFIG_FILE':config,'FAULT_DETECTOR_SECRETS_FILE':root/'secrets.yaml','FAULT_DETECTOR_DEVICE_CREDENTIALS_FILE':root/'device_credentials.json'}

@@ -18,6 +18,8 @@ import requests
 
 
 class TelegramAlarm:
+    POLL_RETRY_SECONDS = 5
+
     def __init__(self, acknowledgment_callback=None, reset_fault_callback=None, token=None, chat_id=None):
         self.token = token
         self.chat_id = str(chat_id) if chat_id is not None else ""
@@ -296,11 +298,15 @@ class TelegramAlarm:
                 self.logger.warning(
                     "Telegram polling failed: %s (HTTP %s)",
                     type(exc).__name__,
-                    status_code
-    )
-            except Exception:
-                self.logger.exception("Unexpected Telegram polling failure")
-                self._stop_event.wait(5)
+                    status_code,
+                )
+                self._stop_event.wait(self.POLL_RETRY_SECONDS)
+            except Exception as exc:
+                # Exception messages and tracebacks may include the bot URL.
+                self.logger.warning(
+                    "Unexpected Telegram polling failure: %s", type(exc).__name__
+                )
+                self._stop_event.wait(self.POLL_RETRY_SECONDS)
 
     def close(self):
         """Signal both background workers to stop (they are daemon threads)."""

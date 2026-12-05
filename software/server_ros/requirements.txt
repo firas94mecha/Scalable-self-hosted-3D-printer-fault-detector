@@ -1,0 +1,20 @@
+# M13 Stage 2.1 candidate: Ubuntu 24.04 / Python 3.12.
+# Direct and selected compatibility dependencies; not a full lockfile.
+# Install the appropriate torch/torchvision wheels in the same transaction.
+Flask==3.0.3
+waitress==3.0.2
+PyYAML==6.0.1
+pyserial==3.5
+requests==2.31.0
+numpy==1.26.4
+opencv-python==4.11.0.86
+scipy==1.11.4
+Pillow==10.2.0
+ultralytics==8.4.116
+torch==2.14.0
+torchvision==0.29.0
+# Torch's requirements must not be shadowed by the older Ubuntu versions.
+setuptools==79.0.1
+sympy==1.14.0
+# Compatibility for inherited Ubuntu PyNaCl metadata in system-site-packages.
+cffi==1.17.1

@@ -88,7 +88,7 @@ class FrontendTests(unittest.TestCase):
 
     def test_quick_wizard_shares_provisioning(self):
         wizard, maintenance = Page('wizard'), Page('provisioning')
-        self.assertEqual(re.findall(r'data-step="(\d+)"',wizard.text), list('123456'))
+        self.assertEqual(re.findall(r'data-step="(\d+)"',wizard.text), list('12345'))
         self.assertNotIn('wizard-existing',wizard.ids)
         self.assertNotIn('wizard-select',wizard.ids)
         self.assertNotIn('wizard-detection',wizard.ids)
@@ -119,7 +119,9 @@ class FrontendTests(unittest.TestCase):
             self.assertIn('unplug it before starting ROS',page.text)
             self.assertIn('rotate-credential',page.ids)
         wizard=Page('wizard')
-        self.assertIn('wizard-verify3',wizard.ids)
+        self.assertNotIn('wizard-verify3',wizard.ids)
+        self.assertNotIn('wizard-next3',wizard.ids)
+        self.assertIn('Step 1 of 5',wizard.text)
         self.assertIn('wizard-finish',wizard.ids)
     def test_device_first_labels_and_generation(self):
         config = (ROOT/'static/js/configuration-v6.js').read_text(); dash = (ROOT/'static/js/dashboard.js').read_text()

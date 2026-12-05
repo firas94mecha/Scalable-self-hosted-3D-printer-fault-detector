@@ -33,6 +33,10 @@ class TestReceiverAuthentication(unittest.TestCase):
             credential_manager=self.manager
         )
 
+        # Frame authentication tests need active sessions under the current
+        # receiver contract; valid credentials alone do not start monitoring.
+        self.receiver.set_monitoring_state("monitor01", True)
+        self.receiver.set_monitoring_state("monitor02", True)
         self.client = self.receiver.app.test_client()
 
     def make_headers(self, device_id="printer-client-01", token=None):
@@ -41,7 +45,7 @@ class TestReceiverAuthentication(unittest.TestCase):
 
         return {
             "X-Device-ID": device_id,
-            "Authorization": f"Bearer {token}",
+            "X-Authorization": f"Bearer {token}",
             "X-Boot-ID": "testboot",
             "X-Frame-ID": "1",
             "X-Capture-Uptime-Ms": "1000",
@@ -100,11 +104,20 @@ class TestReceiverAuthentication(unittest.TestCase):
 
     def test_missing_authorization(self):
         headers = self.make_headers()
-        del headers["Authorization"]
+        del headers["X-Authorization"]
 
         response = self.send_frame(headers)
 
         self.assert_rejected(response, 401)
+
+    def test_legacy_authorization_header_is_rejected(self):
+        headers = self.make_headers()
+        headers["Authorization"] = headers.pop("X-Authorization")
+        self.assert_rejected(self.send_frame(headers), 401)
+
+    def test_valid_token_cannot_start_monitoring(self):
+        self.receiver.set_monitoring_state("monitor01", False)
+        self.assert_rejected(self.send_frame(self.make_headers()), 409)
 
     # --------------------------------------------------
     # TEST 3 — Incorrect token
@@ -123,7 +136,7 @@ class TestReceiverAuthentication(unittest.TestCase):
 
     def test_wrong_scheme(self):
         headers = self.make_headers()
-        headers["Authorization"] = f"Basic {self.token1}"
+        headers["X-Authorization"] = f"Basic {self.token1}"
 
         response = self.send_frame(headers)
 

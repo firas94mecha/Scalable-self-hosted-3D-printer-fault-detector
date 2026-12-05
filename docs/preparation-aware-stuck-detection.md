@@ -8,18 +8,7 @@ Print-head movement does not necessarily mean that filament extrusion is expecte
 
 - Use ESP32 firmware that sends `X-Filament-Pulse-Count` in addition to the existing pulse-age and boot-ID headers.
 - Update the server and rebuild both ROS packages (`fault_detector_interfaces` and `fault_detector_nodes`) because the filament messages and monitoring-status service have changed.
-- Stop the monitoring backend and Web UI before rebuilding. Use the existing project virtual environment and launcher environment.
-
-From the repository root, after updating the source:
-
-```bash
-source software/server_ros/launcher/load_environment.sh
-cd software/server_ros
-python3 -m colcon build --symlink-install \
-    --packages-select fault_detector_interfaces fault_detector_nodes \
-    --cmake-args -DPython3_EXECUTABLE="$(which python3)"
-source install/setup.bash
-```
+- Stop the monitoring backend and Web UI safely before updating. For normal installations, follow the [installation and update guide](installation.md); rerunning the installer builds both packages in the project environment and preserves private configuration. Do not mix the former manual dependency recipes with the new installer.
 
 Flash the updated firmware to each detector device. Older firmware can still send frames and participate in other fault detection, but its stuck protection is unavailable. The absence of the pulse counter is not treated as a zero count. No manual YAML migration is necessary for existing schema-version-2 configurations.
 

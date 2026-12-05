@@ -6,6 +6,10 @@ WORKSPACE_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)" || {
     return 1
 }
 
+# Clear inherited Python overlays; private web.env can supply intentional overrides.
+unset PYTHONPATH PYTHONHOME PYTHONUSERBASE
+unset AMENT_PREFIX_PATH COLCON_PREFIX_PATH COLCON_CURRENT_PREFIX CMAKE_PREFIX_PATH
+export PYTHONNOUSERSITE=1
 source /opt/ros/jazzy/setup.bash || {
     echo "Error: Unable to source ros jazzy environment." >&2
     return 1
@@ -16,16 +20,14 @@ source "$WORKSPACE_DIR/.venv/bin/activate" || {
     return 1
 }
 
-export PYTHONPATH="/usr/lib/python3/dist-packages${PYTHONPATH:+:$PYTHONPATH}"
-
-source "$WORKSPACE_DIR/install/setup.bash" || {
+source "$WORKSPACE_DIR/install/local_setup.bash" || {
     echo "Error: Unable to source built ros environment." >&2
     return 1
 }
 
 ENV_FILE="$HOME/.config/fault-detector/web.env"
 
-if [[ ! -f "$ENV_FILE" ]]; then
+if [[ ! -f "$ENV_FILE" || -L "$ENV_FILE" ]]; then
     echo "Error: Environment file not found." >&2
     return 1
 fi

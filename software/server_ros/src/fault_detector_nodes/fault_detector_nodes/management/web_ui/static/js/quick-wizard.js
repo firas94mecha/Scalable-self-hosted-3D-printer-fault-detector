@@ -1,7 +1,7 @@
 (() => {
   'use strict';
   const $ = id => document.getElementById(id);
-  const titles = ['Register device','Provision ESP32-CAM','Verify connectivity','Associate printer','Configure notifications','Review and finish'];
+  const titles = ['Register device','Provision ESP32-CAM','Associate printer','Configure notifications','Review and finish'];
   let step = 1, device = '', config = null, busy = false, credential = null;
   let verification = null, telegram = false, runtime = null, lifecycle = null, system = null;
   const provision = window.FDESP32Provisioning;
@@ -59,9 +59,6 @@
   const stopped = s => s.state === 'stopped' && s.unit_active === false && Array.isArray(s.active_sessions) && s.active_sessions.length === 0;
   const applied = () => ready(system) && lifecycle.state === 'applied' && runtime.config && Object.hasOwn(runtime.config.devices,device) && Boolean(runtime.generation) && runtime.generation === system.generation;
   const checked = () => applied() && verification?.ok && verification.device === device && verification.generation === runtime.generation;
-  function renderVerification() {
-    $('wizard-connect-status').textContent = (applied() ? 'Device is loaded in the ready backend.' : 'Device is not yet applied to a ready backend.') + ' ' + (checked() ? 'Fresh authenticated heartbeat verified.' : 'Fresh authenticated heartbeat not verified for the current backend.');
-  }
   function renderSummary() {
     const m=config.monitors[monitorId()], values=[['Device',device],['Credential',hasCredential()?'Active server credential':'Missing or revoked — provision device'],['Printer',m.printer_id ? `${m.printer_id} (${config.printers[m.printer_id].backend})` : 'Monitor only'],['Detection','Existing default or saved detection settings; edit later in Configuration.'],['Notifications',Object.keys(m.alarms).filter(k=>m.alarms[k]).map(k=>({pc:'Desktop notifications',buzzer:'ESP32 buzzer',telegram:'Telegram'}[k]||k)).join(', ')||'None'],['Configuration',lifecycle?.message||'Not verified'],['Connectivity',checked()?'Fresh authenticated heartbeat verified.':'Fresh heartbeat verification required at Finish']];
     const dl=$('wizard-summary');dl.replaceChildren();for(const [key,value] of values){const dt=document.createElement('dt'),dd=document.createElement('dd');dt.textContent=key;dd.textContent=value;dl.append(dt,dd);}
@@ -75,7 +72,7 @@
   }
   function showStep(next) {
     step=next;
-    $('wizard-step-title').textContent=`Step ${step} of 6 — ${titles[step-1]}`;
+    $('wizard-step-title').textContent=`Step ${step} of 5 — ${titles[step-1]}`;
     $('wizard-progress').value=step;
     $('wizard-device-title').textContent=device?`Device: ${device}`:'No device registered';
     for (const el of document.querySelectorAll('[data-step]')) el.hidden=Number(el.dataset.step)!==step;
@@ -86,10 +83,9 @@
   async function go(next) {
     await loadConfig();
     if (!device) throw new Error('Register a new device first.');
-    if (next === 3) { await runtimeStatus(); renderVerification(); }
-    if (next === 4) fillPrinter();
-    if (next === 5) { const a=config.monitors[monitorId()].alarms; for(const k of ['pc','buzzer','telegram']) $('wizard-'+k).checked=a[k]; await getTelegram(); }
-    if (next === 6) { await getCredential(); await getTelegram(); await runtimeStatus(); renderSummary(); }
+    if (next === 3) { await ensureStopped(); fillPrinter(); }
+    if (next === 4) { const a=config.monitors[monitorId()].alarms; for(const k of ['pc','buzzer','telegram']) $('wizard-'+k).checked=a[k]; await getTelegram(); }
+    if (next === 5) { await getCredential(); await getTelegram(); await runtimeStatus(); renderSummary(); }
     if (next === 2) { verification=null; showStep(2); message(''); $('wizard-retry-provision').hidden=await provision.mount(device);if(!$('wizard-retry-provision').hidden)message('Cannot load provisioning. Retry loading the device, or exit to Configuration.','error'); return; }
     provision.clearPassword();
     showStep(next); message('');
@@ -161,10 +157,9 @@
     const result=await api(devicePath()+'/provisioning/verify','POST',{});
     await runtimeStatus();
     if(!applied()||runtime.generation!==generation) throw new Error('Backend or saved configuration changed during verification. Retry.');
-    if(result.verified!==true) throw new Error(result.message||'No fresh authenticated heartbeat. Check Wi-Fi, device power and credentials.');
+    if(result.verified!==true) throw new Error((result.message||'No fresh authenticated heartbeat. Check Wi-Fi, device power and credentials.')+' Power down the ESP32, disconnect its programming adapter, and power it normally before retrying.');
     verification={device,generation,ok:true};
     message(result.message||'Fresh authenticated ESP32 heartbeat received.','success');
-    if(step===3) renderVerification();
   }
   async function ensureStopped() {
     await runtimeStatus(); await settle();
@@ -184,11 +179,6 @@
   });});
   $('wizard-retry-provision').addEventListener('click',()=>action(async()=>{if(await provision.mount(device))$('wizard-retry-provision').hidden=true;else message('Cannot load provisioning. Retry or exit to Configuration.','error');}));
   $('wizard-provision-next').addEventListener('click',()=>action(async()=>{await getCredential();if(!hasCredential()&&!confirm('No active credential is configured. Continue with provisioning pending? Finish will require a verified connection.'))return;await go(3);}));
-  $('wizard-verify3').addEventListener('click',()=>action(async()=>{try{await verify();}finally{if(runtime&&lifecycle&&system)renderVerification();}}));
-  $('wizard-next3').addEventListener('click',()=>action(async()=>{
-    await runtimeStatus();await getCredential();if((!hasCredential()||!checked())&&!confirm('Connectivity is not verified for the current backend. Continue with verification pending? Finish will still require a fresh heartbeat.'))return;
-    await ensureStopped();await go(4);
-  }));
   function backendMode(){const marlin=$('wizard-backend').value==='marlin';$('wizard-marlin').hidden=!marlin;$('wizard-marlin').disabled=!marlin;}
   $('wizard-backend').addEventListener('change',backendMode);backendMode();
   $('wizard-printer-form').addEventListener('submit',e=>{e.preventDefault();action(async()=>{
@@ -200,7 +190,7 @@
     const selected=$('wizard-printer').value||null;
     await loadConfig();const old=config.monitors[monitorId()].printer_id;
     if(old!==selected&&old&&!confirm(`Change the saved printer association for ${device}?`))return;
-    await api(monitorPath('printer'),'PATCH',{printer_id:selected});await go(5);
+    await api(monitorPath('printer'),'PATCH',{printer_id:selected});await go(4);
   });});
   const clearTelegram=()=>{$('wizard-bot').value='';$('wizard-chat').value='';};
   function discardTelegramDraft(){if(($('wizard-bot').value||$('wizard-chat').value)&&!confirm('Unsaved Telegram credentials will be discarded. Continue?'))return false;clearTelegram();return true;}
@@ -211,10 +201,10 @@
     if(!discardTelegramDraft())return;
     const alarms=Object.fromEntries(['pc','buzzer','telegram'].map(k=>[k,$('wizard-'+k).checked]));
     if(alarms.telegram){await getTelegram();if(!telegram)throw new Error('Configure Telegram credentials or deselect Telegram.');}
-    await api(monitorPath('alarms'),'PATCH',alarms);await go(6);
+    await api(monitorPath('alarms'),'PATCH',alarms);await go(5);
   });});
-  $('wizard-keep-alarms').addEventListener('click',()=>action(async()=>{if(discardTelegramDraft())await go(6);}));
-  $('wizard-previous').addEventListener('click',()=>action(async()=>{if(step>2&&(step!==5||discardTelegramDraft()))await go(step-1);}));
+  $('wizard-keep-alarms').addEventListener('click',()=>action(async()=>{if(discardTelegramDraft())await go(5);}));
+  $('wizard-previous').addEventListener('click',()=>action(async()=>{if(step>2&&(step!==4||discardTelegramDraft()))await go(step-1);}));
   $('wizard-finish').addEventListener('click',()=>action(async()=>{
     await loadConfig();await getTelegram();
     if(config.monitors[monitorId()].alarms.telegram&&!telegram)throw new Error('Telegram credentials are missing. Return to Notifications or disable Telegram.');

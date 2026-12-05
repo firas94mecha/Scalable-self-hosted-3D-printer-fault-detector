@@ -82,7 +82,7 @@ Integration work performed in November 2026 on Ubuntu/Jazzy laptop and main work
 | Configuration | Saved/applied changes and explicit application |
 | Provisioning | A–F: USB detection, confirmation, firmware identification, save, authenticated connectivity and reserved-port rejection while running; installed desktop launcher tested |
 | Printer disconnection | Backend survives unavailable Marlin, reconnection, explicit degraded-monitoring confirmation, independent monitor operation |
-| Guided setup | W1–W5: first-run administrator, seven-step wizard, functional monitoring, interrupted setup, monitor-only/device isolation |
+| Guided setup | W1–W5: first-run administrator, earlier seven-step wizard (subsequently refined to six steps), functional monitoring, interrupted setup, monitor-only/device isolation |
 | Final checks | Maintainer reported all remaining checks passed |
 
 Development packages also recorded simulated unit/API/JS regression results. The latest degraded-monitoring patch recorded 20 Python printer/receiver tests, 7 route/adapter tests and 8 mocked JavaScript checks passing. These are simulation results, not substitutes for physical testing. No complete final test transcript or clean-machine installer log was supplied with the final status; the table records the maintainer's reported outcome rather than an independent reproduction.
@@ -99,13 +99,42 @@ Run from the repository root in the existing Ubuntu/Jazzy environment. Review th
 source software/server_ros/launcher/load_environment.sh
 M=software/server_ros/src/fault_detector_nodes/fault_detector_nodes/management
 bash "$M/run_m13_regression.sh"
-# Optional browser suite (requires Playwright and Chromium):
+# Additional detection, receiver, Telegram and C++ tests only:
+bash "$M/run_m13_regression.sh" --pipeline
+# Optional browser suite (requires Playwright, Jinja2 and Chromium):
 bash "$M/run_m13_regression.sh" --browser
+# Or use an independent browser test virtual environment:
+BROWSER_PYTHON="$HOME/.local/share/fault-detector-tests/browser-venv/bin/python" \
+    bash "$M/run_m13_regression.sh" --browser
 ```
 
-The runner includes the migrated schema-v2 ConfigManager tests, credential and removal regressions, Flask/API tests, ROS-import tests and JS checks. Existing device receiver/authentication, credential-manager and bootstrap tests may also be run after checking their fixtures. Browser tests use simulated responses, not physical hardware.
+The runner includes the migrated schema-v2 ConfigManager tests, credential and removal regressions, Flask/API tests, ROS-import tests and JS checks. The runner also includes receiver authentication, HTTP lifecycle, Telegram polling, pulse transport, preparation-aware arming, monitoring-session and host C++ tachometer tests. The runner includes the device credential store, stuck-protection status and dashboard tests, and desktop-notification test handler. Each unittest suite fails if it skips tests or runs no tests. The ConfigManager pytest suite runs separately. The C++ test requires `g++`; the management JavaScript tests require Node.js (no npm dependencies). Bootstrap, installer unit and live ROS process tests have a separate release-validation entry point (below). Browser tests use simulated responses, not physical hardware. They can run using `BROWSER_PYTHON` from a separate virtual environment containing Jinja2 and Playwright, with Chromium installed through Playwright or selected via `CHROMIUM_PATH`. The existing browser fixtures run with Chromium sandboxing disabled; only use them with trusted local project sources, never as root. These development tools are not required for normal server installation.
+
+### Installation and live receiver regression
+
+From the repository root, run the installer unit tests (requires Python with PyYAML, but no ROS, Node.js or browser):
+
+```bash
+bash software/server_ros/tools/run_installation_regression.sh --unit
+```
+
+This runs mocked prerequisite checks, private bootstrap tests and read-only private-installation validation against temporary fixtures. It does not invoke the installer, APT or sudo. The default interpreter is `/usr/bin/python3`; set `UNIT_PYTHON` to an absolute executable path if needed.
+
+For actual ROS receiver-process validation, first build the current workspace, stop normal monitoring and keep physical printers idle:
+
+```bash
+bash software/server_ros/tools/run_installation_regression.sh --ros-process
+```
+
+This uses the workspace venv and ROS Jazzy overlay with an isolated home, default DDS configuration, localhost discovery in domain 87 and temporary receiver ports and credentials. It does not source private `web.env`, launch the full monitoring backend or use hardware. Ensure no other application is using the test domain. An environment requiring special DDS settings may need separate diagnosis; this test deliberately does not inherit workstation-specific profiles.
+
+The full installation/reinstall/recovery regression is separate: on a retained, isolated CPU installation created with the current cumulative source, run `test_install_reliability.py` using that installation's Python and absolute test-root argument, as described in the Stage 2.5 procedure. It can install packages and create additional build/venv directories; it is not part of either routine test mode. Fresh-OS installation and full physical acceptance remain separate release checks.
 
 The isolated offline-kit launcher may be used for wizard/regression testing with a fresh private directory and ROS domain 73. Stop the production backend and Web UI first: isolated and normal installations share the same user-systemd unit name and web port. Export `FD_TRAIN_TEST_DIR` or supply it inline to the launcher; a shell-only assignment on a preceding line is not inherited. Keep in mind that an isolated server does not isolate physical ESP32 NVS: reprovision the device for production afterward, rotating credentials explicitly if needed.
+
+## December 2026 installation and reliability changes
+
+Use the [current installation workflow](installation.md) and [operational limitations](troubleshooting/README.md). HTTP receiver startup now binds the socket before ROS execution and supervises the HTTP server; unexpected failure exits the node and invokes the existing launch-wide shutdown policy. Telegram polling failures use a fixed interruptible five-second retry delay. Neither change introduces automatic monitoring restart. Final cumulative validation remains separate from the historical records above.
 
 ## Known boundaries
 

@@ -1,34 +1,10 @@
 # System configuration and operation
 
-Scalable Self-Hosted 3D Printer Fault Detector — M13
+Scalable Self-Hosted 3D Printer Fault Detector — Community Edition
 
 ## 1. Prerequisites and installation
 
-The supported development environment is Ubuntu 24.04 LTS, ROS 2 Jazzy and Python 3.12. Prepare the server workspace and its `.venv` using the project's existing dependency setup. The ROS interfaces, server nodes, locally installed AI model (`best.pt`), Flask, PyYAML, PySerial, OpenCV, PyTorch and Ultralytics must be available. The ESP32-CAM must already have the project's compatible serial-provisioning firmware. The Web UI configures firmware; it does not flash it.
-
-From the repository root, build the workspace in a clean terminal:
-
-```bash
-cd software/server_ros
-source /opt/ros/jazzy/setup.bash
-source .venv/bin/activate
-export PYTHONPATH="/usr/lib/python3/dist-packages${PYTHONPATH:+:$PYTHONPATH}"
-python3 -m colcon build --symlink-install
-source install/setup.bash
-cd ../..
-```
-
-Keep the installation method consistent across builds. If switching from a normal copy installation to `--symlink-install`, stop ROS and the Web UI first and clean only the generated workspace `build/`, `install/` and `log/` directories before building again. Do not remove the virtual environment, source or configuration. This guide assumes dependencies are installed; it is not a standalone OS dependency installer.
-
-Install desktop integration as the normal desktop user:
-
-```bash
-./software/server_ros/launcher/install_launcher.sh --with-polkit
-```
-
-The optional `--with-polkit` flag installs the policy needed for graphical Linux administrator authorization; that step uses `sudo`. Do not run the entire installer or the Web UI as root. The installer prepares missing private configuration files without overwriting an existing environment.
-
-For USB access, check `id -nG` for membership in `dialout`. If necessary, run `sudo usermod -aG dialout "$USER"`, then log out of the desktop and log back in.
+Follow the [server installation guide](installation.md) for Ubuntu prerequisites, the CPU installer, desktop and headless startup, private configuration, backups and reinstallation. Use the [pinned ESP32 firmware](../software/sensor-client/README.md); the Web UI configures it but does not flash it. This guide assumes a successful server installation.
 
 ## 2. First launch
 
@@ -49,13 +25,12 @@ Open Configuration → **Run Quick Wizard**, or the Dashboard's first-device set
 | Step | Action |
 | --- | --- |
 | 1 — Register new device | Choose a unique device ID (1–64 ASCII letters, numbers, underscores or hyphens). The internal monitor is created automatically. |
-| 2 — Provision ESP32-CAM | Use the embedded USB interface to identify firmware, configure Wi-Fi and the server address, save the settings and generated credential, then reset the ESP32. |
-| 3 — Connectivity | **Verify connection** starts/applies the backend if necessary and checks a fresh authenticated heartbeat (at least 21 seconds). **Continue** stops the backend and verifies shutdown before advancing. Skipping this initial verification requires explicit confirmation. |
-| 4 — Printer | Optionally register a printer above the association form, or associate an existing unused printer. Select No printer for monitoring-only operation. Marlin USB discovery and optional firmware verification are available here. |
-| 5 — Notifications | Choose PC, ESP32 buzzer and/or Telegram. Save and test global Telegram credentials if required. |
-| 6 — Review and finish | **Finish** applies saved settings, starts the backend if needed, waits for readiness, and verifies a fresh authenticated heartbeat before opening Dashboard. Retry if any required operation fails. |
+| 2 — Provision ESP32-CAM | Use the embedded USB interface to identify firmware, configure Wi-Fi and the server address, save the settings and generated credential, then power down, disconnect the programming adapter and power the ESP32 normally. Continue verifies backend shutdown before printer configuration. |
+| 3 — Printer | Optionally register a printer above the association form, or associate an existing unused printer. Select No printer for monitoring-only operation. Marlin USB discovery and optional firmware verification are available here. |
+| 4 — Notifications | Choose PC, ESP32 buzzer and/or Telegram. Save and test global Telegram credentials if required. |
+| 5 — Review and finish | **Finish** applies saved settings, starts the backend if needed, waits for readiness, and verifies a fresh authenticated heartbeat before opening Dashboard. Retry if any required operation fails. |
 
-Detection settings use the existing defaults (confidence 0.8, buffer 5 frames, critical count 3, filament motion timeout 15,000 ms); edit them later on the device card in Configuration. Each completed save is durable. If setup is interrupted, the registered device remains available through Configuration; do not register it twice. Finish never starts monitoring or issues a printer pause/resume/cancel command. Start or restart can interrupt other sessions; read and explicitly approve the warning only when it is safe.
+Detection and alarm settings use the [defaults described below](#advanced-detection-settings); edit them later on the device card in Configuration. Each completed save is durable. If setup is interrupted, the registered device remains available through Configuration; do not register it twice. Finish never starts monitoring or issues a printer pause/resume/cancel command. Start or restart can interrupt other sessions; read and explicitly approve the warning only when it is safe.
 
 ## 4. ESP32 serial provisioning
 
@@ -65,7 +40,7 @@ Detection settings use the existing defaults (confidence 0.8, buffer 5 frames, c
 4. Click **Refresh USB adapters**. Choose the physically verified ESP32 adapter and confirm its identity. Click **Check firmware and read status**.
 5. Set the Wi-Fi SSID/password and the server's reachable LAN IPv4 address or hostname. Obtain local addresses with `ip -4 -br addr`. The default receiver port is **8080**; use the configured port if different. Port 5000 is the local management UI, not the ESP32 receiver. Do not enter `localhost`, `127.0.0.1` or `0.0.0.0` as the ESP32's destination.
 6. Save the ESP32 settings; the server generates and saves the device credential automatically. Explicitly approve any device identity replacement or credential rotation. The firmware persists settings in NVS.
-7. Physically reset the ESP32. Disconnect the programming adapter if it conflicts with a configured printer path; power the ESP32 separately. In Quick Wizard, verify the authenticated connection in Step 3. For standalone reprovisioning, start/apply the backend on Dashboard if necessary and check that the device reports Connected. The provisioning form itself has no separate connectivity section.
+7. Power down the ESP32, disconnect its USB programming adapter, then power it from its normal supply. Some adapters can interfere with standalone operation when no serial monitor is open. In Quick Wizard, verify the authenticated connection at Finish (Step 5). For standalone reprovisioning, start/apply the backend on Dashboard if necessary and check that the device reports Connected. The provisioning form itself has no separate connectivity section.
 
 ### Reserved USB adapters
 
@@ -82,19 +57,59 @@ Saved printer definitions are preserved. For non-unique adapters, use the actual
 
 **Never allow an ESP32 programming adapter to occupy a configured active Marlin serial path.** The controller retries disconnected printers; an ambiguous identifier is not reliable physical device authentication. Exclusive serial access and firmware identification are additional checks, not a guarantee of correct physical identity.
 
-## 5. Daily operation
+## 5. Configure existing devices
 
-The main navigation is **Dashboard | Configuration | Account**. Dashboard contains backend lifecycle controls, saved/applied configuration status, expandable readiness diagnostics and independent device monitoring cards. Account manages administrator settings. The old `/system` URL remains a compatibility view, but is not a primary navigation tab.
+The primary navigation is **Dashboard | Configuration | Account**. Dashboard contains backend lifecycle controls, saved/applied configuration status, expandable readiness diagnostics and independent device monitoring cards. Account manages administrator settings. The old `/system` URL remains a compatibility view, but is not a primary navigation tab.
 
-Configuration contains four sections: register new device (Quick Wizard), edit current configuration (one card per device, plus printer management), Telegram configuration, and remove devices and printers. Each device card supports association, notification preferences, advanced detection settings and USB reprovisioning. Save each changed group explicitly; other forms' unsaved edits are not automatically saved. Existing printer controller type, serial path and baud rate are editable under Printer management. A conflicting printer edit from another tab is rejected; reload before editing again.
+Configuration has four sections: register new device (Quick Wizard), edit current configuration (device cards and printer management), Telegram configuration, and remove devices and printers. Each device card supports association, notification preferences, advanced detection settings and USB reprovisioning. Save each changed group explicitly; other forms' unsaved edits are not automatically saved.
 
-Saved settings do not silently restart ROS. Use **Apply saved settings / Restart** on Dashboard. Credential updates during reprovisioning take effect live rather than requiring a restart. Manual token management is not exposed in the normal interface. Device removal requires verified stopped monitoring and revokes its credential; the printer definition remains. Detach a printer before deleting its definition. Confirm interruptions when sessions are active or their status is unknown.
+### Devices, monitors and printers
 
-Start the backend, wait for Running and an authenticated device heartbeat, then explicitly start each desired monitoring session. Device connectivity is distinct from monitoring activity and camera availability. The last fresh decoded image stays visible while a new frame loads; expired images are hidden. Unknown or partial metrics do not mean zero faults. Acknowledge alarms, physically fix the fault, reset as appropriate and explicitly resume a paused printer if safe. Ending monitoring or stopping/restarting the backend does not cancel physical printing. Closing the browser or Web UI does not stop the independent ROS service.
+| Object | Purpose |
+| --- | --- |
+| Device | Physical ESP32-CAM with its own registered ID and authentication credential. |
+| Monitor | Internal ROS namespace created automatically on device registration; owns detection and fault state. |
+| Printer | Separately saved printer definition, optionally associated with a monitor. |
+
+Register a device before associating a printer. An unassociated device can monitor images and filament sensors without a printer controller. An existing printer can be assigned to only one monitor at a time. Detach it from its current monitor before assigning it elsewhere.
+
+| Printer selection | Behavior |
+| --- | --- |
+| No printer | Monitoring only; no physical printer commands. |
+| Marlin | Serial printer control; configure the correct USB path and baud rate. |
+| Mock | Simulated printer state and commands for tests, not a physical printer. |
+
+Use the printer's actual firmware baud rate; do not assume that it matches the ESP32's provisioning baud rate. Existing printer controller type, serial path and baud rate are editable under Printer management. A conflicting printer edit from another tab is rejected; reload before editing again. Klipper and arbitrary print-job management are not supported by this workflow.
+
+### Saved and applied configuration
+
+Saving settings does not silently restart ROS. When a backend is running, its nodes use the applied configuration snapshot; saved edits may remain pending. Use **Apply saved settings / Restart** on Dashboard when it is safe to interrupt all affected monitoring sessions. Starting a stopped backend applies saved settings. After a successful restart, explicitly start the monitoring sessions you need again.
+
+Credential replacement during USB reprovisioning takes effect live rather than requiring a ROS restart. The ESP32 must reboot to use its new stored credential. Do not confuse this with applying changes to detector or printer settings. If a configuration change prevents startup, inspect the diagnostics, correct the saved settings and retry; automatic rollback is not provided.
+
+### Advanced detection settings
+
+Open the relevant device card in Configuration, edit its advanced detection settings, save and apply. These are per-monitor settings; changing one device does not change the others' saved thresholds.
+
+| Setting | Default | Meaning |
+| --- | ---: | --- |
+| Critical spaghetti confidence | 0.8 | Minimum model score for a positive spaghetti observation. |
+| Spaghetti frame buffer size | 5 | Number of recent processed observations retained. |
+| Critical spaghetti count | 3 | Number of positive observations required within the buffer. |
+| Filament motion timeout | 15 s | Minimum pulse age for a stuck candidate once armed. |
+| Preparation warning timeout | 600 s | Warn when no initial movement has been observed; does not arm detection. |
+
+Confidence must be greater than zero and at most one. Buffer size and critical count must be positive integers, with count no greater than buffer size. The filament timeouts are shown in seconds and stored as integer milliseconds; the preparation timeout must not exceed 24 hours. The spaghetti rule counts positive observations in the rolling buffer; they need not be consecutive. The model score is not a guarantee of fault probability. Frame arrival and inference times vary, so a frame count is not a fixed alarm delay. Tune with safe supervised tests, not by intentionally causing a dangerous fault.
+
+Runout and tangle use their sensor inputs. Stuck detection waits for fresh filament movement within the current session, then requires a stall candidate and camera-based printer-motion confirmation. See [preparation-aware stuck detection](preparation-aware-stuck-detection.md) for arming, warnings and limitations.
+
+### Remove or replace equipment
+
+Device removal requires verified stopped monitoring and revokes its credential. The associated printer definition remains. Detach a printer before deleting its definition. End sessions safely and stop the backend before removing equipment. Deleting a device on the server does not erase its ESP32 NVS; use USB reprovisioning or the firmware's confirmed configuration reset if retiring or repurposing it. See [firmware update and recovery](../software/sensor-client/README.md).
 
 ### Marlin printer serial port
 
-In Configuration's Printer management or Quick Wizard Step 4, select Marlin. Use **Refresh USB ports** to list physical adapters grouped by device, with preferred stable paths and alternative aliases. Confirm that the adapter belongs to the intended printer before selecting it. The selector flags saved/applied reservations and blocks selection of another printer's reserved adapter. A manually entered path remains possible for disconnected equipment; it is not proof of identity.
+In Configuration's Printer management or Quick Wizard Step 3, select Marlin. Use **Refresh USB ports** to list physical adapters grouped by device, with preferred stable paths and alternative aliases. Confirm that the adapter belongs to the intended printer before selecting it. The selector flags saved/applied reservations and blocks selection of another printer's reserved adapter. A manually entered path remains possible for disconnected equipment; it is not proof of identity.
 
 With the monitoring backend verified stopped and the printer idle, use **Detect printer port**: disconnect its USB cable, record the disconnected adapter list, reconnect the cable and find the reconnected printer. Exactly one newly detected adapter can be selected; ambiguous changes require retry. Discovery only enumerates devices, never opens a serial port.
 
@@ -110,9 +125,77 @@ An already active monitoring session continues detecting faults if the printer l
 
 ### Notifications
 
-Enable the desired alarm channels per device and apply saved settings. Telegram requires a reachable Bot API, valid bot token and chat ID. Use the Telegram configuration section or wizard credential test. Telegram Desktop need not be running. Do not include tokens in diagnostic logs, screenshots or issue comments. PC and buzzer alarms depend on their respective runtime connections and configured hardware.
+Enable the desired alarm channels per device, save and apply the settings. A newly registered monitor defaults to buzzer enabled, PC and Telegram disabled.
 
-## 6. Troubleshooting
+| Channel | Requirements and use |
+| --- | --- |
+| Desktop (PC) | A functioning Linux desktop notification service on the server. Use **Send desktop test notification**; see [desktop notifications](desktop-notifications.md). |
+| ESP32 buzzer | Configured buzzer hardware, a reachable device and applied buzzer setting. The physical acknowledgment button acknowledges its alarm; it does not repair or reset a fault. |
+| Telegram | Reachable Telegram Bot API, valid global bot token and chat ID, and Telegram enabled for the monitor. Save and test credentials in Configuration or Step 4 of the wizard. Telegram Desktop need not be running. |
+
+A successful notification test does not prove that the entire fault detection pipeline or physical printer control works. Global Telegram credentials are shared, while each monitor's enable/disable setting and alarm state are independent. Never include tokens in screenshots, diagnostic logs or issue comments. Network failures can prevent delivery; polling retries after a five-second interruptible delay, but failed outgoing notifications are not guaranteed to be resent. Do not rely on any single alarm channel as proof of protection.
+
+## 6. Daily monitoring and fault recovery
+
+### Before starting a print
+
+1. Open Dashboard. Start the backend or apply pending settings when safe, and wait for Running. Inspect readiness diagnostics if startup fails.
+2. Identify the correct device and its intended printer. Confirm authenticated connectivity and, for Marlin, available printer control. Do not authorize degraded monitoring unless you understand that automatic pause may be unavailable.
+3. Check the camera view, filament sensors and notification hardware. Explicitly start monitoring for the device before beginning the print. Start other monitors separately as required.
+4. Check fresh camera images and filament telemetry. During print preparation, stuck protection waits for initial extrusion; verify that it arms after fresh movement is observed. Do not use manual movement merely to bypass this waiting state.
+5. Keep the physical printer supervised. Treat unknown or stale status as unverified, not as evidence of a fault-free print.
+
+### Interpret Dashboard status
+
+| Status dimension | What it establishes | What it does not establish |
+| --- | --- | --- |
+| Backend Running | Required ROS graph and HTTP receiver are ready. | Every printer is connected or every device is sending frames. |
+| Device Connected | A recent authenticated heartbeat was observed. | Active monitoring, fresh imagery or working printer control. |
+| Monitoring active | A monitoring session is enabled for this monitor. | All sensor data is fresh or all protection is available. |
+| Camera image | Latest fresh decoded frame; it expires if updates stop. | A continuous live video stream or absence of faults. |
+| Stuck protection waiting | Initial movement has not yet been observed. | Stuck detection is armed. |
+| Stuck protection armed | Fresh movement has armed detection for this session. | Telemetry is currently valid; check availability too. |
+| Limited protection / unavailable | One or more protection conditions are not established. | Zero faults or safe printer operation. |
+| Active fault | A fault has been detected and latched. | The printer has necessarily paused successfully. |
+
+A connected idle device polls monitoring state without continuously uploading camera frames. The last fresh decoded image stays visible while a new frame loads; expired images are hidden. Unknown or incomplete metrics must not be interpreted as zero faults. Mock printer status is simulated.
+
+### When a fault occurs
+
+| Fault | Detection principle |
+| --- | --- |
+| Spaghetti | Image classification and the configured positive-frame count. |
+| Runout | Filament runout sensor. |
+| Tangle | Filament tangle sensor. |
+| Stuck | Armed filament stall candidate with printer-motion confirmation. |
+
+When a new fault is detected, the fault manager latches it and routes the event to the affected monitor's alarm channels and optional printer controller. If control is available, the controller attempts to pause the associated printer. Check the physical printer; a fault or a notification is not proof of a successful pause.
+
+Use the following distinct actions:
+
+| Action | Effect |
+| --- | --- |
+| Acknowledge alarm | Silences/acknowledges the current alarm for the monitor; does not clear the underlying fault or resume printing. |
+| Correct physical fault | Inspect the printer, resolve the filament or print problem safely, and decide whether the print can continue. |
+| Reset faults | Clears the monitor's latched fault state. If the condition persists, it may be detected again. Does not itself resume printing. |
+| Resume printing | Separate explicit action for an associated supported printer, only after it is safe to continue. Confirm the actual result at the printer. |
+| End Monitoring | Ends the monitoring session and resets its fault state; does not cancel or resume the physical print. |
+
+Normally acknowledge the alarm, inspect and correct the physical fault, reset it, then explicitly resume only if safe. Dashboard and Telegram provide acknowledgment and fault reset; the physical ESP32 button provides acknowledgment. Telegram's reset prompt is tied to the current alarm lifecycle: an expired button must not be reused for a later fault. Telegram reset is not a printer resume command. Closing a desktop notification is not acknowledgment.
+
+Marlin resume is dependent on compatible firmware prompts and connection state. A request accepted by the controller is not necessarily a completed physical resume. A successful resume can also reset the fault state via the existing controller callback; if the condition remains it can be detected again. Resetting or acknowledging a fault, reconnecting a printer or clearing an alarm never automatically initiates resume. Saved/applied configuration differences can block printer control until applied. Never use reset to hide a fault or repeatedly resume a printer that is still faulty.
+
+### Stop, restart and recover
+
+End a device's monitoring when protection is no longer needed, such as after a finished print. To cancel a print, use the printer's normal controls; the Fault Detector is not a print-job manager. Stopping or restarting the backend interrupts monitoring for all affected devices. Confirm interruptions only when safe; after restart, begin new sessions explicitly. Closing the browser or Web UI does not itself stop the independent ROS service.
+
+If an ESP32 loses connectivity, the session can remain active while imagery and telemetry become stale. The device reconnects automatically when communication returns; verify fresh data and protection status. Reboot establishes a new filament pulse-counter baseline, without disarming an already armed session. Connection loss itself does not trigger an emergency pause. Existing faults are not cleared merely by reconnecting.
+
+If a required ROS node exits, launch supervision shuts down the monitoring backend, including other monitors. The Web UI remains independent. Investigate the failure, check the physical printers, then start the backend and monitoring sessions manually when safe. There is no automatic replay of missed printer commands.
+
+## 7. Troubleshooting
+
+See the [diagnostic guide and operational limitations](troubleshooting/README.md) for a step-by-step distinction between management, backend, device, printer and notification failures.
 
 | Symptom | Action |
 | --- | --- |
@@ -125,7 +208,7 @@ Enable the desired alarm channels per device and apply saved settings. Telegram 
 | System FAILED or UNAVAILABLE | Inspect Dashboard diagnostics and the user-unit journal. An existing backend owned by another configuration must be stopped safely before switching environments. |
 | Missing readiness services after `git pull` | Rebuild the ROS workspace; restart the Web UI to load the updated environment. Do not infer a missing package from an assumed `site-packages` layout under symlink installation. |
 | Printer status briefly not responding during fault pause | Check the physical printer. The controller may be waiting for pause confirmation; the UI cannot confirm protection during a timeout. A reported Paused state with restricted control is not a USB disconnect. See architecture known boundaries. |
-| No authenticated heartbeat | Check actual receiver port, LAN reachability, Wi-Fi, device ID, applied configuration and current token. Reset the ESP32 after saving. |
+| No authenticated heartbeat | Check actual receiver port, LAN reachability, Wi-Fi, device ID, applied configuration and current token. Power down, disconnect the programming adapter and power the ESP32 normally after saving. |
 | Telegram polling ConnectionError | Check network/API access separately from the desktop app and verify configured credentials. |
 
 Useful local diagnostics:
@@ -138,9 +221,9 @@ curl --noproxy '*' http://127.0.0.1:5000/health
 curl --noproxy '*' http://127.0.0.1:8080/health
 ```
 
-Use the same ROS domain and environment as the application when checking `ros2 node list` or `ros2 service list`. During isolated offline-kit tests the domain is 73 and receiver port normally 18080; these are not production defaults.
+Use the same ROS domain and environment as the application when checking `ros2 node list` or `ros2 service list`. Test-specific ROS domains and receiver ports are not production defaults. See the [installation guide](installation.md) for environment and update procedures.
 
-## 7. Uninstall desktop integration
+## 8. Uninstall desktop integration
 
 ```bash
 ./software/server_ros/launcher/uninstall_launcher.sh

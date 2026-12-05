@@ -1,13 +1,13 @@
 import rclpy
 from rclpy.qos import QoSProfile, ReliabilityPolicy, DurabilityPolicy, HistoryPolicy
 from rclpy.node import Node
+from rclpy.executors import ExternalShutdownException
 from fault_detector_interfaces.msg import CompressedImage, FilamentTelemetry, AlarmEnabled
 from fault_detector_interfaces.srv import EspAlarmAcknowledge, GetClientStatus, GetMonitoringStatus, ResetFault
 from std_srvs.srv import Trigger, SetBool
 from fault_detector_nodes.receiver import HTTPReceiver
 from fault_detector_nodes.management import DeviceCredentialManager
-from waitress import serve
-import threading
+from fault_detector_nodes.http_server_lifecycle import run_supervised_http
 import time
 import json
 
@@ -332,25 +332,30 @@ class HTTPReceiverNode(Node):
 
 def main(args=None):
     rclpy.init(args=args)
-
-    http_receiver_node = HTTPReceiverNode()
-
-    thread = threading.Thread(target=serve,
-                              args=(http_receiver_node.receiver.app,),
-                              kwargs={
-                                    "host": http_receiver_node.host,
-                                    "port": http_receiver_node.port,
-                                },
-                              daemon=True)
-    thread.start()
-
-    rclpy.spin(http_receiver_node)
-
-    # Destroy the node explicitly
-    # (optional - otherwise it will be done automatically
-    # when the garbage collector destroys the node object)
-    http_receiver_node.destroy_node()
-    rclpy.shutdown()
+    node = None
+    try:
+        node = HTTPReceiverNode()
+        run_supervised_http(
+            node.receiver.app, node.host, node.port,
+            spin_once=lambda timeout: rclpy.spin_once(node, timeout_sec=timeout),
+            is_running=rclpy.ok,
+        )
+    except (KeyboardInterrupt, ExternalShutdownException):
+        # Normal ROS signal/context shutdown. The HTTP lifecycle has already
+        # stopped accepting work and closed its resources before we get here.
+        pass
+    except Exception as exc:
+        if node is not None:
+            node.get_logger().error(
+                f"HTTP receiver failed at {node.host}:{node.port}: {exc}"
+            )
+        raise
+    finally:
+        try:
+            if node is not None:
+                node.destroy_node()
+        finally:
+            rclpy.try_shutdown()
 
 
 if __name__ == '__main__':
