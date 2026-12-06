@@ -2,14 +2,19 @@
 
 set -e
 
-TEST_DIR="$(cd "$(dirname "$0")" && pwd)"
-ROS_WS="/home/test-user/Fault-Detector/software/server_ros"
-SERIAL_DEV="/dev/ttyUSB0"
-BAUDRATE="115200"
-WIFI_IFACE="wlan_test0"
-ESP_IP="192.0.2.45"
-SERVER_IP="192.0.2.1"
-SERVER_PORT="8080"
+# Historical M9 experiment recording script.
+# Use a new output directory outside the repository.
+
+TEST_DIR="${1:?Usage: run_system_test.sh OUTPUT_DIRECTORY}"
+
+ROS_WS="${ROS_WS:?Set ROS_WS}"
+WIFI_IFACE="${WIFI_IFACE:?Set WIFI_IFACE}"
+ESP_IP="${ESP_IP:?Set ESP_IP}"
+SERVER_IP="${SERVER_IP:?Set SERVER_IP}"
+
+SERIAL_DEV="${SERIAL_DEV:-/dev/ttyUSB0}"
+BAUDRATE="${BAUDRATE:-115200}"
+SERVER_PORT="${SERVER_PORT:-8080}"
 
 echo "=========================================="
 echo "  3D FAULT DETECTOR - SYSTEM TEST"
@@ -19,7 +24,13 @@ echo "Test directory:"
 echo "$TEST_DIR"
 echo
 
-mkdir -p "$TEST_DIR"
+# Refuse to reuse an existing recording directory.
+if ! mkdir -- "$TEST_DIR"; then
+    echo "ERROR: Cannot create a new recording directory." >&2
+    exit 1
+fi
+
+TEST_DIR="$(cd -- "$TEST_DIR" && pwd -P)"
 
 # --------------------------------------------------
 # Check serial device

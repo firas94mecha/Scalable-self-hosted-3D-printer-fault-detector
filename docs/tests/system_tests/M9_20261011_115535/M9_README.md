@@ -101,6 +101,28 @@ result, and vision result messages.
 
 ------------------------------------------------------------------------
 
+## Public Distribution and Data Anonymization
+
+The original experimental recordings are retained to support
+transparency and reproducibility.
+
+Before public distribution, private deployment identifiers were
+replaced with anonymized equivalents in the diagnostic recordings
+and network logs. These include network addresses, MAC addresses,
+Wi-Fi network names, hostnames, interface names, and personal
+filesystem paths.
+
+The anonymization preserves timestamps, packet sizes, sequence
+numbers, HTTP status codes, sensor measurements, and recorded
+performance data.
+
+The original MCAP recording remains unchanged.
+
+This recording uses historical M9 ROS 2 message definitions.
+Some interfaces differ from the current production implementation;
+direct replay into the current system is therefore not guaranteed
+to be compatible.
+
 ## Posting Frequency
 
 The measured frame intervals were analyzed using the ESP32 capture
@@ -334,7 +356,7 @@ The experiments resulted in the following decisions:
   ----------------------------------- -----------------------------------
   Camera FOV                          **120°**
 
-  Image resolution                    **1600 × 1200**
+  Image resolution                    **1024 × 768 (XGA)**
 
   JPEG quality                        **12**
 

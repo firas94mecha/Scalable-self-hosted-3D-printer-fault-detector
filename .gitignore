@@ -1,38 +1,19 @@
-# Python cache
+# Python environments and generated files
 __pycache__/
 *.py[cod]
-
-# Python virtual environments
 .venv/
 venv/
 
-# ROS 2 / colcon generated directories
+# ROS 2 and colcon generated artifacts
 build/
 install/
 log/
-
-# local environment and secrets
-.env
-/software/sensor-client/esp32-sensor-client/config.h
-/software/server_ros/src/fault_detector_nodes/fault_detector_nodes/alarms/config.py
-**/secrets.yaml
-
-# Editor and temporary files
-.idea/
-*.swp
-*~
-.DS_Store
-**/.history
-
-# Uneccessary folders
-/home/test-user/Fault Detector/Documentation/ESP32-CAM/User Manual
-software/server/receiver/captures
-software/server/filament_module/captures
-
-# Local installation and runtime state
 .ros-runtime/
-device_credentials.json
+
+# Private configuration and credentials
+.env
 secrets.yaml
+device_credentials.json
 admin.json
 web_security.json
 web.env
@@ -40,3 +21,28 @@ web.env
 # Local server configuration
 /software/server_ros/src/fault_detector_nodes/fault_detector_nodes/config.yaml
 /software/server_ros/src/fault_detector_nodes/fault_detector_nodes/config (Copy).yaml*
+
+# Legacy credential locations
+/software/sensor-client/esp32-sensor-client/config.h
+/software/sensor-client/tests/device_config_test/config.h
+/software/server_ros/src/fault_detector_nodes/fault_detector_nodes/alarms/config.py
+
+# Local experimental captures
+/software/server/receiver/captures/
+/software/server/filament_module/captures/
+
+# CAD development artifacts
+/hardware/enclosure/**/console.log
+*.kicad_prl
+*.kicad_pcb-bak
+*.kicad_sch-bak
+*.kicad_pro-bak
+*-backups/
+~*.lck
+
+# IDE and local development artifacts
+.idea/
+**/.history
+*.swp
+*~
+.DS_Store

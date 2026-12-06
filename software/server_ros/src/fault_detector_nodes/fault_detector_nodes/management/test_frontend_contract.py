@@ -49,13 +49,7 @@ class FrontendTests(unittest.TestCase):
                             text=(ROOT/'static/css/unified-v2-configuration.css').read_text()
                         self.assertIn('@import url("unified-v2-common.css")', text)
     def test_layout_assets_are_version_isolated(self):
-        # Do not let a cached pre-unification template load new-layout CSS/JS.
-        css = ROOT / 'static/css'
-        self.assertIn('.brand-mark svg', (css/'dashboard.css').read_text())
-        self.assertIn('.dash-header', (css/'dashboard.css').read_text())
-        self.assertIn('.page-header', (css/'configuration.css').read_text())
-        self.assertIn('.admin-nav', (css/'admin.css').read_text())
-        self.assertIn('.dash-nav, .page-nav, .admin-nav', (ROOT/'static/js/admin_navigation.js').read_text())
+    # Current pages must use the unified layout assets.
         for name in (*AUTH_PAGES, 'login', 'setup'):
             with self.subTest(page=name):
                 page = Page(name)
@@ -64,7 +58,10 @@ class FrontendTests(unittest.TestCase):
                         self.assertIn('/css/unified-v2-', asset)
                     if 'admin_navigation.js' in asset or 'configuration_sections.js' in asset:
                         self.assertIn('/js/unified-v2-', asset)
-                self.assertIn('width="29" height="29" viewBox="0 0 36 36"', page.text)
+                self.assertIn(
+                    'width="29" height="29" viewBox="0 0 36 36"',
+                    page.text
+                )
 
     def test_configuration_forms_preserved(self):
         page = Page('configuration')

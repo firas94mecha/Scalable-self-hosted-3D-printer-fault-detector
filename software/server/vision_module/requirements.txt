@@ -1,4 +1,0 @@
-numpy==2.5.1
-ultralytics==8.4.116
-torch==2.13.0
-

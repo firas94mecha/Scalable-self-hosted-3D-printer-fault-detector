@@ -56,11 +56,11 @@ Compared with a `1 s` interval, a `3 s` interval also reduces the number of capt
 
 ## Final Pipeline Test
 
-The complete system was recorded for approximately:
+The total ROS bag recording duration was approximately
+56.1 minutes.
 
-```text
-51.1 minutes
-```
+The interval between the first and last recorded image
+messages was approximately 51.1 minutes (3067.726 seconds).
 
 The ROS recording contained:
 
