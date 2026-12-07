@@ -141,6 +141,21 @@ libraries and binary components.
 
 ## 5. AI model
 
+### Training provenance
+
+- Architecture: Ultralytics YOLO26n-cls; pretrained model: `yolo26n-cls.pt`.
+- Original training framework: Ultralytics 8.4.31.
+- Production inference framework: Ultralytics 8.4.116.
+- Checkpoint license declaration: AGPL-3.0.
+
+The locally constructed binary classification dataset contains 3,321 images.
+Its original images are not bundled with this repository. Known source licenses,
+attributions and provenance gaps are recorded in the
+[dataset sources](docs/ai/DATASET_SOURCES.md), alongside the
+[training documentation](docs/ai/TRAINING.md) and [model card](docs/ai/MODEL_CARD.md).
+Final model redistribution and corresponding-source compliance remain subject
+to release review.
+
 The project's image classifier was fine-tuned from the
 Ultralytics YOLO26 Nano classification model:
 

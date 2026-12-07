@@ -67,6 +67,16 @@ not override those terms.
 
 ## AI models and datasets
 
+The project uses a fine-tuned Ultralytics YOLO26n-cls model. Its checkpoint
+retains the upstream AGPL-3.0 license declaration. Original project training
+software is AGPL-3.0-only. Third-party training images retain their applicable
+copyright and licensing conditions; the combined dataset is not bundled.
+Model redistribution and corresponding-source compliance remain subject to
+release review.
+
+See [AI documentation](docs/ai/README.md) for model provenance, training
+configuration, dataset sources, evaluation results and known limitations.
+
 Trained model weights and third-party datasets are subject
 to their applicable licensing and provenance requirements.
 Their licensing information is documented separately.

@@ -36,6 +36,8 @@ On the tested Threadripper 1920X workstation, two ESP32 clients at a three-secon
 
 ## Documentation
 
+- [AI model, dataset provenance and training documentation](docs/ai/README.md)
+
 - [Server installation, first launch and updates](docs/installation.md)
 - [System configuration and daily operation](docs/m13-user-guide.md)
 - [ESP32 firmware compilation and flashing](software/sensor-client/README.md)

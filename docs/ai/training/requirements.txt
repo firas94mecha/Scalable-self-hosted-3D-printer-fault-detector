@@ -1,0 +1,3 @@
+# Minimal training entry-point requirements, not a historical environment lock.
+ultralytics==8.4.31
+PyYAML
