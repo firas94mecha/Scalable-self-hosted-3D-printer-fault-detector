@@ -1,4 +1,7 @@
 currently the filament sensor has 3 parts:
+
+> Historical development record. Current installation, configuration and detection behavior are described in the Community Edition [operation guide](../m13-user-guide.md). Historical values and results below are retained as evidence, not current setup instructions.
+
 1- filament run-out part: a switch that closes when there is filament passing in the sensor module. it is connected to IO14 of the ESP32-CAM. 
 the code reads the input value on pin 14, if value is LOW then there is filament, if value is HIGH the filament is about to run-out.
 because the sensor module is away enough from the printing head, the filament run-out signal appears before the filament actually runs out, giving the user enough time to react.

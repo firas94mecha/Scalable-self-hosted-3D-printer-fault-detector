@@ -1,5 +1,7 @@
 # ESP32-CAM Buzzer and Physical Alarm Acknowledgment
 
+> Historical development record. Current installation, configuration and detection behavior are described in the Community Edition [operation guide](../m13-user-guide.md). Historical values and results below are retained as evidence, not current setup instructions.
+
 **Project:** Scalable Self-Hosted 3D Printer Fault Detector  
 **Milestone:** M10 — Fault Management and Alarm System  
 **Status:** Implemented and functionally tested on the current single-printer setup  

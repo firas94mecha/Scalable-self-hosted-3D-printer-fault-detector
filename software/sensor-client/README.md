@@ -4,6 +4,10 @@ The sensor client supplies camera frames and filament telemetry to the Fault Det
 
 For GPIO assignments and the scope of the existing hardware notes, see the [electrical scheme guide](../../hardware/sensor-client/Electrical-scheme/README.md). Verify the actual circuit, sensor output levels and power supply before connecting hardware.
 
+## Obtain and prepare the firmware
+
+Use the planned `fault-detector-firmware-v1.0.0.zip` from the project's release page when published (verify the actual name and checksum using the [installation guide](../../docs/installation.md#download-and-extract-the-release)). Extract the archive, retain the `software/sensor-client/esp32-sensor-client/` sketch directory and its complete contents, and run relative commands below from the extracted archive root. The full Git repository is only needed for development or research. Download Arduino IDE or CLI from [Arduino Software](https://www.arduino.cc/en/software) or [Arduino CLI](https://arduino.github.io/arduino-cli/). Windows users may flash on a compatible Windows setup using the IDE or inside the Ubuntu VM via USB passthrough; the application's provisioning still runs inside Ubuntu. These Windows paths have not been release-tested.
+
 ## Firmware build profile
 
 The production sketch is [`esp32-sensor-client/esp32-sensor-client.ino`](esp32-sensor-client/esp32-sensor-client.ino).
@@ -47,6 +51,8 @@ The profile instructs Arduino CLI to resolve the pinned core and library in isol
 
 ## Flashing and first boot
 
+For a separate UART programmer (not an integrated ESP32-CAM-MB), verify its pinout before connecting: programmer TX → ESP32 U0R/RX, programmer RX → ESP32 U0T/TX, common GND, and 3.3 V logic levels. Provide the board's verified supply at the board's proper power input; never feed a 5 V logic signal into an ESP32 pin, apply 12 V to the module, or combine unverified power sources. Power off before changing connections. A programmer's logic-level switch does not necessarily select a suitable power output. Follow the board/programmer documentation for power and reset. Do not use the attached printer's USB adapter as the ESP32 programming port.
+
 Use the board's existing USB programmer or a compatible USB-to-serial adapter with 3.3 V logic and a stable board-appropriate power supply. Stop monitoring and disconnect the detector from any active print before servicing it. Follow the programmer's instructions; if manual bootloader entry is required, connect GPIO0 to GND before reset, upload, then release GPIO0 and reset to run the firmware. Do not change the sensor wiring based on this software guide alone.
 
 Select the correct serial port in Arduino IDE, close other serial-port users, and upload the verified sketch. Keep full flash erase disabled for updates using the same partition layout; a changed partition layout can affect stored configuration. Open the serial monitor at 115200 baud with newline termination and send `PING` (expect `PONG`) and `STATUS`. A newly unconfigured device reports that no valid configuration is available; this is normal and does not require editing the sketch.
@@ -70,13 +76,13 @@ Reset into normal boot mode if needed. If serial output is unreadable or command
 
 Register the device in the server Web UI and use the Quick Setup Wizard or USB provisioning controls to configure Wi-Fi, receiver address, device ID and per-device authentication token. Save the settings, power down the ESP32-CAM, disconnect its programming adapter, and restart on its normal power supply. Arduino IDE is not required for wireless operation. The same firmware is used by every detector. Close Arduino Serial Monitor before opening the serial port through the Web UI.
 
-See the [provisioning and authentication guide](../../docs/esp32_cam_provisioning_and_authentication.md) for credential handling, manual serial commands and recovery. Use only a trusted isolated LAN: the device HTTP transport is not encrypted. Never commit or share Wi-Fi passwords or device tokens.
+See the [provisioning and authentication guide](../../docs/esp32_cam_provisioning_and_authentication.md) for credential handling, serial diagnostics and recovery. Use only a trusted isolated LAN: the device HTTP transport is not encrypted. Never commit or share Wi-Fi passwords or device tokens.
 
 Current firmware transmits `X-Filament-Pulse-Count` for preparation-aware stuck detection. Legacy firmware lacking that header may upload frames but cannot provide the same stuck protection. See [preparation-aware stuck detection](../../docs/preparation-aware-stuck-detection.md).
 
 ## Standalone tachometer regression
 
-From the repository root on Linux:
+Developer checkout only: the regression source is not required for the release firmware archive. From the repository root on Linux:
 
 ```bash
 TEST_BUILD=$(mktemp -d)

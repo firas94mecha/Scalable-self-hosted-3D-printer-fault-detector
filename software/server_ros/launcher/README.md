@@ -21,7 +21,7 @@ The Web UI operates independently of the ROS monitoring system.
 ## Installation
 
 For a new installation, follow the [installation guide](../../../docs/installation.md)
-and run `./install.sh --desktop` from the repository root. To repair desktop
+and run `./install.sh --desktop` from the extracted server archive root or developer repository root. To repair desktop
 integration alone on an already installed system:
 
 ```bash
@@ -106,7 +106,7 @@ Uninstallation removes desktop integration only. Configuration files, credential
 ## Current limitations
 
 - The server environment must be configured before using the launcher.
-- Moving the repository requires reinstalling the desktop entry.
+- The ROS build and virtual environment embed absolute paths. Moving the source directory requires a fresh installation/rebuild at the new path, not merely reinstalling the desktop entry.
 - Multiple launches may open multiple browser tabs but do not start duplicate Web UI instances.
 - Log preservation occurs during Web UI startup rather than according to file size.
 - Startup synchronization applies to cooperating launcher processes.

@@ -3,7 +3,7 @@ Wrapping the server in ros 2.
 
 ## Current Community Edition installation (M13)
 
-From the repository root, run `./install.sh` for the CPU server or
+From the extracted server archive root or developer repository root, run `./install.sh` for the CPU server or
 `./install.sh --desktop` for desktop integration. On a new machine that
 requires ROS APT source setup, explicitly add `--configure-ros-repo`.
 Stop existing monitoring and the Web UI before installing or rebuilding.
@@ -39,7 +39,7 @@ cd ../..
 This explicit user action preserves the old directory and recreates `.venv` at
 its original absolute path. A moved virtual environment is a backup, not a
 runnable environment. If the build cache is incomplete or references another
-interpreter, use a separate checkout with a fresh build instead of deleting
+interpreter, use a separate source tree with a fresh build instead of deleting
 build artifacts. Keep the backup until the new installation has been verified.
 Never move or remove `~/.config/fault-detector` for recovery. Restore missing
 configuration or credentials from a trusted private backup; do not generate
@@ -55,7 +55,7 @@ CPU is the standard dependency profile. Optional NVIDIA CUDA was manually
 validated in a separate worktree with its own virtual environment and ROS build.
 See the [manual CUDA procedure](../../docs/installation.md#8-optional-nvidia-cuda-deployment-manual)
 and [M13 performance report](../../docs/benchmarks/m13-performance.md).
-Both deployments share the user configuration and managed service name; run
+The archive-based GPU procedure is not yet validated. Both deployments share the user configuration and managed service name; run
 only one backend at a time. The installer does not convert inference profiles.
 
 ## Historical ROS design notes

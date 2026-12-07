@@ -22,7 +22,7 @@ Start the Web UI first using `bash software/server_ros/launcher/start_web_ui.sh`
 )
 ```
 
-The command returns the pending one-time setup token. Do not record or share it. Use the terminal-token option in the setup page if available. If the page does not expose that option, the following local API fallback creates a password-protected account. From the repository root, with the Web UI running:
+The command returns the pending one-time setup token. Do not record or share it. Select **Use a terminal setup code instead** in the setup page. If the page cannot be used, the following local API fallback creates a password-protected account. From the repository root, with the Web UI running:
 
 ```bash
 software/server_ros/.venv/bin/python3 -c '
@@ -49,7 +49,7 @@ with requests.Session() as session:
 '
 ```
 
-A successful request returns HTTP 201. Open `/login` and authenticate. The setup token is invalidated on successful setup and cannot be retrieved again. Do not attempt setup again if the administrator already exists; use password recovery. The terminal setup backend was validated; the availability of the frontend token field was not separately confirmed.
+A successful request returns HTTP 201. Open `/login` and authenticate. The setup token is invalidated on successful setup and cannot be retrieved again. Do not attempt setup again if the administrator already exists; use password recovery. The terminal setup backend was validated; the current setup template contains the terminal setup code field; actual headless browser acceptance remains pending.
 
 ## Password Management
 
@@ -143,6 +143,6 @@ Keep password protection enabled on shared hosts. Use a trusted local Linux acco
 
 The installer keeps private configuration outside the repository. Treat `web.env` as executable shell input: it is sourced by the launcher, not parsed as inert data. Only use trusted owner-controlled contents. Do not weaken its permissions (0600 or 0400), or expose private configuration, backups, logs or runtime snapshots. Device credentials are stored as SHA-256 hashes of randomly generated tokens on the server; ESP32 NVS contains the raw device token and Wi-Fi configuration. Telegram secrets and Flask signing material must also remain private.
 
-If exposure is suspected, first make printing safe and restrict access to the affected service or host. For a device token, revoke or rotate the affected credential in the Web UI and reprovision that device, then verify authentication. Revocation does not stop the physical printer. For a Telegram bot token, revoke/regenerate it using Telegram's BotFather, replace the saved token and apply the configuration safely. For an exposed administrator password, change it or use the supported recovery procedure; verify that old sessions no longer authorize access. If signing material, private configuration backups or the Linux account itself may be compromised, treat the host as untrusted until investigated and recover from trusted state. Do not assume a password reset also rotates signing material. Do not simply delete credential files to regain access.
+If exposure is suspected, first make printing safe and restrict access to the affected service or host. For a device token, use controlled USB reprovisioning with explicit credential replacement, or remove the affected device after verified backend stop to revoke its credential. Verify authentication after reprovisioning. Revocation does not stop the physical printer. For a Telegram bot token, revoke/regenerate it using Telegram's BotFather, replace the saved token and apply the configuration safely. For an exposed administrator password, change it or use the supported recovery procedure; verify that old sessions no longer authorize access. If signing material, private configuration backups or the Linux account itself may be compromised, treat the host as untrusted until investigated and recover from trusted state. Do not assume a password reset also rotates signing material. Do not simply delete credential files to regain access.
 
 If a secret entered Git or a shared report, rotate/revoke it even if the latest file no longer contains it; old commits, copies and caches may retain it. Review history separately and do not rewrite shared history without coordination. Follow [backup and recovery instructions](docs/installation.md#5-private-configuration-backup-and-recovery) for preserving legitimate configuration.

@@ -79,7 +79,7 @@ Register a device before associating a printer. An unassociated device can monit
 | Marlin | Serial printer control; configure the correct USB path and baud rate. |
 | Mock | Simulated printer state and commands for tests, not a physical printer. |
 
-Use the printer's actual firmware baud rate; do not assume that it matches the ESP32's provisioning baud rate. Existing printer controller type, serial path and baud rate are editable under Printer management. A conflicting printer edit from another tab is rejected; reload before editing again. Klipper and arbitrary print-job management are not supported by this workflow.
+The reference physical setup is the Ender 3 V2 with MRiscoC Marlin 2.1.3, printer-managed SD-card prints at 250000 baud. Host-streamed jobs and other printer/firmware combinations are not established as supported. Use the printer's actual firmware baud rate; do not assume that it matches the ESP32's provisioning baud rate. Existing printer controller type, serial path and baud rate are editable under Printer management. A conflicting printer edit from another tab is rejected; reload before editing again. Klipper and arbitrary print-job management are not supported by this workflow.
 
 ### Saved and applied configuration
 
@@ -135,6 +135,34 @@ Enable the desired alarm channels per device, save and apply the settings. A new
 
 A successful notification test does not prove that the entire fault detection pipeline or physical printer control works. Global Telegram credentials are shared, while each monitor's enable/disable setting and alarm state are independent. Never include tokens in screenshots, diagnostic logs or issue comments. Network failures can prevent delivery; polling retries after a five-second interruptible delay, but failed outgoing notifications are not guaranteed to be resent. Do not rely on any single alarm channel as proof of protection.
 
+### Create a Telegram bot (optional)
+
+1. In Telegram open the official **@BotFather**, send `/newbot`, choose a name and a unique bot username, and keep the returned token private. Open your new bot and send `/start` or a message from the private chat you want to receive alarms in.
+2. Before the Fault Detector or another polling process starts using this bot, obtain the chat ID with the official Bot API. Use a local Python 3 terminal and the following short diagnostic (token input is hidden, not stored in shell history; do not run it in a logged or shared session). This assumes a newly created bot without an existing webhook or competing polling client. It prints only IDs from message updates, not the messages or token.
+
+```bash
+python3 - <<'PYCODE'
+import getpass, json, urllib.request
+from urllib.error import URLError
+
+token = getpass.getpass('Bot token: ').strip()
+try:
+    with urllib.request.urlopen('https://api.telegram.org/bot' + token + '/getUpdates', timeout=15) as response:
+        data = json.load(response)
+    if not data.get('ok'):
+        raise ValueError('Telegram API rejected the request')
+    ids = {item['message']['chat']['id'] for item in data.get('result', []) if 'message' in item}
+    print('Chat IDs:', ', '.join(map(str, sorted(ids))) or 'No message updates; send your bot a message and retry.')
+except (URLError, ValueError, TimeoutError, KeyError):
+    print('Could not read updates. Check token, connectivity and competing bot clients privately.')
+PYCODE
+```
+
+3. Use your own chat ID; if multiple IDs appear, use a dedicated bot and repeat with a known private chat rather than guessing. In Configuration → **Telegram configuration** (or wizard Step 4), enter bot token and numeric chat ID, save and select **Send Telegram test**. Confirm that the test arrives in the intended chat.
+4. Enable Telegram for each desired device, save and apply the configuration safely. The application shares one bot and chat across monitors. Do not run competing polling clients for the same bot. Do not expose the token in browser URLs, screenshots or logs. If a token is exposed, revoke it with BotFather, replace the saved token and apply the settings.
+
+References: [Telegram bot creation](https://core.telegram.org/bots/features#creating-a-new-bot) and [Bot API](https://core.telegram.org/bots/api#getupdates). No separate Telegram Desktop application is required on the server.
+
 ## 6. Daily monitoring and fault recovery
 
 ### Before starting a print
@@ -159,6 +187,10 @@ A successful notification test does not prove that the entire fault detection pi
 | Active fault | A fault has been detected and latched. | The printer has necessarily paused successfully. |
 
 A connected idle device polls monitoring state without continuously uploading camera frames. The last fresh decoded image stays visible while a new frame loads; expired images are hidden. Unknown or incomplete metrics must not be interpreted as zero faults. Mock printer status is simulated.
+
+### Printer status and availability
+
+The current controller reports Idle, Printing, Paused or Unknown; the Dashboard also recognizes Finished and Error labels if supplied, but the present Marlin/Mock enum does not provide a distinct Finished or Error state. Idle is a reported controller state, not proof that the bed is clear or that a new print can safely start. Check the physical printer. Connection state (Connected, Connecting, Disconnected or Unknown), operation state and control readiness are separate. A paused printer may show restricted control. A timeout is unverified status, not proof of disconnection or a successful pause. Mock status is simulated; a monitor with no controller cannot report physical printer state.
 
 ### When a fault occurs
 
