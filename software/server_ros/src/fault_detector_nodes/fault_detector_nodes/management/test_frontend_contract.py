@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 Firas Houssein
+# SPDX-License-Identifier: AGPL-3.0-only
+
 """Frontend contracts for rendered Jinja pages (no ROS or hardware required)."""
 from pathlib import Path
 from html.parser import HTMLParser

@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 Firas Houssein
+# SPDX-License-Identifier: AGPL-3.0-only
+
 """One fixed, informational desktop test; independent of ROS and saved settings."""
 from pathlib import Path
 import subprocess

@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 Firas Houssein
+# SPDX-License-Identifier: AGPL-3.0-only
+
 """ESP32 serial protocol adapter for the existing 115200-baud firmware.
 
 Never returns raw serial logs, transmitted commands, Wi-Fi passwords or tokens.

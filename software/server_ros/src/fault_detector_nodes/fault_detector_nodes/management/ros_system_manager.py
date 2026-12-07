@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 Firas Houssein
+# SPDX-License-Identifier: AGPL-3.0-only
+
 """Manage one ROS launch in a dedicated user-systemd unit; never shell or sudo."""
 import fcntl
 import json

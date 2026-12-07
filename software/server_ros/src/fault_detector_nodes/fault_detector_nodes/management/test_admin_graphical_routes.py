@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 Firas Houssein
+# SPDX-License-Identifier: AGPL-3.0-only
+
 """Run in the project venv. Uses temporary data and mocked desktop prompts."""
 import unittest
 from unittest.mock import patch

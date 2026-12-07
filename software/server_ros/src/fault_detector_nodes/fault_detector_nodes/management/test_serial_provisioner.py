@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 Firas Houssein
+# SPDX-License-Identifier: AGPL-3.0-only
+
 """Run without ESP32 or PySerial; fake firmware has the exact current responses."""
 import unittest
 from collections import deque

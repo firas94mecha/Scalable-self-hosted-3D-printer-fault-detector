@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 Firas Houssein
+# SPDX-License-Identifier: AGPL-3.0-only
+
 """Run with the project's Python environment: python3 test_pulse_counter_transport.py.
 
 Pure tests need no ROS or Flask; HTTP tests require Flask. ROS callback tests use

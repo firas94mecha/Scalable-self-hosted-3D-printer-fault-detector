@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Firas Houssein
+// SPDX-License-Identifier: AGPL-3.0-only
+
 "use strict";
 
 // This UI edits the saved schema-v2 YAML through the existing authenticated API.

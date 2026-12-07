@@ -1,3 +1,11 @@
+// SPDX-License-Identifier: LGPL-2.1-only
+// Derived from the Espressif Arduino ESP32 CameraWebServer example.
+// Upstream: https://github.com/espressif/arduino-esp32
+// Reference version: 3.3.12
+// See LICENSE.espressif for the upstream license text.
+// Modified by Firas Houssein in 2026.
+// Modification: Selected the AI-Thinker ESP32-CAM board configuration.
+
 #ifndef BOARD_CONFIG_H
 #define BOARD_CONFIG_H
 

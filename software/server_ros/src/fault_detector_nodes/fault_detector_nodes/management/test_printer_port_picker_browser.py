@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 Firas Houssein
+# SPDX-License-Identifier: AGPL-3.0-only
+
 """Optional Chromium integration tests: actual templates, mock HTTP, no USB."""
 import json, os, re, shutil
 from pathlib import Path

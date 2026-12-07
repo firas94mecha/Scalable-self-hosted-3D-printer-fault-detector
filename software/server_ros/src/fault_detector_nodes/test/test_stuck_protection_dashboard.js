@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Firas Houssein
+// SPDX-License-Identifier: AGPL-3.0-only
+
 // Run with Node.js; exercise the real Dashboard presentation logic and config form mapping.
 const assert = require('node:assert/strict');
 const fs = require('node:fs');

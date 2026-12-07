@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 Firas Houssein
+# SPDX-License-Identifier: AGPL-3.0-only
+
 """Read-only first-run and reinstall checks; never print configuration values."""
 import os
 from pathlib import Path

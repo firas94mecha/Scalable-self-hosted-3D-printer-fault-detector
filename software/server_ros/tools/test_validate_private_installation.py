@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 Firas Houssein
+# SPDX-License-Identifier: AGPL-3.0-only
+
 """Private-installation checks with fake dependency modules; no ROS or hardware."""
 import os
 from pathlib import Path

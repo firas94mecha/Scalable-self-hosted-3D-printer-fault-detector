@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Firas Houssein
+// SPDX-License-Identifier: AGPL-3.0-only
+
 "use strict";
 
 // Poll the read-only APIs. ROS access remains entirely on the Flask server.

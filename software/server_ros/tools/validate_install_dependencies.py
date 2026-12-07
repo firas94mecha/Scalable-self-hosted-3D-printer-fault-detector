@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 Firas Houssein
+# SPDX-License-Identifier: AGPL-3.0-only
+
 """CPU dependency smoke checks; no ROS nodes, printer commands or live config."""
 
 import argparse

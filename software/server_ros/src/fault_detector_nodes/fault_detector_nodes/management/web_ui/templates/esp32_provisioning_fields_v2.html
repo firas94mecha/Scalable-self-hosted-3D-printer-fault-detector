@@ -1,4 +1,7 @@
-<div id="esp32-provisioning" data-embedded="{{ 'true' if embedded else 'false' }}">
+{#
+SPDX-FileCopyrightText: 2026 Firas Houssein
+SPDX-License-Identifier: AGPL-3.0-only
+#}<div id="esp32-provisioning" data-embedded="{{ 'true' if embedded else 'false' }}">
 <div class="notice">End active monitoring sessions before connecting or provisioning a device. Identify the actual ESP32 adapter; never select a physical printer serial connection. Close Arduino Serial Monitor or other serial programs.</div>
 {% if not embedded %}<p><a href="/configuration">Manage registered devices</a></p>{% endif %}
 <section class="panel"><h2>1. Select and identify</h2><form id="probe-form"><label for="provision-device">Registered device</label><select id="provision-device" required{% if embedded %} disabled{% endif %}></select><label for="provision-port">USB serial adapter</label><select id="provision-port" required></select><button type="button" id="refresh-ports">Refresh USB adapters</button><label class="checks"><input type="checkbox" id="confirm-esp32" required> I physically verified this is the ESP32-CAM, not a printer.</label><div id="reservation-notice" class="fd-notice" role="status" aria-live="polite" hidden></div><label id="reservation-confirm-row" class="checks" hidden><input type="checkbox" id="confirm-reserved-port"> I disconnected the listed printer(s) and verified this USB adapter is the ESP32. Allow this provisioning operation while ROS is stopped.</label><button type="submit" id="probe-button" disabled>Check firmware and read status</button></form><p id="probe-status" class="feedback" role="status" aria-live="polite" style="white-space:pre-line"></p></section>

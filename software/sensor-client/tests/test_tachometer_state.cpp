@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Firas Houssein
+// SPDX-License-Identifier: AGPL-3.0-only
+
 #include "../esp32-sensor-client/tachometer_state.h"
 #include <cassert>
 #include <iostream>

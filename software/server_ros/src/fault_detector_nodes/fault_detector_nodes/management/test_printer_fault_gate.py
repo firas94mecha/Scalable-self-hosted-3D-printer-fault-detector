@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 Firas Houssein
+# SPDX-License-Identifier: AGPL-3.0-only
+
 """ROS-import regression test: no real node or printer is instantiated."""
 import unittest
 from types import SimpleNamespace

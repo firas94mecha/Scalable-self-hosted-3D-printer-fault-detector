@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Firas Houssein
+// SPDX-License-Identifier: AGPL-3.0-only
+
 // Real dashboard lifecycle controller, mocked DOM and HTTP. No hardware or ROS.
 const assert = require('node:assert/strict');
 const fs = require('node:fs');

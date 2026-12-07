@@ -53,3 +53,44 @@ On the tested Threadripper 1920X workstation, two ESP32 clients at a three-secon
 The management interface is bound to localhost. ESP32 HTTP traffic is authenticated but not encrypted; use a trusted isolated network. This project is not a safety-rated interlock or a replacement for supervising a printer. Loss of a detector or printer connection can degrade protection; a required ROS node failure stops the monitoring backend. Do not rely on notifications or monitoring as the sole means of ensuring safe operation.
 
 The CPU installation workflow has been tested on existing Ubuntu installations, including an isolated checkout and a workstation with two physical ESP32 clients. Optional NVIDIA CUDA was manually validated on that workstation; the standard installer remains CPU-only. Pristine Ubuntu Server installation, actual last-session logout and SSH access remain unverified. Final acceptance and repository security/licensing review are separate release gates. See the installation guide for the current validation boundaries.
+
+## Licensing
+
+Copyright (c) 2026 Firas Houssein.
+
+The Scalable Self-Hosted 3D Printer Fault Detector —
+Community Edition is a multi-license open-source project.
+
+| Component | License |
+|---|---|
+| Original software and firmware | AGPL-3.0-only |
+| Original mechanical and electrical designs | CERN-OHL-S-2.0 |
+| Original documentation and experimental media | CC-BY-4.0 |
+| Third-party components | Respective original licenses |
+
+See:
+
+- [Software license](LICENSE)
+- [Project licensing policy](LICENSING.md)
+- [Hardware license](hardware/LICENSE)
+- [Documentation license](docs/LICENSE)
+- [Third-party notices](THIRD_PARTY_NOTICES.md)
+
+Commercial use of the Community Edition is permitted
+in accordance with the applicable licenses.
+
+Alternative commercial licensing arrangements may be
+offered in the future for materials over which the
+copyright holder holds sufficient licensing rights.
+
+## Contributing
+
+Bug reports, testing feedback, and technical discussions
+are welcome.
+
+External copyrightable contributions are subject to
+technical and licensing review and the project's
+Contributor License Agreement requirements.
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) and
+[CLA.md](CLA.md) for details.

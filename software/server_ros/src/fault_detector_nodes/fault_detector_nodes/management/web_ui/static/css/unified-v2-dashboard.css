@@ -1,3 +1,8 @@
+/*
+ * SPDX-FileCopyrightText: 2026 Firas Houssein
+ * SPDX-License-Identifier: AGPL-3.0-only
+ */
+
 @import url("unified-v2-common.css");
 /* All dashboard rules are intentionally scoped: login and configuration pages remain unchanged. */
 .dashboard-page {

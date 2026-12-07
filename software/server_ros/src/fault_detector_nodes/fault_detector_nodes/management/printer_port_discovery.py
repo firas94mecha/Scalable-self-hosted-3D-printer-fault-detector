@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 Firas Houssein
+# SPDX-License-Identifier: AGPL-3.0-only
+
 """Read-only serial inventory for printer forms. Never opens a serial port."""
 from pathlib import Path
 from serial_provisioner import discover_ports

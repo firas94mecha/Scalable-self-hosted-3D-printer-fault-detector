@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# SPDX-FileCopyrightText: 2026 Firas Houssein
+# SPDX-License-Identifier: AGPL-3.0-only
+
 # Shared CPU wheel installation procedure, for a newly created virtual environment.
 install_cpu_dependencies() (
     set -eo pipefail

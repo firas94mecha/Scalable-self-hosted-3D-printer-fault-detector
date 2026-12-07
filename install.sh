@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# SPDX-FileCopyrightText: 2026 Firas Houssein
+# SPDX-License-Identifier: AGPL-3.0-only
+
 # M13 installation entry point: system prerequisites and application installation.
 
 fail() { printf 'FAIL: %s\n' "$*" >&2; return 1; }

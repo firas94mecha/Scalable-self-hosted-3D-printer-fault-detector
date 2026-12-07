@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 Firas Houssein
+# SPDX-License-Identifier: AGPL-3.0-only
+
 import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory

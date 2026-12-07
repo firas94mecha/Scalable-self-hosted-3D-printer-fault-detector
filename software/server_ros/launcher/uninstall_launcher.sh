@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# SPDX-FileCopyrightText: 2026 Firas Houssein
+# SPDX-License-Identifier: AGPL-3.0-only
+
 
 if (( EUID == 0 )); then
     printf 'Error: Run this uninstaller without sudo.\n' >&2

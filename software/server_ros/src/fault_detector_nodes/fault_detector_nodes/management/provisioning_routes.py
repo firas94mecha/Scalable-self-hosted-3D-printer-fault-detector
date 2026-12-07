@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 Firas Houssein
+# SPDX-License-Identifier: AGPL-3.0-only
+
 """Local authenticated USB provisioning; only fixed firmware commands are sent."""
 from pathlib import Path
 from contextlib import contextmanager

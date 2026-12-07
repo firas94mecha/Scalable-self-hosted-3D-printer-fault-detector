@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 Firas Houssein
+# SPDX-License-Identifier: AGPL-3.0-only
+
 from fault_detector_nodes.alarms import PCAlarm, TelegramAlarm
 from .secrets_manager import SecretsManager
 import copy

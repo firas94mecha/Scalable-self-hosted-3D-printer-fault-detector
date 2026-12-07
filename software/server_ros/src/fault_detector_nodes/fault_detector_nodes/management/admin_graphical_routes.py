@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 Firas Houssein
+# SPDX-License-Identifier: AGPL-3.0-only
+
 """Desktop-authorized setup and recovery. No reusable authorization grants.
 
 The existing UIManager before_request hook enforces local access and checks
