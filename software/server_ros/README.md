@@ -399,8 +399,6 @@ http_receiver
            
 ## project structure
 software/
-├── server/
-│   └── filament_module/
 └── server_ros/
     │
     └── src/
@@ -414,23 +412,6 @@ software/
             ├── filament/
             └── __init__.py
 
-## conceptually
-                    SERVER SOFTWARE
-                         │
-              ┌──────────┴──────────┐
-              │                     │
-              ▼                     ▼
-          server/               server_ros/
-              │                     │
-       Core functionality      ROS 2 integration
-              │                     │
-              │              ┌──────┴──────┐
-              │              │             │
-              │            Nodes       Interfaces
-              │              │             │
-              └──────────────┴─────────────┘
-                             │
-                            ROS 2
                             
 ## QoS
 
