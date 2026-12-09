@@ -1,5 +1,7 @@
 # M12 — Multi-Client Support: Architecture and Integration Report
 
+> Historical development record. Current installation, configuration and detection behavior are described in the Community Edition [operation guide](m13-user-guide.md). Historical values and results below are retained as evidence, not current setup instructions.
+
 **Project:** Scalable Self-Hosted 3D Printer Fault Detector  
 **Milestone:** M12 — Multi-Client Support  
 **Test date:** 2026-11-05  

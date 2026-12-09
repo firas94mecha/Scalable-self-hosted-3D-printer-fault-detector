@@ -1,6 +1,6 @@
 # Scalable Self-Hosted 3D Printer Fault Detector
 
-Community Edition — a self-hosted monitoring and printer-protection system for FDM 3D printers. ESP32-CAM detector devices send camera images and filament telemetry to a ROS 2 server. A local Web UI manages devices, monitoring sessions, optional printer connections and notifications.
+Community Edition — a self-hosted fault monitoring and optional printer-control system for FDM 3D printers. ESP32-CAM detector devices send camera images and filament telemetry to a ROS 2 server. A local Web UI manages devices, monitoring sessions, optional printer connections and notifications.
 
 ## Features
 
@@ -10,23 +10,26 @@ Community Edition — a self-hosted monitoring and printer-protection system for
 - Optional Marlin printer control, a Mock backend for testing, or monitoring without a printer connection.
 - Automatic pause on detected faults when printer control is available; resume is always user-initiated.
 - Desktop, Telegram and ESP32 buzzer alarms with acknowledgment and explicit fault reset.
+- Automatic LED-strip illumination during an active detector monitoring session, using the reference hardware.
 - USB device provisioning, per-device authentication, saved/applied configuration and an independent systemd user monitoring service.
 
 ## Quick start
 
-The installation baseline is Ubuntu 24.04 LTS (x86-64), ROS 2 Jazzy and Python 3.12. The installer uses a CPU inference environment. Use a complete checkout containing the supplied local model and Web UI assets.
+The installation baseline is Ubuntu 24.04 LTS (x86-64), ROS 2 Jazzy and Python 3.12. CPU inference is the default. Windows users can follow the [Ubuntu virtual machine procedure](docs/installation.md#windows-host-ubuntu-virtual-machine-unvalidated); this alternative is not yet validated. Monitor-only use needs no physical printer connection. For tested hardware and printer configurations see [requirements](docs/installation.md#1-requirements-and-validation-baseline).
 
-From the repository root, as a normal user:
+For the planned v1.0.0 distribution, obtain the server, firmware and hardware archives as needed from [GitHub Releases](https://github.com/firas94mecha/Scalable-self-hosted-3D-printer-fault-detector/releases) when published, together with the checksum file. See [download and extraction](docs/installation.md#download-and-extract-the-release). Do not download the full research history just to install the application. Publication and redistribution of required assets remain conditional on release clearance.
+
+After verifying and extracting the server archive (or obtaining a complete development checkout), from its root as a normal user:
 
 ```bash
-./install.sh --desktop
+./install.sh --desktop --configure-ros-repo
 ```
 
-If the ROS APT source needs to be configured, explicitly opt in with `./install.sh --desktop --configure-ros-repo`. For a headless installation, omit `--desktop`. See the installation guide for prerequisites, existing environments and recovery before running the installer on an existing system.
+The command opts in to official ROS APT source setup if needed. If ROS sources are already configured, `./install.sh --desktop` is sufficient. For a headless installation, omit `--desktop`. See the installation guide for prerequisites, existing environments and recovery before running the installer on an existing system.
 
 1. Open **3D Printer Fault Detector** from the desktop application menu, or follow the headless launch instructions.
 2. Complete administrator setup and open Configuration → **Run Quick Wizard**.
-3. Flash an AI Thinker ESP32-CAM with the pinned firmware build, then register and provision it through the wizard.
+3. Follow the [hardware assembly notes](docs/hardware-assembly.md) (maintainer-tested reference design; independent reproduction pending), flash an AI Thinker ESP32-CAM with the pinned firmware build, then register and provision it through the wizard.
 4. Disconnect the programming adapter, power the ESP32 normally, optionally associate a printer, configure notifications and finish setup with authenticated connectivity verification.
 5. On Dashboard, explicitly start monitoring for the desired device.
 
@@ -34,12 +37,23 @@ If the ROS APT source needs to be configured, explicitly opt in with `./install.
 
 On the tested Threadripper 1920X workstation, two ESP32 clients at a three-second frame interval used approximately 1.31 GiB of host memory and 26.76% of one logical CPU with CPU inference. Optional RTX 2060 CUDA inference reduced active CPU consumption to 6.44% of one logical CPU, with approximately 2.72 GiB host memory and 424 MiB combined vision-process VRAM. These are measured results for this configuration, not minimum hardware requirements or a maximum client count. See the [benchmark report](docs/benchmarks/m13-performance.md).
 
+## System architecture
+
+```text
+ESP32-CAM devices (Wi-Fi / HTTP) → shared receiver → independent ROS 2 monitor pipelines
+                                                  → fault manager → alarms / optional Marlin pause
+Local browser → Web UI → saved configuration / USB provisioning / systemd user backend
+```
+
+Each detector has its own monitor; printer association is optional. The same server can manage multiple detectors. The maximum supported device count has not been established.
+
 ## Documentation
 
 - [Server installation, first launch and updates](docs/installation.md)
 - [System configuration and daily operation](docs/m13-user-guide.md)
 - [ESP32 firmware compilation and flashing](software/sensor-client/README.md)
-- [Detector GPIO assignments and electrical verification notes](hardware/sensor-client/Electrical-scheme/README.md)
+- [Hardware assembly and verification](docs/hardware-assembly.md)
+- [Detector GPIO assignments and electrical verification notes](hardware/Electrical-scheme/README.md)
 - [Device provisioning and authentication](docs/esp32_cam_provisioning_and_authentication.md)
 - [Administrator security](administrator-security.md)
 - [Desktop notifications](docs/desktop-notifications.md)
@@ -48,8 +62,14 @@ On the tested Threadripper 1920X workstation, two ESP32 clients at a three-secon
 - [ROS discovery troubleshooting](docs/troubleshooting/ros-discovery.md)
 - [System architecture](docs/m13-architecture.md) and [ESP32 HTTP protocol](docs/protocols/esp32-server-http.md)
 
+- [Release archive specification (maintainers)](docs/release-packaging.md)
+
 ## Operational boundaries
 
 The management interface is bound to localhost. ESP32 HTTP traffic is authenticated but not encrypted; use a trusted isolated network. This project is not a safety-rated interlock or a replacement for supervising a printer. Loss of a detector or printer connection can degrade protection; a required ROS node failure stops the monitoring backend. Do not rely on notifications or monitoring as the sole means of ensuring safe operation.
 
-The CPU installation workflow has been tested on existing Ubuntu installations, including an isolated checkout and a workstation with two physical ESP32 clients. Optional NVIDIA CUDA was manually validated on that workstation; the standard installer remains CPU-only. Pristine Ubuntu Server installation, actual last-session logout and SSH access remain unverified. Final acceptance and repository security/licensing review are separate release gates. See the installation guide for the current validation boundaries.
+The CPU installation workflow has been tested on existing Ubuntu installations, including an isolated checkout and a workstation with two physical ESP32 clients. Optional NVIDIA CUDA was manually validated on that workstation; the standard installer remains CPU-only. Pristine Ubuntu Server installation, actual last-session logout, SSH access and Windows-host virtual machine deployment remain unverified. Final acceptance and repository security/licensing review are separate release gates. See the installation guide for the current validation boundaries.
+
+## Release status and licensing
+
+The documentation and packaging specification are prepared for v1.0.0. Final license and third-party notices, model redistribution and publication require the separate release compliance and security decisions. This development-branch section is provisional; reconcile it with the approved licensing section before publication.

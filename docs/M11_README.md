@@ -1,5 +1,7 @@
 # M11 — Fault Manager Integration, Recovery Workflow, and End-to-End Testing
 
+> Historical development record. Current installation, configuration and detection behavior are described in the Community Edition [operation guide](m13-user-guide.md). Historical values and results below are retained as evidence, not current setup instructions.
+
 **Project:** Scalable Self-Hosted 3D Printer Fault Detector  
 **Milestone:** M11 — Open-Source Printer Control  
 **Issue:** #98 — Fault Manager Integration, End-to-End Testing & Documentation  

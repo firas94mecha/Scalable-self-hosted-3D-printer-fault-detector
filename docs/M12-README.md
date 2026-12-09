@@ -1,5 +1,7 @@
 ## Duplicate HTTP request detection is deferred.
 
+> Historical development record. Current installation, configuration and detection behavior are described in the Community Edition [operation guide](m13-user-guide.md). Historical values and results below are retained as evidence, not current setup instructions.
+
 The current ESP32-CAM firmware sends each captured frame once without application-level retries. TCP handles packet retransmission without duplicating HTTP requests at the application layer.
 
 The server will accept valid frames without maintaining a duplicate-frame registry. Frame metadata (device_id, boot_id, frame_id) remains available for correlation and diagnostics.
