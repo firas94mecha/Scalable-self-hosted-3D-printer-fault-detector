@@ -10,6 +10,7 @@ Community Edition — a self-hosted fault monitoring and optional printer-contro
 - Optional Marlin printer control, a Mock backend for testing, or monitoring without a printer connection.
 - Automatic pause on detected faults when printer control is available; resume is always user-initiated.
 - Desktop, Telegram and ESP32 buzzer alarms with acknowledgment and explicit fault reset.
+- Automatic LED-strip illumination during an active detector monitoring session, using the reference hardware.
 - USB device provisioning, per-device authentication, saved/applied configuration and an independent systemd user monitoring service.
 
 ## Quick start
@@ -28,7 +29,7 @@ The command opts in to official ROS APT source setup if needed. If ROS sources a
 
 1. Open **3D Printer Fault Detector** from the desktop application menu, or follow the headless launch instructions.
 2. Complete administrator setup and open Configuration → **Run Quick Wizard**.
-3. Follow the [hardware assembly notes](docs/hardware-assembly.md) (hardware sign-off pending), flash an AI Thinker ESP32-CAM with the pinned firmware build, then register and provision it through the wizard.
+3. Follow the [hardware assembly notes](docs/hardware-assembly.md) (maintainer-tested reference design; independent reproduction pending), flash an AI Thinker ESP32-CAM with the pinned firmware build, then register and provision it through the wizard.
 4. Disconnect the programming adapter, power the ESP32 normally, optionally associate a printer, configure notifications and finish setup with authenticated connectivity verification.
 5. On Dashboard, explicitly start monitoring for the desired device.
 
@@ -52,7 +53,7 @@ Each detector has its own monitor; printer association is optional. The same ser
 - [System configuration and daily operation](docs/m13-user-guide.md)
 - [ESP32 firmware compilation and flashing](software/sensor-client/README.md)
 - [Hardware assembly and verification](docs/hardware-assembly.md)
-- [Detector GPIO assignments and electrical verification notes](hardware/sensor-client/Electrical-scheme/README.md)
+- [Detector GPIO assignments and electrical verification notes](hardware/Electrical-scheme/README.md)
 - [Device provisioning and authentication](docs/esp32_cam_provisioning_and_authentication.md)
 - [Administrator security](administrator-security.md)
 - [Desktop notifications](docs/desktop-notifications.md)

@@ -2,7 +2,7 @@
 
 The sensor client supplies camera frames and filament telemetry to the Fault Detector server. The supported target for this build profile is the AI Thinker ESP32-CAM.
 
-For GPIO assignments and the scope of the existing hardware notes, see the [electrical scheme guide](../../hardware/sensor-client/Electrical-scheme/README.md). Verify the actual circuit, sensor output levels and power supply before connecting hardware.
+For GPIO assignments and the reference wiring, see the [electrical scheme guide](../../hardware/Electrical-scheme/README.md). Verify the actual circuit, sensor output levels and power supply before connecting hardware.
 
 ## Obtain and prepare the firmware
 
@@ -77,6 +77,8 @@ Reset into normal boot mode if needed. If serial output is unreadable or command
 Register the device in the server Web UI and use the Quick Setup Wizard or USB provisioning controls to configure Wi-Fi, receiver address, device ID and per-device authentication token. Save the settings, power down the ESP32-CAM, disconnect its programming adapter, and restart on its normal power supply. Arduino IDE is not required for wireless operation. The same firmware is used by every detector. Close Arduino Serial Monitor before opening the serial port through the Web UI.
 
 See the [provisioning and authentication guide](../../docs/esp32_cam_provisioning_and_authentication.md) for credential handling, serial diagnostics and recovery. Use only a trusted isolated LAN: the device HTTP transport is not encrypted. Never commit or share Wi-Fi passwords or device tokens.
+
+The reference 12 V LED strip is controlled through GPIO12 and the MOSFET circuit. It remains off at startup and while unconfigured or inactive; it turns on when the device polls an active monitoring state, and off on inactive/failed polls or detected Wi-Fi disconnection. Faults or acknowledgment do not independently turn it off. The nominal poll interval is two seconds, but network timeouts and frame uploads may delay switching. The maintainer reports successful targeted hardware/firmware regression after this change; the recorded build sizes above describe the earlier build, not a new size measurement.
 
 Current firmware transmits `X-Filament-Pulse-Count` for preparation-aware stuck detection. Legacy firmware lacking that header may upload frames but cannot provide the same stuck protection. See [preparation-aware stuck detection](../../docs/preparation-aware-stuck-detection.md).
 
