@@ -110,12 +110,12 @@ install_ros_source() (
 prepare_apt() {
     sudo apt-get update || return 1
     # Universe is only enabled when a required Universe package has no candidate.
-    if ! installed python3-colcon-common-extensions && ! has_candidate python3-colcon-common-extensions; then
-        (( configure_repo )) || { fail 'Universe package unavailable. Review APT sources or opt in with --configure-ros-repo.'; return 1; }
-        apt_missing software-properties-common || return 1
-        sudo add-apt-repository --yes universe || return 1
-        sudo apt-get update || return 1
-        has_candidate python3-colcon-common-extensions || { fail 'Required Universe package still unavailable.'; return 1; }
+    if ! installed python3-venv && ! has_candidate python3-venv; then
+    (( configure_repo )) || { fail 'Universe package unavailable. Review APT sources or opt in with --configure-ros-repo.'; return 1; }
+    apt_missing software-properties-common || return 1
+    sudo add-apt-repository --yes universe || return 1
+    sudo apt-get update || return 1
+    has_candidate python3-venv || { fail 'Required Universe package still unavailable.'; return 1; }
     fi
     if ! installed ros-jazzy-ros-base && ! has_candidate ros-jazzy-ros-base; then
         if ros_source_present; then
