@@ -70,6 +70,23 @@ The management interface is bound to localhost. ESP32 HTTP traffic is authentica
 
 The CPU installation workflow has been tested on existing Ubuntu installations, including an isolated checkout and a workstation with two physical ESP32 clients. Optional NVIDIA CUDA was manually validated on that workstation; the standard installer remains CPU-only. Pristine Ubuntu Server installation, actual last-session logout, SSH access and Windows-host virtual machine deployment remain unverified. Final acceptance and repository security/licensing review are separate release gates. See the installation guide for the current validation boundaries.
 
+## Community and contributions
+
+Contributions to the Community Edition are welcome, including bug reports,
+feature proposals, documentation improvements, software and firmware changes,
+hardware improvements, tests and experimental findings.
+
+- [Contribution guidelines and development testing](CONTRIBUTING.md)
+- [Security policy and private vulnerability reporting](SECURITY.md)
+- [Community code of conduct](CODE_OF_CONDUCT.md)
+
+Before requesting assistance, consult the documentation and search existing
+issues. Community support, maintenance and contribution reviews are provided
+on a best-effort basis, without guaranteed response or resolution times.
+
+External copyrightable contributions are subject to the contribution licensing
+requirements described in the contribution guidelines.
+
 ## Release status and licensing
 
 The documentation and packaging specification are prepared for v1.0.0. Final license and third-party notices, model redistribution and publication require the separate release compliance and security decisions. This development-branch section is provisional; reconcile it with the approved licensing section before publication.

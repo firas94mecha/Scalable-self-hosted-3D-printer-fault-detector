@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Security vulnerability reporting
+    url: https://github.com/firas94mecha/Scalable-self-hosted-3D-printer-fault-detector/security/policy
+    about: Read the security policy before disclosing a vulnerability. Do not publish exploit details in an issue.
