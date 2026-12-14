@@ -4,7 +4,7 @@
 
 Welcome! This guide takes you from an empty workbench to your first monitored print. You do not need to write code, learn ROS or edit configuration files.
 
-> **Release preparation:** this is the manual for the planned v1.0.0 release. The download names below are proposed until the release is published. The reference hardware and CPU software have been tested by the maintainer. The Windows/VirtualBox route was also exercised successfully on Ubuntu 24.04.5 LTS after correcting candidate packaging and installer issues. A clean retest with the final approved archives and independent hardware reproduction remain release acceptance requirements.
+> **Release preparation:** this is the manual for the planned v1.0.0 release. The combined archive name and layout below are proposed until the release is published. The reference hardware and CPU software have been tested by the maintainer. The Windows/VirtualBox route was also exercised successfully on Ubuntu 24.04.5 LTS after correcting candidate packaging and installer issues. A clean retest with the final approved combined archive and independent hardware reproduction remain release acceptance requirements.
 
 ## Your first setup at a glance
 
@@ -85,7 +85,7 @@ The detector also contains a light strip and a buzzer. The light turns on when m
 
 ### Shopping list for one detector
 
-Use the camera and sensor block component tables in [Chapter 5](#5-build-the-detector) to prepare the required parts and fasteners. The hardware archive includes `hardware/BOM/BOM.xlsx` with procurement references. Check part dimensions, ratings and pin arrangements before ordering. In addition to the assembly tables, prepare the 12 V DC supply (reference: 3 A), 12 V LED strip, PTFE tubing (3 mm inner / 4 mm outer diameter), 2N2222 transistor, one 330 Ω resistor, one 100 Ω resistor, one 100 kΩ resistor, 28 AWG signal wire, 20 AWG power wire and heat-shrink insulation.
+Use the camera and sensor block component tables in [Chapter 5](#5-build-the-detector) to prepare the required parts and fasteners. The combined release includes `hardware/BOM/BOM.xlsx` with procurement references. Check part dimensions, ratings and pin arrangements before ordering. In addition to the assembly tables, prepare the 12 V DC supply (reference: 3 A), 12 V LED strip, PTFE tubing (3 mm inner / 4 mm outer diameter), 2N2222 transistor, one 330 Ω resistor, one 100 Ω resistor, one 100 kΩ resistor, 28 AWG signal wire, 20 AWG power wire and heat-shrink insulation.
 
 The LED strip length, wire and tube cut lengths, actual component ratings and fit must be checked for your build. The converter's advertised rating is not a measured continuous-current rating. The MOSFET must be checked at the actual 3.3 V gate voltage and LED load. Do not buy an incompatible substitute merely because it looks the same.
 
@@ -195,7 +195,7 @@ Stay on Ubuntu 24.04 LTS. Do not manually install ROS, PyTorch or other Fault De
 
 #### Transfer files from Windows if needed
 
-Downloading the release archives directly inside Ubuntu is simplest. If you have already downloaded them on Windows, use a shared folder instead of depending on drag and drop.
+Downloading the release archive directly inside Ubuntu is simplest. If you have already downloaded it on Windows, use a shared folder instead of depending on drag and drop.
 
 - Install VirtualBox Guest Additions if needed: in Ubuntu run the commands below, then choose **Devices → Insert Guest Additions CD Image** in the running VM. Open the mounted disc and run its Linux installer, or run the second block if it is mounted at the usual path. Reboot after successful installation.
 
@@ -220,7 +220,7 @@ sudo reboot
 sudo usermod -aG vboxsf "$USER"
 ```
 
-Open `/media/sf_Downloads/` in Ubuntu's file manager (the mount path can differ if you chose another name) and copy the archives into Ubuntu's own `~/Downloads/`. Do not extract or install into the Windows shared folder.
+Open `/media/sf_Downloads/` in Ubuntu's file manager (the mount path can differ if you chose another name) and copy the archive into Ubuntu's own `~/Downloads/`. Do not extract or install into the Windows shared folder.
 
 If drag and drop reports `VBOX_E_DND_ERROR`, check Guest Additions and **Devices → Drag and Drop → Bidirectional**. Drag and drop may not work in a Wayland session. If necessary, log out and select **Ubuntu on Xorg** from the login screen if available, or use shared folders instead. Do not change security settings to make file transfer work.
 
@@ -228,29 +228,72 @@ The detector must reach the Ubuntu guest's IP address, not the Windows computer'
 
 ## 4. Download the files
 
-Open the project's [GitHub Releases page](https://github.com/firas94mecha/Scalable-self-hosted-3D-printer-fault-detector/releases) in Ubuntu. When the approved v1.0.0 release is available, download these files to your **Downloads** folder. You do not need to clone the repository or download its full research history.
+Open the project's [GitHub Releases page](https://github.com/firas94mecha/Scalable-self-hosted-3D-printer-fault-detector/releases) in Ubuntu. When the approved v1.0.0 release is available, download **`fault-detector-v1.0.0.tar.gz`** to your Downloads folder.
 
-| Planned filename | What it contains |
+This single archive contains everything supplied by the project for building, installing and using the detector. You do not need separate server, firmware or hardware downloads, or a clone of the repository. Internet access is still required to install external software dependencies and Arduino tools.
+
+| Included files | Purpose |
 | --- | --- |
-| `fault-detector-server-v1.0.0.tar.gz` | The computer application and required model |
-| `fault-detector-firmware-v1.0.0.zip` | The program for the ESP32-CAM |
-| `fault-detector-hardware-v1.0.0.zip` | Parts to print, CAD files, wiring drawing and BOM |
-| `SHA256SUMS.txt` | A list of checksums to check the downloaded files |
+| `install.sh` and `software/server_ros/` | Computer application, required model and installation tools |
+| `software/sensor-client/` | ESP32-CAM firmware |
+| `hardware/` | Printable parts, CAD files, wiring drawing and bill of materials (BOM) |
+| `docs/USER_MANUAL.md` and `docs/assets/` | This illustrated user manual and its images |
 
-If the final release uses different names, use the names on its verified release page instead. Do not use packages or model files from an unknown source.
+If the final release uses a different filename, use the actual filename from its verified release page and adjust the commands accordingly. Do not use packages or model files from an unknown source.
 
-Check the downloads in Ubuntu Terminal:
+### Verify the download
+
+Open Ubuntu Terminal and run:
 
 ```bash
 cd "$HOME/Downloads"
-sha256sum --ignore-missing --check SHA256SUMS.txt
+sha256sum fault-detector-v1.0.0.tar.gz
 ```
 
-**Expected:** each of the three archives you downloaded has its own `OK` line. If any file says `FAILED` or has no checksum entry, stop and obtain the correct file. A checksum checks that your download matches the checksum list; it does not by itself prove who published it.
+Compare the complete SHA-256 hash displayed in Terminal with the hash published on the official release page. They must match exactly. If you copied the archive from Windows, perform this check after copying it to Ubuntu. If the hash does not match or no official checksum is available, stop and obtain the verified release. A checksum checks that your download matches the published value; it does not by itself prove who published it. No separate checksum-file download is necessary when the hash is published on the release page.
 
-If you copied archives from Windows, verify the checksums after copying. Do not rename a ZIP or uncompressed TAR to `.tar.gz`; the extension does not convert the format. The server archive must be a genuine gzip-compressed TAR produced by the release process.
+Check the archive format, integrity and contents:
 
-Extract the firmware and hardware ZIP files using Ubuntu's file manager: right-click each ZIP, choose **Extract Here**, then open the resulting folder. Keep the original internal folder structure. In the hardware folder you will find `hardware/BOM/`, `hardware/enclosure/` and `hardware/Electrical-scheme/`. Keep these folders together. The server archive will be extracted in Chapter 7.
+```bash
+file fault-detector-v1.0.0.tar.gz
+gzip -t fault-detector-v1.0.0.tar.gz
+tar -tzf fault-detector-v1.0.0.tar.gz
+```
+
+The `file` output should include `gzip compressed data`. The `gzip -t` command should succeed silently. If either check fails, or TAR reports `not in gzip format`, stop and obtain the correct archive. Renaming a ZIP or uncompressed TAR to `.tar.gz` does not convert it.
+
+### Extract the release once
+
+The archive should contain a single top-level folder named `fault-detector-v1.0.0/`. Extract it into Ubuntu's own filesystem, not into a Windows shared folder. The following commands refuse to unpack over an existing directory:
+
+```bash
+mkdir -p "$HOME/Applications" && cd "$HOME/Downloads" &&
+if [ ! -e "$HOME/Applications/fault-detector-v1.0.0" ] &&
+   [ ! -L "$HOME/Applications/fault-detector-v1.0.0" ]; then
+    tar -xzf fault-detector-v1.0.0.tar.gz -C "$HOME/Applications"
+else
+    echo 'This folder already exists. Stop and choose a new location.'
+fi
+```
+
+Open the extracted `fault-detector-v1.0.0` folder in the file manager, inside your home directory's `Applications` folder. Its main contents are organized as follows (other release documentation and legal notices may also be present):
+
+```text
+fault-detector-v1.0.0/
+├── install.sh
+├── software/
+│   ├── server_ros/
+│   └── sensor-client/
+├── hardware/
+│   ├── BOM/
+│   ├── Electrical-scheme/
+│   └── enclosure/
+└── docs/
+    ├── USER_MANUAL.md
+    └── assets/
+```
+
+Keep this folder and its internal structure together so the installer and illustrated manual can find their files. All project files are now ready: use `hardware/` in Chapters 5 and 6, run the application installer from the release root in Chapter 7, and use `software/sensor-client/` in Chapter 8. There is no need to extract another project archive.
 
 ## 5. Build the detector
 
@@ -264,7 +307,7 @@ There are three groups of printed parts:
 | Light frame | Holds the 12 V LED strip that lights the print. |
 | Sensor block | Holds the filament motion, runout and tangle sensors. |
 
-Navigate to `hardware/enclosure/stl/` in the extracted hardware archive. The STL files are organized into three folders corresponding to the detector's main assemblies.
+Navigate to `hardware/enclosure/stl/` in the extracted release folder. The STL files are organized into three folders corresponding to the detector's main assemblies.
 
 Import the following files into your preferred slicer and prepare them for printing:
 
@@ -610,7 +653,7 @@ Check that the acknowledgment button operates freely, the camera lens and fan ar
 
 > **Keep the power supply disconnected during assembly.** Use only the specified external low-voltage supply and do not modify the printer's mains wiring. If you are unfamiliar with electrical assembly, seek assistance from someone with relevant experience. Verify all connections, supply voltages and polarity before applying power. The provided schematic is a reference design, not a certified electrical circuit.
 
-The connection drawing is located at `hardware/Electrical-scheme/Connection.PNG` in the extracted hardware archive. It is also shown below when the manual is viewed with the corresponding repository or release files.
+The connection drawing is located at `hardware/Electrical-scheme/Connection.PNG` in the extracted release folder. It is also shown below when the manual is viewed with the corresponding repository or release files.
 
 ![Reference detector connection drawing](../hardware/Electrical-scheme/Connection.PNG)
 
@@ -680,41 +723,46 @@ Use a suitable current-limited bench supply for first power checks where practic
 
 Do this inside Ubuntu, with no active print depending on monitoring. The installer will prepare the required software automatically. You do not need to install ROS or Python packages by hand.
 
-Open Terminal and type:
+Use the combined release folder already extracted in Chapter 4. If you have not extracted it yet, complete Chapter 4 first.
+
+Open Terminal and run:
 
 ```bash
-cd "$HOME/Downloads"
-mkdir -p "$HOME/Applications"
-```
-
-Check the server archive's format, integrity and contents:
-
-```bash
-file fault-detector-server-v1.0.0.tar.gz
-gzip -t fault-detector-server-v1.0.0.tar.gz
-tar -tzf fault-detector-server-v1.0.0.tar.gz
-```
-
-The `file` output should include `gzip compressed data`. The `gzip -t` command should succeed silently. If either check fails, or TAR reports `not in gzip format`, stop and obtain the correct release archive. Do not extract an invalid archive.
-
-It should contain a single top-level folder named `fault-detector-server-v1.0.0/`. Extract it into a new location only. The next block refuses to unpack over an existing directory:
-
-```bash
-if [ ! -e "$HOME/Applications/fault-detector-server-v1.0.0" ]; then
-    tar -xzf fault-detector-server-v1.0.0.tar.gz -C "$HOME/Applications"
-else
-    echo 'This folder already exists. Stop and choose a new location.'
-fi
-```
-
-Open the extracted folder in Terminal:
-
-```bash
-cd "$HOME/Applications/fault-detector-server-v1.0.0"
+cd "$HOME/Applications/fault-detector-v1.0.0"
 ls -l install.sh
 ```
 
-You should see `install.sh` with executable permissions (for example `-rwxr-xr-x`). If it is missing or not executable, stop and check the archive and current folder. A correctly packaged release preserves Linux executable modes and LF line endings. Keep this application folder in the same place after installation. Do not move it to a new location after installing.
+You should see `install.sh` with executable permissions (for example `-rwxr-xr-x`). If it is missing or not executable, stop and check the archive and current folder. A correctly packaged release preserves Linux executable modes and LF line endings. Keep this release folder in the same place after installation. Do not move it to a new location after installing.
+
+### Windows-prepared archive — check Linux line endings
+
+A correctly generated release archive already contains LF (Linux) line endings. This step is only needed if files prepared on Windows contain CRLF (Windows) line endings; running Ubuntu in VirtualBox alone does not require conversion.
+
+Before running the installer, check the extracted files from the application root:
+
+```bash
+file install.sh software/server_ros/launcher/fault-detector.desktop
+```
+
+If either file reports `CRLF line terminators`, or other shell scripts in your trusted candidate are known to contain CRLF, run the following from the application root, before installation:
+
+```bash
+find . -type f -name '*.sh' -exec sed -i 's/\r$//' {} +
+sed -i 's/\r$//' software/server_ros/launcher/fault-detector.desktop
+```
+
+These commands were needed during the Windows/VirtualBox instruction-following test. They remove carriage returns at the ends of shell-script and desktop-template lines. Do not apply them to an existing built workspace or an untrusted download. If an official release contains CRLF, report the packaging defect and obtain a corrected archive where possible; these local repairs do not change the original archive or its checksum. Do not modify the published checksum to hide the defect.
+
+Check the installer again:
+
+```bash
+file install.sh software/server_ros/launcher/fault-detector.desktop
+bash -n install.sh
+```
+
+The CRLF indication should be gone and the Bash syntax check should succeed silently. If `install.sh` is not executable, obtain a corrected release; for a trusted internal candidate only, restore its executable bit with `chmod +x install.sh` and verify the other required entry-point permissions against the reviewed repository before continuing.
+
+### Run the installer
 
 Check the prerequisites without installing anything:
 
@@ -763,7 +811,7 @@ If your Ubuntu user is not in the `dialout` group (the usual group for USB seria
 sudo usermod -aG dialout "$USER"
 ```
 
-Log out of Ubuntu completely and log back in. Check `id -nG` again and verify the adapter is still attached to the VM. Do this before starting monitoring. Do not run Arduino IDE or the application as root or change USB permissions to allow everyone access.
+Log out of Ubuntu completely and log back in, or restart Ubuntu (`sudo reboot`). Close any previously running Arduino IDE session before using the new group membership. Check `id -nG` again and verify the adapter is still attached to the VM. Do this before starting monitoring. Do not run Arduino IDE or the application as root or change USB permissions to allow everyone access.
 
 ## 8. Program the ESP32-CAM
 
@@ -786,6 +834,15 @@ sudo apt install libfuse2t64
 ./arduino-ide_2.3.11_Linux_64bit.AppImage
 ```
 
+   If Arduino IDE still closes immediately or reports a Chromium/Electron sandbox error, use the following fallback from the Downloads folder. This was required during the successful Ubuntu/VirtualBox test:
+
+```bash
+cd "$HOME/Downloads"
+./arduino-ide_2.3.11_Linux_64bit.AppImage --no-sandbox
+```
+
+   The `--no-sandbox` flag disables Chromium/Electron's sandbox for this IDE process and reduces security isolation. Use it only when the normal launch fails with a sandbox error, with the official Arduino download and trusted sketches, libraries and board packages, preferably in a dedicated VM. Do not disable AppArmor or sandbox restrictions system-wide. See the [official Arduino IDE installation instructions](https://docs.arduino.cc/software/ide-v2/tutorials/getting-started/ide-v2-downloading-and-installing) for launch troubleshooting. Close the IDE when you finish programming.
+
    Do not run Arduino IDE with `sudo`. If you downloaded a ZIP instead, extract it and open the Arduino IDE executable inside the extracted folder. Windows-native flashing is also possible, but the tested VM workflow uses the IDE inside Ubuntu.
 
 2. In Arduino IDE, open **File → Preferences** and put this address in **Additional boards manager URLs**:
@@ -799,7 +856,7 @@ https://espressif.github.io/arduino-esp32/package_esp32_index.json
 
 ### Step B — Open the project firmware
 
-In the extracted firmware archive, find and open this file with Arduino IDE:
+In the release folder extracted in Chapter 4 (`~/Applications/fault-detector-v1.0.0/`), find and open this file with Arduino IDE:
 
 ```text
 software/sensor-client/esp32-sensor-client/esp32-sensor-client.ino
@@ -854,7 +911,7 @@ If you cannot identify the device or upload fails, check Chapter 16 before tryin
 Alternatively, in Terminal run:
 
 ```bash
-cd "$HOME/Applications/fault-detector-server-v1.0.0"
+cd "$HOME/Applications/fault-detector-v1.0.0"
 ./software/server_ros/launcher/launch_web_ui.sh
 ```
 
@@ -1193,14 +1250,14 @@ Check the physical printer before fixing the software. If it is not safe, use it
 
 | Problem | Try this first |
 | --- | --- |
-| Installer fails | Read the first error. Check internet access, free disk space, correct Ubuntu version and the complete server archive. Retry the prerequisite check. Do not install random Python packages or run system pip as root. |
+| Installer fails | Read the first error. Check internet access, free disk space, correct Ubuntu version and the complete release archive. Retry the prerequisite check. Do not install random Python packages or run system pip as root. |
 | App icon missing | Confirm the full desktop installation succeeded; open from Terminal using Chapter 9. To repair desktop integration alone, run `./software/server_ros/launcher/install_launcher.sh --with-polkit` from the installed application root. |
 | Browser shows 404 | Enter `http://127.0.0.1:5000/login`, not just the root address. In a VM, open it in Ubuntu. |
 | USB adapter missing | Check Windows Device Manager (for a VM), the VirtualBox Devices → USB menu (QinHeng for the tested adapter), `lsusb`, actual USB port, data cable and `dialout` membership. Refresh the adapter list. |
-| USB port busy | Close Arduino Serial Monitor and any other identified serial program. Stop the monitoring backend safely if necessary. |
+| USB port busy or permission denied | For `Errno 13`, check `id -nG` and `ls -l /dev/ttyUSB0` (use the actual port). Add your user to `dialout` if needed and log out/in or reboot (Chapter 7). For a busy port, close Arduino Serial Monitor and other identified serial programs. Stop the backend safely if necessary. |
 | Arduino upload fails | Verify the correct adapter and `/dev/ttyUSB*` or `/dev/ttyACM*` port, power, board settings and bootloader mode (GPIO0-to-GND if required). Do not select a virtual `/dev/ttyS*` port or printer adapter by mistake. |
-| Arduino AppImage does not open | Make it executable and, if FUSE is missing, install `libfuse2t64` as described in Chapter 8. |
-| Drag and drop to VM fails | Check Guest Additions and drag-and-drop settings, or use a VirtualBox shared folder and copy archives to Ubuntu's own Downloads directory (Chapter 3). |
+| Arduino AppImage does not open | Make it executable; if FUSE is missing, install `libfuse2t64`. If it still fails with a sandbox error, use the conditional `--no-sandbox` workaround and security precautions in Chapter 8. |
+| Drag and drop to VM fails | Check Guest Additions and drag-and-drop settings, or use a VirtualBox shared folder and copy the release archive to Ubuntu's own Downloads directory (Chapter 3). |
 | Firmware check fails | Reset into normal boot, use 115200 serial speed and verify `PING` → `PONG`. Close Serial Monitor before retrying the wizard. |
 | Device not Connected | Check power, 2.4 GHz Wi-Fi, network name/password, Ubuntu address, receiver port, saved settings and current device identity/token. Disconnect the programming adapter and power normally. |
 | Device Connected but no picture | Start monitoring on that device, then check for fresh frames and camera initialization. Connected alone does not mean monitoring is active. |
@@ -1217,12 +1274,13 @@ These checks apply if an installation fails. The final official release should n
 
 | Error | What to do |
 | --- | --- |
-| `gzip: stdin: not in gzip format` | Verify `file` and `gzip -t` as in Chapter 7; obtain the correct archive. |
+| `gzip: stdin: not in gzip format` | Verify `file` and `gzip -t` as in Chapter 4; obtain the correct archive. |
 | `./install.sh: Permission denied` | Check `ls -l install.sh`. An official release should preserve executable permissions. Check that you extracted to Ubuntu's own filesystem. Obtain a corrected archive if needed. |
-| `/usr/bin/env: 'bash\r': No such file or directory` | Windows CRLF line endings have entered the Linux script. Obtain a corrected release; do not run the installer as root or rewrite arbitrary files. |
+| `/usr/bin/env: 'bash\r': No such file or directory` | Windows CRLF line endings have entered the Linux script. Obtain a corrected release, or for a trusted Windows-prepared candidate follow the targeted LF repair in Chapter 7. Do not run the installer as root. |
 | `FAIL: Required Universe package still unavailable.` | Check internet access and report the exact installer error if it persists. A candidate installer incorrectly checked for a ROS package before configuring its repository; this requires a release-side correction, not manually installing ROS. |
 | `Could not get lock /var/lib/dpkg/lock-frontend` | Another package manager is running. Follow the lock instructions below, then retry. |
-| `Unable to generate desktop entry. Check the template and its placeholders.` | The desktop launcher failed to generate. If runtime checks passed, the core may be installed, but installation is not complete. Check for an invalid or CRLF template, obtain a corrected release or contact the maintainer. After correction, retry launcher integration below. |
+| `Unable to generate desktop entry. Check the template and its placeholders.` | Check the desktop template for CRLF (`file software/server_ros/launcher/fault-detector.desktop`). Obtain a corrected release or use the targeted template repair in Chapter 7 for a trusted candidate. If the core checks passed, retry launcher integration below. |
+| `Existing venv is incomplete or unsafe` or `Existing CMake cache uses a different interpreter` | The installer preserved an incompatible environment or build. Use a fresh extraction of a clean archive without generated `.venv/`, `build/`, `install/` or `log/` directories under `software/server_ros/`. See the recovery instructions in `software/server_ros/README.md`. Do not edit the CMake cache, delete private configuration or bypass the safety checks. |
 
 #### APT is busy with automatic updates
 
@@ -1248,7 +1306,7 @@ Press Ctrl+C to exit the log viewer; this does not stop updates. Once the packag
 
 #### Retry the desktop launcher after a corrected template
 
-If the core runtime and private configuration checks passed and only launcher generation failed, correct the release files through the maintainer first. From the installed application root, retry only desktop integration:
+If the core runtime and private configuration checks passed and only launcher generation failed, obtain a corrected template or, for a trusted Windows-prepared candidate, normalize only the CRLF desktop template using the second `sed` command in Chapter 7. Do not rerun the recursive shell-script repair in a built workspace. From the installed application root, retry only desktop integration:
 
 ```bash
 ./software/server_ros/launcher/install_launcher.sh --with-polkit
@@ -1310,13 +1368,13 @@ Keep the displayed backup path and the release version somewhere safe and privat
 
 1. Read the new release's notes and confirm that it supports your existing settings and hardware. Back up as above.
 2. Stop the monitoring backend, Web UI and any manual monitoring processes. Do not update during a print.
-3. Download and check the new release, then extract it into a **new** stable folder. Do not unpack over the existing installation or copy its virtual environment or build folders into the new one.
+3. Download and verify the new combined release archive as in Chapter 4, then extract it into a **new** stable folder. Do not unpack over the existing installation or copy its virtual environment or build folders into the new one.
 4. Run the new release's full installer in that new folder. It normally preserves the existing private configuration and installs a launcher pointing to the new path. Do not run two installations under the same account at once.
 5. Open the app and check the administrator login, saved devices, authenticated connections, fresh frames and supported controls. Start monitoring explicitly when safe. Keep the old folder and backup until the new version is accepted.
 
 If an update fails, safely stop the new instance. Restore a compatible trusted private backup only if needed, preserving original file paths, ownership and permissions. Do not restore stale runtime snapshots as though a backend were running. Relaunch the previous application from its original folder and reinstall its desktop integration if needed. If uncertain, ask for help before overwriting private data. Cross-version migration and rollback are not automated guarantees.
 
-Firmware updates are separate: follow Chapter 8 using the new approved firmware, with the documented partition layout and full erase disabled if appropriate. Verify saved settings and reprovision if necessary. Recheck hardware and alerts before relying on the new version.
+Updating the firmware is a separate operation, even though it is included in the same release archive: follow Chapter 8 using the new approved firmware, with the documented partition layout and full erase disabled if appropriate. Verify saved settings and reprovision if necessary. Recheck hardware and alerts before relying on the new version.
 
 ### Remove the application
 
@@ -1333,7 +1391,7 @@ This removes the desktop integration, not the installation, private settings or 
 
 Skip this chapter for ordinary desktop or VM use. A headless computer has no desktop screen. Its complete pristine-server/SSH/logout workflow remains to be validated. Desktop notifications need a working graphical session, so use Telegram and/or the ESP32 buzzer instead.
 
-Follow the Ubuntu prerequisites and server archive extraction in Chapters 3, 4 and 7, but install without desktop integration:
+Follow the Ubuntu prerequisites in Chapter 3, extract the combined release in Chapter 4, and check the installer permissions and line endings in Chapter 7. From the extracted release root, install without desktop integration:
 
 ```bash
 ./install.sh --configure-ros-repo
@@ -1382,11 +1440,11 @@ Follow the interactive prompts. On a headless server, do not assume monitoring s
 ## 19. Important limits
 
 - The normal supported installation baseline is Ubuntu 24.04, x86-64, CPU inference, ROS 2 Jazzy and Python 3.12. Optional NVIDIA GPU inference has been tested manually on one workstation but is not part of this beginner installation; do not modify a working CPU environment to try it.
-- Preliminary Windows/VirtualBox testing on Ubuntu 24.04.5 LTS passed after candidate corrections, including firmware compilation/upload, USB provisioning and the monitor-only workflow. The tested VM screenshots do not establish support for all host hardware, virtual network configurations or Marlin control in a VM. Final clean-archive testing remains necessary.
+- Windows/VirtualBox instruction-following testing passed per the maintainer on 14 December 2026 after candidate corrections, including the LF repair and Arduino IDE launch workaround documented in Chapters 7 and 8. Earlier testing used Ubuntu 24.04.5 LTS and covered firmware compilation/upload, USB provisioning and the monitor-only workflow. The tested VM screenshots do not establish support for all host hardware, virtual network configurations or Marlin control in a VM. Final clean-archive testing remains necessary.
 - Two physical ESP32 clients have been tested on the reference workstation. This is not a measured maximum device count or a minimum computer specification. Two simultaneous physical printer controllers and other printer firmware/job types have not been established as supported.
 - The updated reference mechanical design, wiring, sensors and session-controlled illumination passed the maintainer's targeted regression testing. Independent hardware reproduction, formal electrical qualification and verified slicer settings are not established by that result. The assembly photographs and diagrams describe the maintainer’s reference build.
 - Fault detection, connection status, images, alerts and printer commands are not instantaneous or guaranteed. Loss of communication, stale data and software failures can reduce protection. A required monitoring process failure can stop the entire backend; check every affected printer.
 - Never assume that a detected fault, an alarm, a successful command or a lit LED proves that the physical printer is safe. The system does not automatically resume printing and does not manage or cancel print jobs. Use the printer's normal controls when necessary.
-- Before public release, the final archives, model and third-party assets must pass security, licensing and release acceptance. Until then, the file names and distribution procedure in this manual remain provisional.
+- Before public release, the combined archive, model and third-party assets must pass security, licensing and release acceptance. Until then, the archive name, layout and distribution procedure in this manual remain provisional.
 
 **Ready to print?** Check that your detector is securely fitted, the backend is Running, the correct device is Connected, monitoring is active, camera and sensor data are fresh, the desired alarm channels work, and optional printer control is verified. Then start your print normally and keep it supervised.
