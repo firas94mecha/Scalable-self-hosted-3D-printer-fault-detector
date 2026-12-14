@@ -319,7 +319,7 @@ Import the following files into your preferred slicer and prepare them for print
 
 ### Print preparation
 
-The reference BOM specifies PETG and TPU. Use TPU for the flexible roller (`TPU.STL`) and check the material, dimensions, orientation and supports for the remaining parts before printing. Exact slicer settings are not specified. Print and clean the required components, then check their fit. The assembly tables also identify the camera and sensor block covers (A2 and A6); verify that the supplied print exports contain both covers before starting, since their individual STL filenames are not identified in the print list above.
+The reference BOM specifies PETG and TPU. Use TPU for the flexible roller (`TPU.STL`) and check the material, dimensions, orientation and supports for the remaining parts before printing. Exact slicer settings are not specified. Print and clean the required components, then check their fit. The camera block cover (A2) and sensor block cover (A6) are included in their respective Base.STL files together with the corresponding bases. Separate cover STL files are therefore not required.
 
 ### Assembly sequence
 

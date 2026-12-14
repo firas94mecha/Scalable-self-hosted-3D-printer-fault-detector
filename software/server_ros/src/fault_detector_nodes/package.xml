@@ -5,7 +5,10 @@
   <version>0.0.0</version>
   <description>TODO: Package description</description>
   <maintainer email="fir@todo.todo">fir</maintainer>
+  <!-- Original Fault Detector software -->
   <license>AGPL-3.0-only</license>
+
+  <!-- Upstream ROS-generated test code -->
   <license>Apache-2.0</license>
 
   <test_depend>ament_copyright</test_depend>
