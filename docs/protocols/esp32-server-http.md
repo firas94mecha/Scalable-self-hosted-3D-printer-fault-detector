@@ -136,7 +136,7 @@ Standard HTTP headers may still be added by the HTTP client library.
 ### Request body
 The request body contains exactly frame->len JPEG bytes beginning at frame->buf
 Supported image format: JPEG only
-Current firmware resolution: 640 × 480 (receiver checks JPEG markers, not image dimensions)
+Current production sketch default: XGA (1024 × 768); VGA (640 × 480) was also used in testing. Receiver checks JPEG markers, not image dimensions.
 Maximum accepted image size: 1,048,576 bytes (1 MiB)
 Empty body is valid: no
 
@@ -266,7 +266,7 @@ Frame identity is the device ID, boot ID and frame ID. The current receiver does
 
 ## 12. Size and format limits
 Image encoding	JPEG
-Resolution	640 × 480
+Resolution	XGA default; not a receiver-enforced resolution
 Maximum body size	1,048,576 bytes
 Minimum body size	Greater than zero
 Metadata format	HTTP headers

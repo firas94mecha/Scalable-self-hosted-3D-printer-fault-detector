@@ -1,3 +1,5 @@
-Mechanical design records describe the component layout and assemblies.
-/step - has the main parts as .step files.
-/stl has the printable parts as stl.  
+# Detector enclosure and mechanical design
+
+The updated reference design provides mechanical design references and manufacturing assets for the camera block, sensor block and light frame. The camera block now includes a microswitch and printable `button.STL`; the obsolete camera LED holders have been removed in favor of the separate light-frame/LED-strip arrangement recorded in the updated BOM.
+
+See the hardware assembly guide for the assembly references. The camera and sensor bases have updated STEP/STL exports. The maintainer confirms the sensor assembly STEP is current, the required STL files are complete and the updated physical parts fit. Not every CAD model is a printable component. See the [hardware assembly guide](../../docs/hardware-assembly.md) for the updated BOM, available print exports, assembly sequence and physical acceptance checks. Exact print settings and fastener placement are not fully documented; independent reproduction remains pending. Third-party CAD asset redistribution remains conditional on release clearance.

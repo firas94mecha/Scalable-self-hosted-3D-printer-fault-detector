@@ -1,0 +1,98 @@
+name: Bug report
+description: Report a defect, regression or compatibility problem.
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Search existing issues and review the documentation first. Do not report security vulnerabilities here; follow the repository's SECURITY.md.
+
+        **Privacy:** Do not include passwords, Telegram bot tokens, device authentication tokens, administrator credentials, private configuration files, personally identifying information or unredacted network diagnostics. Redact logs and screenshots before posting.
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem description
+      description: Explain what is wrong and which component is affected.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Steps to reproduce
+      description: Include relevant prerequisites and a minimal reproducible example if possible.
+      placeholder: |
+        1. ...
+        2. ...
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual behavior
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Project version or commit
+      description: Release tag, commit hash or unknown if you cannot determine it.
+    validations:
+      required: true
+  - type: textarea
+    id: environment
+    attributes:
+      label: Software and deployment environment
+      description: Fill in the relevant information, including any departures from the documented baseline.
+      placeholder: |
+        Ubuntu version:
+        ROS distribution:
+        Python version:
+        Desktop or headless deployment:
+        CPU or GPU inference:
+        Browser (if applicable):
+  - type: dropdown
+    id: mode
+    attributes:
+      label: Monitoring mode
+      options:
+        - Monitor-only
+        - Marlin printer integration
+        - Mock backend
+        - Multiple modes
+        - Not applicable or unknown
+  - type: textarea
+    id: hardware
+    attributes:
+      label: Relevant hardware configuration
+      description: Include only details relevant to the defect; do not include private addresses, serial numbers or identifying information.
+      placeholder: |
+        Server CPU/GPU and RAM:
+        ESP32-CAM board and camera module:
+        Filament sensor configuration:
+        Printer model and firmware (if applicable):
+        Number of monitoring devices:
+        Test conditions and known limitations:
+  - type: dropdown
+    id: frequency
+    attributes:
+      label: Reproducibility
+      options:
+        - Every time
+        - Intermittently
+        - Observed once
+        - Unknown
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Relevant logs or screenshots
+      description: Paste short sanitized excerpts or attach redacted screenshots. Never attach a private configuration file.
+  - type: textarea
+    id: context
+    attributes:
+      label: Additional information
+      description: Include troubleshooting already attempted, workarounds or relevant observations.

@@ -6,7 +6,7 @@ The Fault Detector can display native Linux desktop notifications when a monitor
 
 - Ubuntu 24.04 with a graphical desktop session and a functioning desktop notification service.
 - The backend runs as the same Linux user as the desktop session, with access to that user's D-Bus notification service.
-- Install the optional `notify-send` utility:
+- The desktop installer includes `libnotify-bin` (`notify-send`). If repairing an installation where it is missing, install it:
 
   ```bash
   sudo apt install libnotify-bin
@@ -21,7 +21,7 @@ Headless installations do not require this dependency if desktop notifications a
 3. Save the settings and apply the pending configuration using the Dashboard's managed backend controls. Restart only when it is safe to interrupt monitoring.
 4. Start monitoring for the device.
 
-The Quick Setup Wizard also offers **Desktop notifications** in Step 5 (Notifications).
+The Quick Setup Wizard also offers **Desktop notifications** in Step 4 (Notifications).
 
 The existing schema-v2 alarm setting remains `pc`. For illustration, a monitor's alarm settings can contain:
 

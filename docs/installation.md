@@ -13,9 +13,75 @@
 | Desktop | Optional graphical Linux session for launcher, Polkit and desktop notifications |
 | Network | Internet access for installation; trusted LAN for ESP32 communication |
 
-Use a complete, trusted repository checkout at a stable absolute path, including the ROS interfaces, nodes, local `best.pt` model and frontend assets. The installer does not download a replacement model. The supplied weights must be available locally; provenance, redistribution permission and project-level licensing must be verified before public release. A successful inference test is not a license verification. You need administrative privileges for missing OS packages, but run the installer itself as the intended non-root application owner. Do not move an installed workspace and expect its generated executables or virtual environment to remain valid.
+Use a complete, trusted server release tree or development checkout at a stable absolute path, including the ROS interfaces, nodes, local `best.pt` model and frontend assets. The installer does not download a replacement model. The supplied weights must be available locally; provenance, redistribution permission and project-level licensing must be verified before public release. A successful inference test is not a license verification. You need administrative privileges for missing OS packages, but run the installer itself as the intended non-root application owner. Do not move an installed workspace and expect its generated executables or virtual environment to remain valid.
 
 The tested CPU installation used an isolated workspace and private home on an existing Ubuntu 24.04 system. The first-run, backend lifecycle and simulated headless tests passed in that environment. Firmware compilation, flashing and provisioning were tested separately on the workstation. The final isolated checkout installation and workstation two-client validation were reported successful. Optional NVIDIA CUDA deployment was manually validated on the workstation (see section 8). A pristine OS without desktop packages, a combined pristine-server/device installation, actual last-session logout and SSH tunnel access remain unverified. No broader board, OS or printer compatibility is claimed.
+
+### Reference hardware and compatibility
+
+The [benchmark report](benchmarks/m13-performance.md) records two clients on a Ryzen Threadripper 1920X (12 cores / 24 logical CPUs, 62 GiB usable RAM) and optional RTX 2060 (6 GiB VRAM). It measures the monitoring service, not the complete OS, browser or installation footprint. No minimum CPU, RAM, disk size, GPU or maximum client count has been established. Allow space for the OS, APT downloads, Python wheels, `.venv`, ROS build outputs and retained temporary validation directories (including `/tmp`). Check available space with `df -h "$HOME" /tmp` and monitor it during installation.
+
+Use the AI Thinker ESP32-CAM with PSRAM and the project's OV2640 camera / filament sensor hardware; see [hardware assembly](hardware-assembly.md). Each device needs a stable power supply and access to a trusted 2.4 GHz Wi-Fi network. A compatible USB serial adapter with 3.3 V logic is needed for firmware flashing and provisioning; printer USB serial is optional. The reference physical printer is a Creality Ender 3 V2 with MRiscoC Marlin 2.1.3 (`Ender3V2-422-MM`), 250000 baud, printer-managed SD-card jobs. One physical printer plus a Mock controller was used for two-client tests; two simultaneous physical printers, host-streamed jobs, Klipper, other OS/CPU architectures and other board models have not been established as supported. Verify your actual firmware behavior before relying on pause control. Monitor-only operation is available without a physical printer connection.
+
+### Windows host: Ubuntu virtual machine (unvalidated)
+
+Windows is not a native application target. The following reference procedure uses Oracle VirtualBox on a compatible x86-64 Windows host with an Ubuntu 24.04 Desktop guest. It has not yet been acceptance-tested with this project; native Ubuntu remains the validated baseline. Do not rely on monitoring from a VM until the complete device and printer workflow has been verified.
+
+1. In Windows Task Manager → Performance → CPU, check whether virtualization is enabled. If not, consult your PC manufacturer's UEFI/BIOS instructions for Intel VT-x or AMD-V. Do not disable host security features merely to make virtualization work; consult the hypervisor documentation if host virtualization conflicts occur.
+2. Download the Windows host installer from [VirtualBox Downloads](https://www.virtualbox.org/wiki/Downloads). Install it using a trusted administrator account, including its networking and USB support. Accept only expected vendor-signed drivers. Refer to the [VirtualBox manual](https://docs.oracle.com/en/virtualization/virtualbox/7.2/user/working-with-vms.html) for version-specific menus and requirements.
+3. Download the Ubuntu **24.04 LTS Desktop AMD64 ISO** from [Ubuntu 24.04 releases](https://releases.ubuntu.com/releases/24.04/) (not ARM64, not a newer Ubuntu series). Obtain `SHA256SUMS` from the same official release directory. In Windows PowerShell, run `Get-FileHash -Algorithm SHA256 .\YOUR-UBUNTU-ISO.iso` from the download directory, replacing the name with the actual ISO. Compare with the corresponding entry; stop on mismatch. Follow [Ubuntu's signed checksum verification guide](https://ubuntu.com/tutorials/how-to-verify-ubuntu) for authenticity verification.
+4. Open VirtualBox, choose **New**, name the VM (e.g. Fault Detector Ubuntu), select the ISO, and choose Linux / Ubuntu (64-bit). If offered, skip unattended installation to follow Ubuntu's installer interactively. As a provisional starting configuration allocate 4 virtual CPUs, 8 GiB RAM and a dynamically allocated 60 GiB virtual disk, provided the host has enough remaining resources. These are suggestions, not tested minimum requirements. Use a virtual disk on a local drive with adequate real free space; a dynamic disk can grow to its limit.
+5. Start the VM and install Ubuntu. Select the VM's virtual disk only; do not attach a physical host disk to the VM. Create a normal user with administrative privileges, install updates, restart the guest and eject the ISO if asked. Open Terminal inside Ubuntu and check:
+
+   ```bash
+   cat /etc/os-release
+   uname -m
+   python3 --version
+   df -h "$HOME" /tmp
+   ```
+
+   Expect Ubuntu 24.04, `x86_64` and Python 3.12. Use the guest's own filesystem for the application; do not install into a Windows shared folder.
+6. With the VM powered off, open Settings → Network → Adapter 1, enable it, choose **Bridged Adapter** and select the physical interface connected to the trusted network. Wired Ethernet is preferable where possible. The ESP32 must be able to reach the guest's LAN IP, not the Windows host IP or a NAT-only private guest address. Wi-Fi bridging, access-point client isolation and enterprise network policies can prevent reachability. If bridging is unavailable, use native Ubuntu or obtain a verified isolated networking arrangement; do not expose the receiver through a public port forward. See [VirtualBox networking](https://docs.oracle.com/en/virtualization/virtualbox/7.2/user/networkingdetails.html).
+7. Under Settings → USB enable an appropriate virtual USB controller. If your installed VirtualBox version requires additional USB support, consult its manual and applicable licensing before installing any extension. Start Ubuntu, close Windows serial tools, connect the adapter and select the physically identified device under the VM's Devices → USB menu. It must appear in Ubuntu, not be simultaneously in use by Windows. Attach the ESP32 programmer and Marlin adapter one at a time for initial identification. Avoid broad USB filters that can capture the wrong identical adapter. Recheck attachment after reconnecting/rebooting.
+8. In Ubuntu Terminal check `ip -4 -br addr`, internet access, `lsusb`, `ls -l /dev/serial/by-id/ /dev/serial/by-path/` and `id -nG`. Follow the serial-permission instructions in section 2 if needed. Flash the firmware inside Ubuntu or on another compatible host, but attach the programmer to Ubuntu for Web UI provisioning. Confirm the guest receiver is reachable from the ESP32 network after backend startup (see networking below).
+9. Download the project archives inside Ubuntu and follow the normal desktop installation below. Open the Web UI inside the guest, not at Windows localhost. Perform setup and supervised hardware acceptance before using the VM for monitoring.
+
+Keep Windows and the guest powered and awake during monitoring; host sleep, guest pause, snapshots/restores, USB detachment or host updates/reboots can interrupt protection. Stop monitoring safely before shutting down or suspending. A normal VirtualBox virtual graphics adapter does not provide the validated NVIDIA CUDA inference environment: use CPU inference. Do not treat VM snapshots as a replacement for a private configuration backup. Headless/remote VM use is also unvalidated.
+
+### Download and extract the release
+
+**Release preparation:** the following asset names are the planned v1.0.0 contract; they are not published or cleared by this document. The actual assets and filenames must be confirmed at release candidate acceptance and publication. See [release packaging](release-packaging.md).
+
+From [GitHub Releases](https://github.com/firas94mecha/Scalable-self-hosted-3D-printer-fault-detector/releases), when the release is available, download the named server archive and `SHA256SUMS.txt`; obtain the separate firmware and hardware ZIP files as needed. Do not use the automatically generated GitHub source archive if you want to avoid downloading historical research files. Check each selected asset against the official checksum list; checksums verify integrity against that list, not publisher authenticity by themselves. Do not use untrusted model weights or packages.
+
+In Ubuntu, assuming the downloads are in `~/Downloads` and the proposed names are confirmed:
+
+```bash
+cd "$HOME/Downloads"
+sha256sum --ignore-missing --check SHA256SUMS.txt
+```
+
+Require an `OK` line for each downloaded asset (especially the server archive); a missing checksum entry is not a successful verification. Stop on any mismatch. Inspect the archive and confirm it contains one top-level `fault-detector-server-v1.0.0/` directory, then extract into a new stable location under your home:
+
+```bash
+tar -tzf fault-detector-server-v1.0.0.tar.gz
+mkdir -p "$HOME/Applications"
+# Choose an unused destination; do not overwrite an existing installation.
+if [ ! -e "$HOME/Applications/fault-detector-server-v1.0.0" ]; then
+    tar -xzf fault-detector-server-v1.0.0.tar.gz -C "$HOME/Applications"
+else
+    echo 'Destination already exists; choose a different directory.'
+fi
+```
+
+If extraction succeeded into the new directory, open it in a fresh terminal:
+
+```bash
+cd "$HOME/Applications/fault-detector-server-v1.0.0"
+ls -l install.sh
+```
+
+Keep this absolute path stable after installation. Extract firmware and hardware ZIPs separately, retaining their directory trees. For developer work only, clone the full repository at the desired revision using Git (access is private until publication). Research files, raw experiments and history are not installer inputs. The normal install path resolves the script directory; it does not call `git ls-files` (the separate developer validator's `copy` mode does). Archive-only installation still requires Issue 5 validation.
 
 ## 2. Install
 
@@ -27,7 +93,7 @@ Inspect prerequisites without changing the machine:
 ./install.sh --check --desktop
 ```
 
-Omit `--desktop` for a headless prerequisite check. Missing packages on a new OS are expected; a check failure is not itself an installation failure. The check also requires the local model and source checkout to be present.
+Omit `--desktop` for a headless prerequisite check. Missing packages on a new OS are expected; a check failure is not itself an installation failure. The check also requires the local model and source tree to be present.
 
 Choose one installation command:
 
@@ -44,7 +110,7 @@ Choose one installation command:
 
 `./install.sh` without options performs the CPU installation without desktop integration. The opt-in source flag permits enabling Ubuntu Universe and adding the official ROS APT source as needed. Existing ROS sources are not replaced. Review any sudo/APT prompts. `--system-deps` installs prerequisites only; it is not a complete application installation.
 
-The full installer installs missing OS dependencies, resolves the pinned Python dependencies, builds ROS interfaces and nodes with the project interpreter, checks imports, installed assets and local CPU inference, and initializes or validates the private configuration. With `--desktop`, it also installs the application entry and graphical authorization policy. It does not start the Web UI or monitoring, alter network routing, configure the ESP32 hotspot, change user lingering, or flash devices.
+The full installer installs missing OS dependencies, resolves the pinned Python dependencies, builds ROS interfaces and nodes with the project interpreter, checks imports, installed assets and local CPU inference, and initializes or validates the private configuration. With `--desktop`, it also installs the application entry and graphical authorization policy. It does not start the Web UI or monitoring, alter network routing, configure the ESP32 hotspot, change user lingering, or flash devices. A successful full install prints `PASS: application installation completed. No application or monitoring session started.` It also reports the retained temporary installation validation directory. Review the first failure if the installer exits nonzero; do not interpret a partial build as success.
 
 If a serial adapter is inaccessible, inspect `id -nG` and `ls -l /dev/serial/by-id/ /dev/serial/by-path/`. Where the device uses the `dialout` group and your account is not a member, explicitly run `sudo usermod -aG dialout "$USER"` and log out and back in. The installer does not add your user automatically. Do not run monitoring as root or broadly relax serial device permissions.
 
@@ -78,9 +144,19 @@ The Web UI starts independently of the monitoring backend. Start monitoring only
 
 On a dedicated unattended host, inspect `loginctl show-user "$(id -un)" -p Linger -p State`. With lingering disabled, the user systemd manager may stop when the last login session ends. If appropriate for your host, the administrator can explicitly enable lingering with `sudo loginctl enable-linger "$(id -un)"`. This is a host policy choice, not a requirement silently imposed by the installer, and does not create an automatic monitoring start on reboot.
 
+### Network preparation
+
+Use a trusted isolated LAN. The server requires internet access during dependency installation; Telegram also requires internet during use. The management Web UI listens only on `127.0.0.1:5000`. The receiver defaults to `0.0.0.0:8080` (all local IPv4 interfaces), not the browser port. Device HTTP bearer authentication is not TLS. Do not forward either service to the internet. Prefer firewall rules limited to the intended detector subnet/interface and receiver TCP port; do not disable the firewall. Local ROS discovery is separate from ESP32 HTTP.
+
+- **Router-based:** join the detector to a trusted 2.4 GHz SSID on the same reachable LAN as the Ubuntu server. The server may use Ethernet or Wi-Fi. Avoid guest-network isolation; reserve the server's IP through the router if practical. Router-specific behavior is not a blanket compatibility claim.
+- **Dedicated Ubuntu hotspot:** in Ubuntu desktop network settings, enable a Wi-Fi hotspot using a compatible adapter, a secured 2.4 GHz SSID and password. Keep a separate Ethernet or other working uplink if internet access is required. This is manual configuration outside the installer. Adapter capabilities and concurrent Wi-Fi client/hotspot support vary. Use `ip -4 -br addr` to identify the actual hotspot IP, not an assumed `10.42.0.1`.
+- **Firewall / verification:** with the backend running, use `ss -ltnp` to check the listening receiver port and `curl --noproxy '*' -fsS http://127.0.0.1:8080/health` on the server (substitute the actual bind address and port). From another trusted host on the detector network check the same `/health` endpoint using the server LAN IP. A response establishes network reachability, not authentication or monitoring readiness. Confirm a fresh authenticated heartbeat in the Web UI after provisioning. If the server address changes, reprovision affected devices.
+
+VPNs can block LAN access. Prefer the VPN's trusted-LAN/split-tunnel controls. Use the [optional routing workaround and reversal](troubleshooting/README.md#vpn-interference-with-the-esp32-local-network) only for the actual affected subnet. For ROS readiness after network changes see [ROS discovery troubleshooting](troubleshooting/ros-discovery.md). The installer does not configure networks.
+
 ## 4. Set up a detector
 
-Follow the [firmware flashing guide](../software/sensor-client/README.md), then the [Quick Wizard and operation guide](m13-user-guide.md). No source edits are required for per-device Wi-Fi settings or tokens. The management port (5000) is not the receiver port (8080 by default). Enter the server's reachable LAN address, never its loopback or wildcard address, into the device provisioning form.
+Build and verify the detector using the [hardware assembly notes](hardware-assembly.md). Follow the [firmware flashing guide](../software/sensor-client/README.md), then the [Quick Wizard and operation guide](m13-user-guide.md). No source edits are required for per-device Wi-Fi settings or tokens. The management port (5000) is not the receiver port (8080 by default). Enter the server's reachable LAN address, never its loopback or wildcard address, into the device provisioning form.
 
 ## 5. Private configuration, backup and recovery
 
@@ -119,6 +195,12 @@ For incomplete environments or a mismatched CMake interpreter cache, follow [the
 
 Relaunch the Web UI, verify health and administrator access, check saved configuration, start the backend and verify a fresh authenticated device heartbeat. Start monitoring explicitly. Firmware updates are separate; use the pinned build and preserve NVS with the same partition layout. Follow the [firmware guide](../software/sensor-client/README.md).
 
+### Updating a release-archive installation
+
+Back up the private configuration and record the working release revision before changing anything. Stop all monitoring sessions, the managed backend, any manual ROS launch and the Web UI; verify shutdown. Download and verify the replacement release into a new stable directory. Do not unpack over a live workspace, move `.venv`, `build`, `install` or `log` between paths, or copy runtime snapshots. Run the new release's installer at its final path; it normally preserves the existing private configuration and reinstalls the desktop entry to the new path. Review schema/dependency compatibility in the target release notes first. The default private directory is shared by installations under the same Linux user, so never run them concurrently.
+
+Verify the new Web UI, saved devices, authenticated connectivity and controlled monitoring before retiring the old directory. Keep the old source and private backup until acceptance is complete. Rollback requires stopping the new instance, restoring a compatible private backup if needed, and relaunching the old installation from its original path; reinstall desktop integration from that path if necessary. Neither archive update nor rollback is an automated feature. Cross-version migration and archive replacement are acceptance tests, not established guarantees.
+
 ## 7. Troubleshooting and retiring an installation
 
 See the [diagnostic guide and operational limitations](troubleshooting/README.md) for failure isolation and safe recovery.
@@ -128,17 +210,18 @@ See the [diagnostic guide and operational limitations](troubleshooting/README.md
 - For a backend failure inspect Dashboard readiness and `journalctl --user -u fault-detector-monitoring.service -n 100 --no-pager`. Check the receiver port and ROS discovery in the same environment. See [ROS discovery troubleshooting](troubleshooting/ros-discovery.md) and the [operation guide](m13-user-guide.md#7-troubleshooting).
 - Do not share credentials, private configuration, full request URLs containing tokens or sensitive network information in logs.
 
-To remove desktop integration after stopping monitoring safely, run `./software/server_ros/launcher/uninstall_launcher.sh`. This is not a full data removal or OS package uninstaller. Retain the private configuration until you intentionally decide how to archive or remove it.
+To remove desktop integration after stopping monitoring safely, run `./software/server_ros/launcher/uninstall_launcher.sh`. This is not a full data removal or OS package uninstaller. Retain the private configuration until you intentionally decide how to archive or remove it. The monitoring unit is transient, not an installed boot service; use Dashboard Stop and verify shutdown (or `systemctl --user stop fault-detector-monitoring.service` after confirming ownership and making printing safe). Close the verified Web UI process; stopping the browser alone is insufficient. The optional `uninstall_launcher.sh --remove-polkit` also removes the system-wide authorization policy and may affect other installations. There is no full uninstaller: after safe shutdown and backup, manually retire the selected source/build directory and any intentionally retired private state; do not remove shared OS/ROS packages or another installation's credentials. Review the actual paths and do not delete data as a troubleshooting shortcut.
 
 ## 8. Optional NVIDIA CUDA deployment (manual)
 
 The standard installer remains CPU-only. This optional deployment was tested with Ubuntu 24.04, ROS Jazzy, Python 3.12, RTX 2060, NVIDIA driver 595.112.07, PyTorch 2.14.0+cu130 and Torchvision 0.29.0+cu130. Other hardware, drivers and wheel versions are not validated here. The CUDA wheels supply their runtime; the tested configuration did not require a separate CUDA Toolkit installation. The existing CPU installation and system prerequisites must be functional first. Do not convert a working CPU virtual environment in place.
 
-Stop monitoring safely and stop the backend and Web UI. Commit intended source changes or choose an appropriate committed revision before creating a separate checkout. From the CPU repository root in a clean Bash terminal:
+Stop monitoring safely and stop the backend and Web UI. For a developer checkout, commit intended source changes or choose an appropriate committed revision before creating a separate worktree. For an archive installation, instead extract the same verified release into a new unused directory named `$HOME/fault-detector-gpu-test` (preserve the internal layout and exclude generated build directories). The archive-based GPU path is proposed and unvalidated. Do not run `git worktree` on an archive. From the CPU repository root in a clean Bash terminal, use the Git commands below only for a developer checkout:
 
 ```bash
-git status --short --ignore-submodules=all
 nvidia-smi
+# Developer checkout only (skip both git commands for a separately extracted archive):
+git status --short --ignore-submodules=all
 git worktree add --detach "$HOME/fault-detector-gpu-test" HEAD
 cd "$HOME/fault-detector-gpu-test/software/server_ros"
 /usr/bin/python3 -m venv --system-site-packages .venv
@@ -154,7 +237,7 @@ python -m pip --isolated install --only-binary=:all: \
 python -m pip check
 ```
 
-Run the steps sequentially and stop on failure. The detached worktree must contain the local model and frontend assets. Keep dependency wheels and generated files out of commits. Use a fresh directory; do not overwrite an existing workspace. The CPU installer is not a CUDA installer and must not be used to repair this environment.
+Run the steps sequentially and stop on failure. The separate source tree must contain the local model and frontend assets. Keep dependency wheels and generated files out of commits. Use a fresh directory; do not overwrite an existing workspace. The CPU installer is not a CUDA installer and must not be used to repair this environment.
 
 Verify real CUDA computation, not just device discovery:
 
@@ -190,7 +273,7 @@ ros2 pkg prefix fault_detector_nodes
 head -n 1 "$(ros2 pkg prefix fault_detector_nodes)/lib/fault_detector_nodes/vision_detector"
 ```
 
-Confirm both prefixes and the executable interpreter refer to the GPU worktree. The separate worktree shares the original user's private configuration and monitoring service name. It is not a second independent running backend. Do not run CPU and GPU backends concurrently, and do not reprovision existing devices just to change inference environments. Keep a private configuration backup before switching.
+Confirm both prefixes and the executable interpreter refer to the GPU source tree. The separate source tree shares the original user's private configuration and monitoring service name. It is not a second independent running backend. Do not run CPU and GPU backends concurrently, and do not reprovision existing devices just to change inference environments. Keep a private configuration backup before switching.
 
 Ensure the original backend is stopped and the original Web UI has released port 5000. In a fresh terminal:
 
@@ -208,4 +291,4 @@ pgrep -af '/lib/fault_detector_nodes/vision_detector'
 nvidia-smi --query-compute-apps=pid,process_name,used_gpu_memory --format=csv
 ```
 
-Check live frames and fault detection with supervised tests. Stop the GPU backend and Web UI before returning to the original CPU checkout. In a fresh terminal there, load its environment, confirm `torch.version.cuda is None`, then start its Web UI and backend normally. Do not delete the working CPU environment. See the [performance report](benchmarks/m13-performance.md) for measured trade-offs and limitations.
+Check live frames and fault detection with supervised tests. Stop the GPU backend and Web UI before returning to the original CPU installation. In a fresh terminal there, load its environment, confirm `torch.version.cuda is None`, then start its Web UI and backend normally. Do not delete the working CPU environment. See the [performance report](benchmarks/m13-performance.md) for measured trade-offs and limitations.

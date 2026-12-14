@@ -1,5 +1,7 @@
 # M13 — Web UI refinement: final acceptance record
 
+> Historical acceptance record: the current wizard has five steps, not six. Refer to the current [operation guide](m13-user-guide.md) for the release workflow. The historical test matrix below is preserved; final release acceptance belongs to Issue 5.
+
 **Status:** implementation and incremental local acceptance complete through Stage 6; final regression and hardware sign-off pending. This record is for the Web UI refinement issue, not a new claim of full milestone certification.
 
 ## Cumulative automated verification

@@ -116,6 +116,9 @@ bool pollMonitoringState();
 
 
 void setup() {
+  pinMode(LED_PIN, OUTPUT);
+  digitalWrite(LED_PIN, LOW);
+
   Serial.begin(115200);
   delay(100);
 
@@ -151,15 +154,11 @@ void setup() {
   pinMode(FILAMENT_TANGLE_PIN, INPUT_PULLUP);
   pinMode(ALARM_RESET_PIN, INPUT_PULLUP);
   pinMode(BUZZER_PIN, OUTPUT);
-  pinMode(LED_PIN, OUTPUT);
   attachInterrupt(digitalPinToInterrupt(FILAMENT_MOTION_PIN), tachISR, RISING);
   attachInterrupt(digitalPinToInterrupt(ALARM_RESET_PIN), resetAlarm,  FALLING);
 
-
   setupCamera();
   digitalWrite(BUZZER_PIN, LOW);
-  digitalWrite(LED_PIN, LOW);
-
   BaseType_t result = xTaskCreate(
     buzzerTask,          // Function executed by the task
     "BuzzerTask",        // Task name
@@ -203,6 +202,7 @@ void loop() {
     Serial.println(WiFi.status());
     Serial.println("Frame send skipped: Wi-Fi disconnected");
     monitoringActive = false;
+    digitalWrite(LED_PIN, LOW);
     buzzerEnabled.store(false);
     setupWiFi();
     lastPollMillis = millis() - POLL_EVERY_MS;
@@ -217,6 +217,7 @@ void loop() {
     lastPollMillis = millis();
 
     monitoringActive = pollMonitoringState();
+    digitalWrite(LED_PIN, monitoringActive ? HIGH : LOW);
 
     if (!monitoringActive) {
         buzzerEnabled.store(false);

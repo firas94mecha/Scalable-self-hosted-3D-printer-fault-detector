@@ -28,8 +28,6 @@ web.env
 /software/server_ros/src/fault_detector_nodes/fault_detector_nodes/alarms/config.py
 
 # Local experimental captures
-/software/server/receiver/captures/
-/software/server/filament_module/captures/
 
 # CAD development artifacts
 /hardware/enclosure/**/console.log

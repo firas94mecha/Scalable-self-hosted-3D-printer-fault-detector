@@ -1,5 +1,7 @@
 # ESP32 Wi-Fi/TCP Transmission Stalls
 
+> Historical development record. Current installation, configuration and detection behavior are described in the Community Edition [operation guide](../m13-user-guide.md). Historical values and results below are retained as evidence, not current setup instructions.
+
 ## 1. Problem
 
 The ESP32-CAM intermittently experienced multi-second delays while transmitting JPEG frames to an Ubuntu server over HTTP/TCP.
@@ -511,4 +513,3 @@ safe GPIO wiring.
 Further investigation should now focus on **confirming long-term stability under realistic printer operation**, rather than repeatedly modifying the Flask receiver or HTTP protocol.
 
 A remaining useful engineering question is whether the improved behavior persists when the complete system is running simultaneously: camera capture, filament interrupts, JPEG generation, HTTP transmission, and the printer itself.
-
