@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Firas Houssein
+// SPDX-License-Identifier: AGPL-3.0-only
+
 (() => {
   "use strict";
   const A = window.FDAdmin, by = id => document.getElementById(id), feedback = by("account-message"), badge = by("account-mode"), controls = [...document.querySelectorAll("form button, #account-logout")];

@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 Firas Houssein
+# SPDX-License-Identifier: AGPL-3.0-only
+
 from flask import Flask, request, session, render_template, redirect, url_for, Response, make_response, g
 import os
 from datetime import timedelta

@@ -1,0 +1,25 @@
+# SPDX-FileCopyrightText: 2026 Firas Houssein
+# SPDX-License-Identifier: AGPL-3.0-only
+# Archival reference only: local paths sanitized; known errors retained. Do not execute.
+from ultralytics import YOLO
+import os
+
+if __name__ == '__main__':
+
+    # Enable Rich-based tqdm progress bars
+    os.environ["YOLO_TQDM_RICH"] = "true"
+    model = YOLO(yolo26n-cls.pt)
+    model.train(
+        data= r"classification_dataset",
+        imgsz=640,
+        epochs=100,
+        patience=10,
+        batch=-1,
+        device=-1,
+        project=r"training_runs",
+        name="run1",
+        # save_period=5,   # save checkpoint every 5 epochs
+        verbose=True,
+        # weight_decay=0.0008,
+        cfg=r"augment.yaml"
+    )

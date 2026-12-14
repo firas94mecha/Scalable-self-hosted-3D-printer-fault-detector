@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 Firas Houssein
+# SPDX-License-Identifier: AGPL-3.0-only
+
 """Authenticated discovery API; mocks inventory, never opens hardware."""
 import unittest
 from unittest.mock import patch

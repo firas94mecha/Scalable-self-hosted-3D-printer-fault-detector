@@ -1,3 +1,8 @@
+/*
+ * SPDX-FileCopyrightText: 2026 Firas Houssein
+ * SPDX-License-Identifier: AGPL-3.0-only
+ */
+
 /* M13 shared visual foundation. Imported first by each active page stylesheet.
    Page-specific layouts and runtime visibility remain in their own stylesheets. */
 :root {

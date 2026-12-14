@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 Firas Houssein
+# SPDX-License-Identifier: AGPL-3.0-only
+
 """Focused pure-Python tests, without a running ROS installation."""
 import importlib
 from pathlib import Path

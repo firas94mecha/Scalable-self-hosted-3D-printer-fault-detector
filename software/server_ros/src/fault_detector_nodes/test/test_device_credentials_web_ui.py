@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 Firas Houssein
+# SPDX-License-Identifier: AGPL-3.0-only
+
 """Web UI credential lifecycle tests. All file writes use temporary directories.
 
 Run via management/run_m13_regression.sh (or add management to PYTHONPATH).

@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 Firas Houssein
+# SPDX-License-Identifier: AGPL-3.0-only
+
 """Wizard reuses the current schema and authenticated configuration endpoints."""
 import unittest
 from unittest.mock import Mock

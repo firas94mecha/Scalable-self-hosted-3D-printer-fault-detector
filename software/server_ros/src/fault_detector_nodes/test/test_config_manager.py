@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 Firas Houssein
+# SPDX-License-Identifier: AGPL-3.0-only
+
 """M13 — schema-v2 ConfigManager regression tests.
 
 Run from software/server_ros/src/fault_detector_nodes:

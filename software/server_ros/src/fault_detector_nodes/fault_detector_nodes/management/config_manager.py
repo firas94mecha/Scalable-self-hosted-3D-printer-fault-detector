@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 Firas Houssein
+# SPDX-License-Identifier: AGPL-3.0-only
+
 """Load, validate and atomically save fault-detector schema-v2 configuration.
 
 Device -> monitor is mandatory and one-to-one. A monitor's physical-printer

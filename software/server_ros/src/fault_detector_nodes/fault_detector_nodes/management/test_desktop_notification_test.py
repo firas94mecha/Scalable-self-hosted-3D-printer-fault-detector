@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 Firas Houssein
+# SPDX-License-Identifier: AGPL-3.0-only
+
 """Unit tests for the registered desktop test handler (no real systemd or ROS)."""
 import subprocess
 import threading

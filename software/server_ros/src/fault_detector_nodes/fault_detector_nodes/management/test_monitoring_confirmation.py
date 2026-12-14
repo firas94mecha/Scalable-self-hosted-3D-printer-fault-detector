@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 Firas Houssein
+# SPDX-License-Identifier: AGPL-3.0-only
+
 """Exercise actual route and adapter methods with fake request/ROS transports.
 No Flask server or ROS graph is needed. Full integration is a separate test.
 """

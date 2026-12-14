@@ -143,14 +143,14 @@ The project's selected licensing structure is component-specific:
 
 | Material | License |
 | --- | --- |
-| Project software and firmware | AGPL-3.0-only |
+| Original project software and firmware | AGPL-3.0-only |
 | Original hardware designs | CERN-OHL-S-2.0 |
-| Original documentation | CC-BY-4.0 |
+| Original documentation and experimental media | CC-BY-4.0 |
 | Third-party materials | Their respective applicable licenses and notices |
 
-Consult the applicable license files, notices and component-level information. These selections remain subject to the project's outstanding compliance review before publication; this guide does not change any license terms or grant additional rights.
+Consult [LICENSING.md](LICENSING.md) and [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) for applicable licenses, notices and component-level information. These selections remain subject to the project's outstanding compliance review before publication; this guide does not change any license terms or grant additional rights.
 
-The project plans to establish a Contributor License Agreement (CLA) for external copyrightable contributions. The intended approach allows contributors to retain copyright while granting the project appropriate rights, potentially including use in a future commercial edition. The agreement and its acceptance process are not yet finalized. **External copyrightable contributions must not be merged until the applicable CLA process is established and its requirements are satisfied.** Do not treat a pull request, a Git sign-off or this guide as acceptance of an agreement that is not yet in force. External copyrightable submissions should wait for the maintainer to confirm that the process is open. Bug reports, feature discussions and other participation remain subject to the applicable rights requirements.
+The project plans to establish a Contributor License Agreement (CLA) for external copyrightable contributions. The intended approach allows contributors to retain copyright while granting the project appropriate rights, potentially including use in a future commercial edition. The agreement and its acceptance process are not yet finalized. See [CLA.md](CLA.md) for the current agreement status. **External copyrightable contributions must not be merged until the applicable CLA process is established and its requirements are satisfied.** Do not treat a pull request, a Git sign-off or this guide as acceptance of an agreement that is not yet in force. External copyrightable submissions should wait for the maintainer to confirm that the process is open. Bug reports, feature discussions and other participation remain subject to the applicable rights requirements.
 
 Submit only material you have the necessary rights and permissions to provide. Disclose third-party code, images, datasets, trained models, CAD files, documentation, generated material and other assets as applicable. Provide source and provenance, applicable license, required notices or attribution, modifications and any relevant permission or redistribution restrictions. Public availability alone does not establish permission to reuse or redistribute material. Do not include material of uncertain provenance or incompatible licensing; raise the matter before submitting it.
 

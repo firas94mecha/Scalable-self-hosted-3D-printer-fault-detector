@@ -1,3 +1,11 @@
+// SPDX-License-Identifier: LGPL-2.1-only
+// Derived from the Espressif Arduino ESP32 CameraWebServer example.
+// Upstream: https://github.com/espressif/arduino-esp32
+// Reference version: 3.3.12
+// See LICENSE.espressif for the upstream license text.
+// Modified by Firas Houssein in 2026.
+// Modification: Added explanatory comments for AI-Thinker pin assignments.
+
 
 #if defined(CAMERA_MODEL_WROVER_KIT)
 #define PWDN_GPIO_NUM  -1

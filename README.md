@@ -49,6 +49,7 @@ Each detector has its own monitor; printer association is optional. The same ser
 
 ## Documentation
 
+- [AI model, dataset provenance and training documentation](docs/ai/README.md)
 - [Server installation, first launch and updates](docs/installation.md)
 - [System configuration and daily operation](docs/m13-user-guide.md)
 - [ESP32 firmware compilation and flashing](software/sensor-client/README.md)
@@ -85,8 +86,35 @@ issues. Community support, maintenance and contribution reviews are provided
 on a best-effort basis, without guaranteed response or resolution times.
 
 External copyrightable contributions are subject to the contribution licensing
-requirements described in the contribution guidelines.
+requirements described in the contribution guidelines and [CLA policy](CLA.md).
 
 ## Release status and licensing
 
-The documentation and packaging specification are prepared for v1.0.0. Final license and third-party notices, model redistribution and publication require the separate release compliance and security decisions. This development-branch section is provisional; reconcile it with the approved licensing section before publication.
+Copyright (c) 2026 Firas Houssein.
+
+The Scalable Self-Hosted 3D Printer Fault Detector —
+Community Edition is a multi-license open-source project.
+
+| Component | License |
+|---|---|
+| Original software and firmware | AGPL-3.0-only |
+| Original mechanical and electrical designs | CERN-OHL-S-2.0 |
+| Original documentation and experimental media | CC-BY-4.0 |
+| Third-party components | Respective original licenses |
+
+See:
+
+- [Software license](LICENSE)
+- [Project licensing policy](LICENSING.md)
+- [Hardware license](hardware/LICENSE)
+- [Documentation license](docs/LICENSE)
+- [Third-party notices](THIRD_PARTY_NOTICES.md)
+
+Commercial use of the Community Edition is permitted
+in accordance with the applicable licenses.
+
+Alternative commercial licensing arrangements may be
+offered in the future for materials over which the
+copyright holder holds sufficient licensing rights.
+
+The licensing framework has been implemented. Public repository visibility and release publication remain subject to final security and compliance review.

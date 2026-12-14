@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Firas Houssein
+// SPDX-License-Identifier: AGPL-3.0-only
+
 // Exercises the real shared navigation script with an isolated fake DOM and API.
 const assert = require('node:assert/strict');
 const fs = require('node:fs');

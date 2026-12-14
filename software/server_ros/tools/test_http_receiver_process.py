@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 Firas Houssein
+# SPDX-License-Identifier: AGPL-3.0-only
+
 """Opt-in ROS process regression, using loopback, empty registry and test credentials.
 
 Run after building the changed ROS package, in its sourced Python environment.

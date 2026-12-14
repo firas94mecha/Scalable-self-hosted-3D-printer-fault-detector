@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 Firas Houssein
+# SPDX-License-Identifier: AGPL-3.0-only
+
 """Integration test: run only against a retained isolated Stage 2 or Stage 8 installation.
 
 No production home or workspace is used. Recovery is an explicit simulation of

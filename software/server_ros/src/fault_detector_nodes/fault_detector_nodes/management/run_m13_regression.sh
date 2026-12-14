@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# SPDX-FileCopyrightText: 2026 Firas Houssein
+# SPDX-License-Identifier: AGPL-3.0-only
+
 # Run from the repository after preparing the normal Ubuntu ROS/venv environment.
 # Stop monitoring safely and keep all printers idle before testing.
 set -euo pipefail

@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# SPDX-FileCopyrightText: 2026 Firas Houssein
+# SPDX-License-Identifier: AGPL-3.0-only
+
 # Stage 2.2: clean ROS build with the validated Stage 2.1 CPU venv.
 # No live workspace, service, hardware or private configuration changes.
 set -eo pipefail

@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 Firas Houssein
+# SPDX-License-Identifier: AGPL-3.0-only
+
 """Flask API security and generation checks, with no live ROS or systemd."""
 import unittest
 from unittest.mock import Mock

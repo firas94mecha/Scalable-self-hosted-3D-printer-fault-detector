@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 Firas Houssein
+# SPDX-License-Identifier: AGPL-3.0-only
+
 """Unit tests of fixed-command verification; no hardware or real serial opens."""
 import stat
 import sys

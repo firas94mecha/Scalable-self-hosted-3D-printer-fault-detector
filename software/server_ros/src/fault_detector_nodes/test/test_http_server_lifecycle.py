@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 Firas Houssein
+# SPDX-License-Identifier: AGPL-3.0-only
+
 """ROS-independent supervision tests, plus real Waitress socket regressions."""
 
 import importlib.util

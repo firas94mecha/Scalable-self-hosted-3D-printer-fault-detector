@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 Firas Houssein
+# SPDX-License-Identifier: AGPL-3.0-only
+
 """Unit tests: python3 test_pc.py (no ROS or desktop required)."""
 import subprocess
 import threading

@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 Firas Houssein
+# SPDX-License-Identifier: AGPL-3.0-only
+
 """Schema-v2 regression tests for editing saved printer definitions; no ROS or hardware."""
 from copy import deepcopy
 from pathlib import Path

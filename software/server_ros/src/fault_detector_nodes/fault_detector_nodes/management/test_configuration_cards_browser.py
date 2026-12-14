@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 Firas Houssein
+# SPDX-License-Identifier: AGPL-3.0-only
+
 """Optional frontend-only Chromium integration check; requires playwright and Chromium.
 Uses actual Jinja templates/assets, fake fetch, no production Flask or hardware.
 Run from management: python test_configuration_cards_browser.py

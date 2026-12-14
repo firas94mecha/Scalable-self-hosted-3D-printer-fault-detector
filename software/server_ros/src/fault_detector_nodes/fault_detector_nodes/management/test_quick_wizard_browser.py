@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 Firas Houssein
+# SPDX-License-Identifier: AGPL-3.0-only
+
 """Chromium workflow regression with actual templates/JS and simulated API responses.
 No Flask, ROS, real credentials or serial hardware. Run from management with
 Playwright and Chromium installed. Server readiness and 21 s heartbeat timing

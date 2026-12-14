@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 Firas Houssein
+# SPDX-License-Identifier: AGPL-3.0-only
+
 """Configuration, status service and session matching without a ROS installation."""
 import importlib.util
 from pathlib import Path

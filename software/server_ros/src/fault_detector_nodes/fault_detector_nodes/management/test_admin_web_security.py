@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 Firas Houssein
+# SPDX-License-Identifier: AGPL-3.0-only
+
 """Run beside admin_account_manager.py and admin_web_security.py in the venv."""
 from concurrent.futures import ThreadPoolExecutor
 import multiprocessing

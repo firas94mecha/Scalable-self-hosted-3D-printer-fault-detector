@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 Firas Houssein
+# SPDX-License-Identifier: AGPL-3.0-only
+
 """Optional UI-only Chromium checks; no Flask, ROS, hardware or real credentials.
 Run in management with Playwright, Jinja2 and Chromium installed.
 Uses the same mocked APIs as existing browser tests. Not a WCAG certification.

@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Firas Houssein
+// SPDX-License-Identifier: AGPL-3.0-only
+
 (() => {
   "use strict";
   const A = window.FDAdmin, by = id => document.getElementById(id), form = by("setup-form"), button = form.querySelector("button"), fields = by("setup-password-fields"), warning = by("setup-open-warning"), accept = by("setup-accept"), feedback = by("setup-message"), fallback = by("use-setup-token"), tokenInput = by("setup-token");

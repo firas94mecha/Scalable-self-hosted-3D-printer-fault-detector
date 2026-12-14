@@ -1,3 +1,8 @@
+/*
+ * SPDX-FileCopyrightText: 2026 Firas Houssein
+ * SPDX-License-Identifier: AGPL-3.0-only
+ */
+
 @import url("unified-v2-common.css");
 :root { color-scheme: light; --ink:var(--fd-ink); --muted:var(--fd-muted); --line:var(--fd-border); --blue:var(--fd-primary); --bg:var(--fd-bg); }
 .admin-page { margin:0; background:var(--bg); color:var(--ink); font:var(--fd-body)/1.55 var(--fd-font); min-height:100vh; }

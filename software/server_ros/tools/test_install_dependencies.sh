@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# SPDX-FileCopyrightText: 2026 Firas Houssein
+# SPDX-License-Identifier: AGPL-3.0-only
+
 # Stage 2.1 only: validate CPU dependencies without touching the live workspace.
 set -eo pipefail
 umask 077
