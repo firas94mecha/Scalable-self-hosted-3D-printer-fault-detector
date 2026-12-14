@@ -40,7 +40,7 @@ apt_missing git
 [[ ${#commands[@]} == 0 ]] || fail_test idempotent
 printf 'PASS: install only missing packages; no sudo when none missing\n'
 # Simulate no ROS candidate and existing repository; never replace it.
-has_candidate() { [[ $1 == python3-colcon-common-extensions ]]; }
+has_candidate() { [[ $1 == python3-venv ]]; }
 ros_source_present() { return 0; }
 install_ros_source() { fail_test unexpected-source-install; }
 configure_repo=1
