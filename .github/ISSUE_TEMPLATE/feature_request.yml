@@ -1,0 +1,36 @@
+name: Feature request
+description: Suggest an improvement or describe an unmet need.
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Search existing issues and review the documentation first. Focus on the problem and use case, not only a preferred implementation. Feature requests are welcome but implementation is not guaranteed. Do not include credentials, private configuration or personal information; report security vulnerabilities according to SECURITY.md.
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem or need
+      description: What is missing or difficult with the current system?
+    validations:
+      required: true
+  - type: textarea
+    id: use_case
+    attributes:
+      label: Use case and expected benefits
+      description: Who would benefit, in what deployment or workflow, and what would improve?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed solution
+      description: Describe a possible solution if you have one. An implementation proposal is not required.
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+      description: Existing workarounds, alternative designs or reasons they do not meet the need.
+  - type: textarea
+    id: context
+    attributes:
+      label: Additional context
+      description: Relevant constraints, compatibility considerations or sanitized supporting material.
