@@ -4,7 +4,7 @@
 
 Welcome! This guide takes you from an empty workbench to your first monitored print. You do not need to write code, learn ROS or edit configuration files.
 
-> **Release preparation:** this is the manual for the planned v1.0.0 release. The combined archive name and layout below are proposed until the release is published. The reference hardware and CPU software have been tested by the maintainer. The Windows/VirtualBox route was also exercised successfully on Ubuntu 24.04.5 LTS after correcting candidate packaging and installer issues. A clean retest with the final approved combined archive and independent hardware reproduction remain release acceptance requirements.
+> **Release preparation:** this is the manual for the planned v1.0.0 release. The maintainer validated the combined candidate archive on a fresh Ubuntu 24.04.5 LTS Desktop VM in VirtualBox, including installation and detector commissioning, followed by same-version reinstallation and local backup/recovery. The reference hardware has passed maintainer testing; independent reproduction remains unverified. The final archive and redistribution remain subject to release clearance. See the [acceptance record](release-acceptance-v1.0.0.md).
 
 ## Your first setup at a glance
 
@@ -123,7 +123,7 @@ If you do not already know how to install an operating system, use the Windows v
 
 ### C. Windows: run Ubuntu inside a window (virtual machine)
 
-A virtual machine, or VM, is a separate virtual computer running inside Windows. It allows you to keep Windows and run Ubuntu without replacing your operating system. **The Windows VM installation and setup were tested successfully by the maintainer using Ubuntu 24.04.5 LTS, after correcting candidate installation issues.** Native Ubuntu remains the reference baseline; final archive acceptance testing is still required.
+A virtual machine, or VM, is a separate virtual computer running inside Windows. It allows you to keep Windows and run Ubuntu without replacing your operating system. **The combined candidate archive installation and setup were tested successfully by the maintainer using a fresh Ubuntu 24.04.5 LTS Desktop guest.** Native Ubuntu remains the reference baseline; VM compatibility is limited to the tested workflow.
 
 #### Create the virtual machine
 
@@ -693,7 +693,11 @@ Refer to the GPIO pin labels on the ESP32-CAM when making connections, rather th
 | LED strip control | GPIO12 | Controls the MOSFET driver, not the strip directly. |
 | Buzzer control | GPIO4 | Controls the transistor driver, not the buzzer directly. |
 
-Use the correct microswitch contacts to obtain the listed states. GPIO2, GPIO12 and GPIO15 affect ESP32 startup on some configurations; verify normal boot behavior with the reference circuit. Do not add a different pull-up arrangement blindly. Confirm the motion sensor works at 3.3 V, that its signal never exceeds the board's input rating and that the board's 3.3 V regulator can supply its current. If additional signal conditioning is needed, obtain qualified help.
+**Microswitch terminals (SW1, SW2 and SW3):** each switch has three terminals: COM (common), NO (normally open) and NC (normally closed). Use **COM and NO**, the two terminals that become electrically connected when the switch lever/button is pressed. Connect one to the assigned GPIO and the other to GND according to the schematic; leave NC unconnected and insulated. Do not select terminals by their physical position, because layouts can differ.
+
+Before wiring, disconnect all power and isolate the switch from the circuit. Use a multimeter in continuity mode to identify the correct pair: there must be no continuity with the lever released and continuity (a beep or near-zero resistance) with the lever pressed. Check all three switches individually. After assembly, verify that the mechanism actuates the runout switch when filament is present, the tangle switch when tangled, and the acknowledgment switch when the button is pressed, matching the required states in the table.
+
+Verify the switch contacts against the listed states. GPIO2, GPIO12 and GPIO15 affect ESP32 startup on some configurations; verify normal boot behavior with the reference circuit. Do not add a different pull-up arrangement blindly. Confirm the motion sensor works at 3.3 V, that its signal never exceeds the board's input rating and that the board's 3.3 V regulator can supply its current. If additional signal conditioning is needed, obtain qualified help.
 
 Mount the sensor block near the filament feed. The camera block is intended for mounting on the door of an enclosed printer or in front of an open-frame printer at approximately bed height. Prepare an inter-block wiring harness at least 60 cm long; allow additional length for routing, strain relief and the printer’s movement.
 
@@ -715,9 +719,10 @@ The reference uses low-side transistor/MOSFET switching as shown in the schemati
 - [ ] No shorts, exposed wires or reversed polarity; all common grounds and pin mappings verified.
 - [ ] Converter output measured at 5 V before connecting the board; sensor power and signal levels verified at 3.3 V.
 - [ ] Power supply, wiring, drivers and fan/light/buzzer ratings suitable for their actual current and temperature.
+- [ ] All three microswitches use COM and NO; continuity is open when released and closed when pressed. The unused NC terminals are insulated.
 - [ ] Alarm button is for acknowledging alarms, not resetting the ESP32. No separate wired EN reset switch is shown in this design.
 
-Use a suitable current-limited bench supply for first power checks where practical. Do not combine unverified programmer and normal power supplies. If anything becomes unusually hot, smells burnt or behaves unexpectedly, switch off immediately and investigate. The included KiCad PCB file is not a routed manufacturing board. Do not order a PCB from it.
+Use a suitable current-limited bench supply for first power checks where practical. Do not combine unverified programmer and normal power supplies. If anything becomes unusually hot, smells burnt or behaves unexpectedly, switch off immediately and investigate. The reference design is hand-wired. The empty KiCad PCB file is excluded from the combined archive; no verified routed board or Gerbers are supplied. Do not order a PCB from the empty repository board.
 
 ## 7. Install the application
 
@@ -1251,6 +1256,7 @@ Check the physical printer before fixing the software. If it is not safe, use it
 | Problem | Try this first |
 | --- | --- |
 | Installer fails | Read the first error. Check internet access, free disk space, correct Ubuntu version and the complete release archive. Retry the prerequisite check. Do not install random Python packages or run system pip as root. |
+| `Invalid CSRF token` after reinstallation or Web UI restart | Refresh the page, then log out and log in again if needed. If the problem persists in a fresh browser session, report it. Do not delete security files or disable CSRF protection. |
 | App icon missing | Confirm the full desktop installation succeeded; open from Terminal using Chapter 9. To repair desktop integration alone, run `./software/server_ros/launcher/install_launcher.sh --with-polkit` from the installed application root. |
 | Browser shows 404 | Enter `http://127.0.0.1:5000/login`, not just the root address. In a VM, open it in Ubuntu. |
 | USB adapter missing | Check Windows Device Manager (for a VM), the VirtualBox Devices → USB menu (QinHeng for the tested adapter), `lsusb`, actual USB port, data cable and `dialout` membership. Refresh the adapter list. |
@@ -1372,7 +1378,7 @@ Keep the displayed backup path and the release version somewhere safe and privat
 4. Run the new release's full installer in that new folder. It normally preserves the existing private configuration and installs a launcher pointing to the new path. Do not run two installations under the same account at once.
 5. Open the app and check the administrator login, saved devices, authenticated connections, fresh frames and supported controls. Start monitoring explicitly when safe. Keep the old folder and backup until the new version is accepted.
 
-If an update fails, safely stop the new instance. Restore a compatible trusted private backup only if needed, preserving original file paths, ownership and permissions. Do not restore stale runtime snapshots as though a backend were running. Relaunch the previous application from its original folder and reinstall its desktop integration if needed. If uncertain, ask for help before overwriting private data. Cross-version migration and rollback are not automated guarantees.
+If an update fails, safely stop the new instance. Restore a compatible trusted private backup only if needed, preserving original file paths, ownership and permissions. Do not restore stale runtime snapshots as though a backend were running. Relaunch the previous application from its original folder and reinstall its desktop integration if needed. If uncertain, ask for help before overwriting private data. Same-version reinstallation and local backup/recovery passed maintainer acceptance. Upgrades from earlier development versions (including v0.13.0) and cross-version rollback have not been validated.
 
 Updating the firmware is a separate operation, even though it is included in the same release archive: follow Chapter 8 using the new approved firmware, with the documented partition layout and full erase disabled if appropriate. Verify saved settings and reprovision if necessary. Recheck hardware and alerts before relying on the new version.
 
@@ -1389,7 +1395,7 @@ This removes the desktop integration, not the installation, private settings or 
 
 ## 18. Optional: use a computer without a desktop
 
-Skip this chapter for ordinary desktop or VM use. A headless computer has no desktop screen. Its complete pristine-server/SSH/logout workflow remains to be validated. Desktop notifications need a working graphical session, so use Telegram and/or the ESP32 buzzer instead.
+Skip this chapter if you use the ordinary graphical desktop workflow. A headless computer has no desktop screen. Headless operation, SSH tunnel access and monitoring after the last SSH logout with lingering enabled passed on an existing Ubuntu Desktop VM with its graphical environment stopped. Fresh Ubuntu Server installation and first-time headless administrator authorization remain unvalidated. Desktop notifications need a working graphical session, so use Telegram and/or the ESP32 buzzer instead.
 
 Follow the Ubuntu prerequisites in Chapter 3, extract the combined release in Chapter 4, and check the installer permissions and line endings in Chapter 7. From the extracted release root, install without desktop integration:
 
@@ -1435,16 +1441,16 @@ For forgotten-password recovery without a desktop, run the following in a termin
 )
 ```
 
-Follow the interactive prompts. On a headless server, do not assume monitoring survives the last OS login session ending. Administrators may inspect `loginctl show-user "$(id -un)" -p Linger -p State` and configure user-service lingering explicitly if appropriate. Verify operation after logout/reboot before relying on unattended service availability. Lingering does not enable automatic monitoring start at reboot.
+Follow the interactive prompts. On a headless server, do not assume monitoring survives the last OS login session ending. Administrators may inspect `loginctl show-user "$(id -un)" -p Linger -p State` and, if appropriate, explicitly enable lingering with `sudo loginctl enable-linger "$(id -un)"`. This was tested on the existing Desktop VM without its GUI; the monitoring backend remained active on reconnection. The foreground Web UI may need to be relaunched, and continuous sensor delivery during the disconnected interval was not measured. Verify operation on your own host. Lingering does not enable automatic monitoring start at reboot.
 
 ## 19. Important limits
 
 - The normal supported installation baseline is Ubuntu 24.04, x86-64, CPU inference, ROS 2 Jazzy and Python 3.12. Optional NVIDIA GPU inference has been tested manually on one workstation but is not part of this beginner installation; do not modify a working CPU environment to try it.
-- Windows/VirtualBox instruction-following testing passed per the maintainer on 14 December 2026 after candidate corrections, including the LF repair and Arduino IDE launch workaround documented in Chapters 7 and 8. Earlier testing used Ubuntu 24.04.5 LTS and covered firmware compilation/upload, USB provisioning and the monitor-only workflow. The tested VM screenshots do not establish support for all host hardware, virtual network configurations or Marlin control in a VM. Final clean-archive testing remains necessary.
+- Windows/VirtualBox instruction-following testing passed on 14 December 2026 after candidate corrections. The subsequent clean Desktop VM installation from the combined archive passed on 15 December, including firmware compilation/upload, USB provisioning and authenticated monitoring. Same-version reinstallation and local recovery passed. The VM evidence does not establish support for every host, network configuration or physical Marlin control through VM USB passthrough. Fresh Ubuntu Server installation, first-time headless administrator setup and cross-version upgrades remain untested.
 - Two physical ESP32 clients have been tested on the reference workstation. This is not a measured maximum device count or a minimum computer specification. Two simultaneous physical printer controllers and other printer firmware/job types have not been established as supported.
 - The updated reference mechanical design, wiring, sensors and session-controlled illumination passed the maintainer's targeted regression testing. Independent hardware reproduction, formal electrical qualification and verified slicer settings are not established by that result. The assembly photographs and diagrams describe the maintainer’s reference build.
 - Fault detection, connection status, images, alerts and printer commands are not instantaneous or guaranteed. Loss of communication, stale data and software failures can reduce protection. A required monitoring process failure can stop the entire backend; check every affected printer.
 - Never assume that a detected fault, an alarm, a successful command or a lit LED proves that the physical printer is safe. The system does not automatically resume printing and does not manage or cancel print jobs. Use the printer's normal controls when necessary.
-- Before public release, the combined archive, model and third-party assets must pass security, licensing and release acceptance. Until then, the archive name, layout and distribution procedure in this manual remain provisional.
+- Before public release, the corrected combined archive must be reverified and the model and third-party assets must receive final redistribution clearance. The tested private archive is not the final published asset.
 
 **Ready to print?** Check that your detector is securely fitted, the backend is Running, the correct device is Connected, monitoring is active, camera and sensor data are fresh, the desired alarm channels work, and optional printer control is verified. Then start your print normally and keep it supervised.

@@ -15,7 +15,7 @@
 
 Use a complete, trusted server release tree or development checkout at a stable absolute path, including the ROS interfaces, nodes, local `best.pt` model and frontend assets. The installer does not download a replacement model. The supplied weights must be available locally; provenance, redistribution permission and project-level licensing must be verified before public release. A successful inference test is not a license verification. You need administrative privileges for missing OS packages, but run the installer itself as the intended non-root application owner. Do not move an installed workspace and expect its generated executables or virtual environment to remain valid.
 
-The tested CPU installation used an isolated workspace and private home on an existing Ubuntu 24.04 system. The first-run, backend lifecycle and simulated headless tests passed in that environment. Firmware compilation, flashing and provisioning were tested separately on the workstation. The final isolated checkout installation and workstation two-client validation were reported successful. Optional NVIDIA CUDA deployment was manually validated on the workstation (see section 8). A pristine OS without desktop packages, a combined pristine-server/device installation, actual last-session logout and SSH tunnel access remain unverified. No broader board, OS or printer compatibility is claimed.
+The maintainer validated the combined v1.0.0 candidate archive on a fresh Ubuntu 24.04.5 LTS Desktop VM hosted on Windows/VirtualBox, including installation, first launch, firmware compilation/upload, USB provisioning and authenticated monitoring. Same-version reinstallation and local backup/recovery passed. Headless installer execution, remote Web UI access through an SSH tunnel and monitoring after the last SSH logout with lingering enabled passed on that existing Desktop VM with its graphical environment stopped. Application, installation and live ROS regressions and physical two-client tests passed by maintainer confirmation. Fresh Ubuntu Server installation, first-time headless administrator authorization, cross-version upgrades and independent hardware reproduction remain unvalidated. Optional NVIDIA CUDA was manually validated on the reference workstation during development (section 8). See the [acceptance record](release-acceptance-v1.0.0.md) for evidence and limits. No broader board, OS or printer compatibility is claimed.
 
 ### Reference hardware and compatibility
 
@@ -23,9 +23,11 @@ The [benchmark report](benchmarks/m13-performance.md) records two clients on a R
 
 Use the AI Thinker ESP32-CAM with PSRAM and the project's OV2640 camera / filament sensor hardware; see [hardware assembly](hardware-assembly.md). Each device needs a stable power supply and access to a trusted 2.4 GHz Wi-Fi network. A compatible USB serial adapter with 3.3 V logic is needed for firmware flashing and provisioning; printer USB serial is optional. The reference physical printer is a Creality Ender 3 V2 with MRiscoC Marlin 2.1.3 (`Ender3V2-422-MM`), 250000 baud, printer-managed SD-card jobs. One physical printer plus a Mock controller was used for two-client tests; two simultaneous physical printers, host-streamed jobs, Klipper, other OS/CPU architectures and other board models have not been established as supported. Verify your actual firmware behavior before relying on pause control. Monitor-only operation is available without a physical printer connection.
 
-### Windows host: Ubuntu virtual machine (unvalidated)
+<a id="windows-host-ubuntu-virtual-machine-unvalidated"></a>
 
-Windows is not a native application target. The following reference procedure uses Oracle VirtualBox on a compatible x86-64 Windows host with an Ubuntu 24.04 Desktop guest. It has not yet been acceptance-tested with this project; native Ubuntu remains the validated baseline. Do not rely on monitoring from a VM until the complete device and printer workflow has been verified.
+### Windows host: Ubuntu virtual machine
+
+Windows is not a native application target. The following reference procedure uses Oracle VirtualBox on a compatible x86-64 Windows host with an Ubuntu 24.04 Desktop guest. The combined candidate installation and detector workflow passed maintainer testing on Ubuntu 24.04.5 LTS. Native Ubuntu remains the reference baseline; this does not establish support for every VM host, USB adapter or network configuration, or physical Marlin control through VM USB passthrough. Verify your complete workflow before relying on monitoring.
 
 1. In Windows Task Manager → Performance → CPU, check whether virtualization is enabled. If not, consult your PC manufacturer's UEFI/BIOS instructions for Intel VT-x or AMD-V. Do not disable host security features merely to make virtualization work; consult the hypervisor documentation if host virtualization conflicts occur.
 2. Download the Windows host installer from [VirtualBox Downloads](https://www.virtualbox.org/wiki/Downloads). Install it using a trusted administrator account, including its networking and USB support. Accept only expected vendor-signed drivers. Refer to the [VirtualBox manual](https://docs.oracle.com/en/virtualization/virtualbox/7.2/user/working-with-vms.html) for version-specific menus and requirements.
@@ -44,44 +46,47 @@ Windows is not a native application target. The following reference procedure us
 6. With the VM powered off, open Settings → Network → Adapter 1, enable it, choose **Bridged Adapter** and select the physical interface connected to the trusted network. Wired Ethernet is preferable where possible. The ESP32 must be able to reach the guest's LAN IP, not the Windows host IP or a NAT-only private guest address. Wi-Fi bridging, access-point client isolation and enterprise network policies can prevent reachability. If bridging is unavailable, use native Ubuntu or obtain a verified isolated networking arrangement; do not expose the receiver through a public port forward. See [VirtualBox networking](https://docs.oracle.com/en/virtualization/virtualbox/7.2/user/networkingdetails.html).
 7. Under Settings → USB enable an appropriate virtual USB controller. If your installed VirtualBox version requires additional USB support, consult its manual and applicable licensing before installing any extension. Start Ubuntu, close Windows serial tools, connect the adapter and select the physically identified device under the VM's Devices → USB menu. It must appear in Ubuntu, not be simultaneously in use by Windows. Attach the ESP32 programmer and Marlin adapter one at a time for initial identification. Avoid broad USB filters that can capture the wrong identical adapter. Recheck attachment after reconnecting/rebooting.
 8. In Ubuntu Terminal check `ip -4 -br addr`, internet access, `lsusb`, `ls -l /dev/serial/by-id/ /dev/serial/by-path/` and `id -nG`. Follow the serial-permission instructions in section 2 if needed. Flash the firmware inside Ubuntu or on another compatible host, but attach the programmer to Ubuntu for Web UI provisioning. Confirm the guest receiver is reachable from the ESP32 network after backend startup (see networking below).
-9. Download the project archives inside Ubuntu and follow the normal desktop installation below. Open the Web UI inside the guest, not at Windows localhost. Perform setup and supervised hardware acceptance before using the VM for monitoring.
+9. Download the combined project archive inside Ubuntu and follow the normal desktop installation below. Open the Web UI inside the guest, not at Windows localhost. Perform setup and supervised hardware acceptance before using the VM for monitoring.
 
-Keep Windows and the guest powered and awake during monitoring; host sleep, guest pause, snapshots/restores, USB detachment or host updates/reboots can interrupt protection. Stop monitoring safely before shutting down or suspending. A normal VirtualBox virtual graphics adapter does not provide the validated NVIDIA CUDA inference environment: use CPU inference. Do not treat VM snapshots as a replacement for a private configuration backup. Headless/remote VM use is also unvalidated.
+Keep Windows and the guest powered and awake during monitoring; host sleep, guest pause, snapshots/restores, USB detachment or host updates/reboots can interrupt protection. Stop monitoring safely before shutting down or suspending. A normal VirtualBox virtual graphics adapter does not provide the validated NVIDIA CUDA inference environment: use CPU inference. Do not treat VM snapshots as a replacement for a private configuration backup. Headless/remote operation was tested with the existing Ubuntu Desktop guest in non-graphical mode; a fresh Ubuntu Server guest was not tested.
 
 ### Download and extract the release
 
-**Release preparation:** the following asset names are the planned v1.0.0 contract; they are not published or cleared by this document. The actual assets and filenames must be confirmed at release candidate acceptance and publication. See [release packaging](release-packaging.md).
+**Release preparation:** the single combined archive described here was exercised privately during release candidate acceptance. The final asset and checksum must be confirmed at publication; this document does not authorize redistribution. See [release packaging](release-packaging.md).
 
-From [GitHub Releases](https://github.com/firas94mecha/Scalable-self-hosted-3D-printer-fault-detector/releases), when the release is available, download the named server archive and `SHA256SUMS.txt`; obtain the separate firmware and hardware ZIP files as needed. Do not use the automatically generated GitHub source archive if you want to avoid downloading historical research files. Check each selected asset against the official checksum list; checksums verify integrity against that list, not publisher authenticity by themselves. Do not use untrusted model weights or packages.
-
-In Ubuntu, assuming the downloads are in `~/Downloads` and the proposed names are confirmed:
+From [GitHub Releases](https://github.com/firas94mecha/Scalable-self-hosted-3D-printer-fault-detector/releases), when available, download `fault-detector-v1.0.0.tar.gz`. It contains the server, firmware, hardware and documentation. Do not use the automatically generated GitHub source archive if you want to avoid downloading historical research files. Compare the entire SHA-256 with the official release page; a separate checksum file is not required when the hash is published there. A checksum verifies integrity against the published value, not publisher authenticity by itself. Do not use untrusted weights or packages.
 
 ```bash
 cd "$HOME/Downloads"
-sha256sum --ignore-missing --check SHA256SUMS.txt
+sha256sum fault-detector-v1.0.0.tar.gz
 ```
 
-Require an `OK` line for each downloaded asset (especially the server archive); a missing checksum entry is not a successful verification. Stop on any mismatch. Inspect the archive and confirm it contains one top-level `fault-detector-server-v1.0.0/` directory, then extract into a new stable location under your home:
+Stop if the value differs or no official checksum is available. Verify archive integrity and inspect the contents:
 
 ```bash
-tar -tzf fault-detector-server-v1.0.0.tar.gz
+gzip -t fault-detector-v1.0.0.tar.gz && tar -tzf fault-detector-v1.0.0.tar.gz
+```
+
+Confirm that inspection succeeds and all members belong to the single top-level `fault-detector-v1.0.0/` directory. Extract to a new stable location on Ubuntu's own filesystem:
+
+```bash
 mkdir -p "$HOME/Applications"
-# Choose an unused destination; do not overwrite an existing installation.
-if [ ! -e "$HOME/Applications/fault-detector-server-v1.0.0" ]; then
-    tar -xzf fault-detector-server-v1.0.0.tar.gz -C "$HOME/Applications"
+if [ ! -e "$HOME/Applications/fault-detector-v1.0.0" ] &&
+   [ ! -L "$HOME/Applications/fault-detector-v1.0.0" ]; then
+    tar -xzf fault-detector-v1.0.0.tar.gz -C "$HOME/Applications"
 else
     echo 'Destination already exists; choose a different directory.'
 fi
 ```
 
-If extraction succeeded into the new directory, open it in a fresh terminal:
+After successful extraction, open a fresh terminal:
 
 ```bash
-cd "$HOME/Applications/fault-detector-server-v1.0.0"
+cd "$HOME/Applications/fault-detector-v1.0.0"
 ls -l install.sh
 ```
 
-Keep this absolute path stable after installation. Extract firmware and hardware ZIPs separately, retaining their directory trees. For developer work only, clone the full repository at the desired revision using Git (access is private until publication). Research files, raw experiments and history are not installer inputs. The normal install path resolves the script directory; it does not call `git ls-files` (the separate developer validator's `copy` mode does). Archive-only installation still requires Issue 5 validation.
+Keep this absolute path stable after installation. The `hardware/` and `software/sensor-client/` trees are already included; do not extract separate archives. See the [illustrated user manual](USER_MANUAL.md) for assembly and first-time setup. For developer work only, clone the full repository at the desired revision. The normal installer has no Git metadata dependency; the separate developer validator's `copy` mode uses `git ls-files`. Archive-only installation passed candidate acceptance.
 
 ## 2. Install
 
@@ -138,11 +143,11 @@ For remote access when SSH is already configured, run this on the client compute
 ssh -N -L 127.0.0.1:5000:127.0.0.1:5000 user@server
 ```
 
-Then use `http://127.0.0.1:5000/login` locally. Keep the tunnel running. If local port 5000 is occupied, choose a different local port in the tunnel and browser URL. SSH server setup is outside the installer. Remote tunnel access has not yet been validated in the final physical test matrix.
+Then use `http://127.0.0.1:5000/login` locally. Keep the tunnel running. If local port 5000 is occupied, choose a different local port in the tunnel and browser URL. SSH server setup is outside the installer. Remote tunnel access was validated on the existing Ubuntu Desktop VM with its graphical environment stopped. First-time terminal-based administrator authorization was not exercised in that environment.
 
 The Web UI starts independently of the monitoring backend. Start monitoring only when the system is configured and ready. Closing the browser or foreground Web UI does not itself stop an already running backend. Stopping or restarting the backend interrupts monitoring, not physical printer operation.
 
-On a dedicated unattended host, inspect `loginctl show-user "$(id -un)" -p Linger -p State`. With lingering disabled, the user systemd manager may stop when the last login session ends. If appropriate for your host, the administrator can explicitly enable lingering with `sudo loginctl enable-linger "$(id -un)"`. This is a host policy choice, not a requirement silently imposed by the installer, and does not create an automatic monitoring start on reboot.
+On a dedicated unattended host, inspect `loginctl show-user "$(id -un)" -p Linger -p State`. With lingering disabled, the user systemd manager may stop when the last login session ends. If appropriate for your host, the administrator can explicitly enable lingering with `sudo loginctl enable-linger "$(id -un)"`. This is a host policy choice, not a requirement silently imposed by the installer, and does not create an automatic monitoring start on reboot. Last-SSH-session logout with lingering enabled was tested successfully by the maintainer; service activity was observed on reconnection, but continuous frame delivery throughout the disconnected interval was not measured. The foreground Web UI may need to be relaunched.
 
 ### Network preparation
 
@@ -185,7 +190,7 @@ backup=$(mktemp -d "$HOME/fd-config-backup.XXXXXXXX") &&
     cp -a -- "$HOME/.config/fault-detector" "$backup/"
 ```
 
-Keep backups private and preferably encrypted. This command copies the default directory only; it does not follow external environment paths. Keep the repository revision and dependency profile associated with the backup. Restore only from a trusted matching backup, with processes stopped and original paths and restrictive permissions restored. Do not blindly restore a stale `.ros-runtime` snapshot or owner marker as an active backend. Never regenerate credentials silently to work around an invalid store. If an ESP32 token is lost or replaced, use the supported USB reprovisioning procedure for that device.
+Keep backups private and preferably encrypted. Local restoration of all six initialized persistent files, including permissions and ownership, and subsequent monitoring passed maintainer acceptance. Complete disk-loss recovery and migration to another Linux account were not tested. This command copies the default directory only; it does not follow external environment paths. Keep the repository revision and dependency profile associated with the backup. Restore only from a trusted matching backup, with processes stopped and original paths and restrictive permissions restored. Do not blindly restore a stale `.ros-runtime` snapshot or owner marker as an active backend. Never regenerate credentials silently to work around an invalid store. If an ESP32 token is lost or replaced, use the supported USB reprovisioning procedure for that device.
 
 ## 6. Reinstall or update
 
@@ -199,7 +204,7 @@ Relaunch the Web UI, verify health and administrator access, check saved configu
 
 Back up the private configuration and record the working release revision before changing anything. Stop all monitoring sessions, the managed backend, any manual ROS launch and the Web UI; verify shutdown. Download and verify the replacement release into a new stable directory. Do not unpack over a live workspace, move `.venv`, `build`, `install` or `log` between paths, or copy runtime snapshots. Run the new release's installer at its final path; it normally preserves the existing private configuration and reinstalls the desktop entry to the new path. Review schema/dependency compatibility in the target release notes first. The default private directory is shared by installations under the same Linux user, so never run them concurrently.
 
-Verify the new Web UI, saved devices, authenticated connectivity and controlled monitoring before retiring the old directory. Keep the old source and private backup until acceptance is complete. Rollback requires stopping the new instance, restoring a compatible private backup if needed, and relaunching the old installation from its original path; reinstall desktop integration from that path if necessary. Neither archive update nor rollback is an automated feature. Cross-version migration and archive replacement are acceptance tests, not established guarantees.
+Verify the new Web UI, saved devices, authenticated connectivity and controlled monitoring before retiring the old directory. Keep the old source and private backup until acceptance is complete. Rollback requires stopping the new instance, restoring a compatible private backup if needed, and relaunching the old installation from its original path; reinstall desktop integration from that path if necessary. Neither archive update nor rollback is an automated feature. Same-version reinstallation and local backup/recovery were validated. Upgrades from v0.13.0 or other earlier development versions and cross-version rollback have not been validated.
 
 ## 7. Troubleshooting and retiring an installation
 

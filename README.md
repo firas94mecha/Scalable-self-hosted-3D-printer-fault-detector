@@ -15,11 +15,11 @@ Community Edition — a self-hosted fault monitoring and optional printer-contro
 
 ## Quick start
 
-The installation baseline is Ubuntu 24.04 LTS (x86-64), ROS 2 Jazzy and Python 3.12. CPU inference is the default. Windows users can follow the [Ubuntu virtual machine procedure](docs/installation.md#windows-host-ubuntu-virtual-machine-unvalidated); this alternative is not yet validated. Monitor-only use needs no physical printer connection. For tested hardware and printer configurations see [requirements](docs/installation.md#1-requirements-and-validation-baseline).
+The installation baseline is Ubuntu 24.04 LTS (x86-64), ROS 2 Jazzy and Python 3.12. CPU inference is the default. Windows users can follow the [Ubuntu virtual machine procedure](docs/installation.md#windows-host-ubuntu-virtual-machine); the maintainer validated the combined candidate archive on Ubuntu 24.04.5 LTS Desktop in VirtualBox. Monitor-only use needs no physical printer connection. For tested hardware and printer configurations see [requirements](docs/installation.md#1-requirements-and-validation-baseline).
 
-For the planned v1.0.0 distribution, obtain the server, firmware and hardware archives as needed from [GitHub Releases](https://github.com/firas94mecha/Scalable-self-hosted-3D-printer-fault-detector/releases) when published, together with the checksum file. See [download and extraction](docs/installation.md#download-and-extract-the-release). Do not download the full research history just to install the application. Publication and redistribution of required assets remain conditional on release clearance.
+For the planned v1.0.0 distribution, obtain the single `fault-detector-v1.0.0.tar.gz` archive from [GitHub Releases](https://github.com/firas94mecha/Scalable-self-hosted-3D-printer-fault-detector/releases) when published, and compare its SHA-256 with the value on the official release page. It includes the server, firmware, hardware and documentation. See [download and extraction](docs/installation.md#download-and-extract-the-release). Do not download the full research history just to install the application. Publication and redistribution of required assets remain conditional on release clearance.
 
-After verifying and extracting the server archive (or obtaining a complete development checkout), from its root as a normal user:
+After verifying and extracting the combined archive (or obtaining a complete development checkout), from its root as a normal user:
 
 ```bash
 ./install.sh --desktop --configure-ros-repo
@@ -50,6 +50,7 @@ Each detector has its own monitor; printer association is optional. The same ser
 ## Documentation
 
 - [AI model, dataset provenance and training documentation](docs/ai/README.md)
+- [Illustrated user manual](docs/USER_MANUAL.md)
 - [Server installation, first launch and updates](docs/installation.md)
 - [System configuration and daily operation](docs/m13-user-guide.md)
 - [ESP32 firmware compilation and flashing](software/sensor-client/README.md)
@@ -64,12 +65,13 @@ Each detector has its own monitor; printer association is optional. The same ser
 - [System architecture](docs/m13-architecture.md) and [ESP32 HTTP protocol](docs/protocols/esp32-server-http.md)
 
 - [Release archive specification (maintainers)](docs/release-packaging.md)
+- [v1.0.0 release candidate acceptance record](docs/release-acceptance-v1.0.0.md)
 
 ## Operational boundaries
 
 The management interface is bound to localhost. ESP32 HTTP traffic is authenticated but not encrypted; use a trusted isolated network. This project is not a safety-rated interlock or a replacement for supervising a printer. Loss of a detector or printer connection can degrade protection; a required ROS node failure stops the monitoring backend. Do not rely on notifications or monitoring as the sole means of ensuring safe operation.
 
-The CPU installation workflow has been tested on existing Ubuntu installations, including an isolated checkout and a workstation with two physical ESP32 clients. Optional NVIDIA CUDA was manually validated on that workstation; the standard installer remains CPU-only. Pristine Ubuntu Server installation, actual last-session logout, SSH access and Windows-host virtual machine deployment remain unverified. Final acceptance and repository security/licensing review are separate release gates. See the installation guide for the current validation boundaries.
+The maintainer validated a clean Ubuntu Desktop VM installation from the combined candidate archive, firmware compilation/upload and USB provisioning, same-version reinstallation, local backup/recovery, application and ROS regressions, and physical two-client operation with one Marlin printer and one Mock controller. SSH tunnel access and monitoring after the last SSH logout with user lingering enabled were tested on the existing Desktop VM with its graphical environment stopped. Fresh Ubuntu Server installation, first-time headless administrator authorization, upgrades from earlier development versions and independent hardware reproduction remain unvalidated. Optional NVIDIA CUDA was manually validated on the reference workstation during development; the standard installer remains CPU-only. See the [acceptance record](docs/release-acceptance-v1.0.0.md) for evidence and limitations. Public redistribution remains a separate release gate.
 
 ## Community and contributions
 
