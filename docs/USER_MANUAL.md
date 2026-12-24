@@ -87,7 +87,7 @@ The detector also contains a light strip and a buzzer. The light turns on when m
 
 ### Shopping list for one detector
 
-Use the camera and sensor block component tables in [Chapter 5](#5-build-the-detector) to prepare the required parts and fasteners. The combined release includes `hardware/BOM/BOM.xlsx` with procurement references. Check part dimensions, ratings and pin arrangements before ordering. In addition to the assembly tables, prepare the 12 V DC supply (reference: 3 A), 12 V LED strip, PTFE tubing (3 mm inner / 4 mm outer diameter), 2N2222 transistor, one 330 Ω resistor, one 100 Ω resistor, one 100 kΩ resistor, 28 AWG signal wire, 20 AWG power wire and heat-shrink insulation.
+Use the camera and sensor block component tables in [Chapter 5](#5-build-the-detector) to prepare the required parts and fasteners. The combined release includes `hardware/BOM/BOM.xlsx` with procurement references. Check part dimensions, ratings and pin arrangements before ordering. In addition to the assembly tables, prepare the 12 V DC supply (reference: 3 A), 12 V LED strip, two lengths of PTFE tubing (3 mm inner / 4 mm outer diameter), 2N2222 transistor, one 330 Ω resistor, one 100 Ω resistor, one 100 kΩ resistor, 28 AWG signal wire, 20 AWG power wire and heat-shrink insulation.
 
 The LED strip length, wire and tube cut lengths, actual component ratings and fit must be checked for your build. The converter's advertised rating is not a measured continuous-current rating. The MOSFET must be checked at the actual 3.3 V gate voltage and LED load. Do not buy an incompatible substitute merely because it looks the same.
 
@@ -651,13 +651,17 @@ Fit the 12 V LED strip to the printed light frame (`light-frame/light frame.STL`
 
 Check that the acknowledgment button operates freely, the camera lens and fan are unobstructed, the filament passes through the sensor block smoothly, and the tachometer roller and disc rotate freely. Confirm that the sensor switches actuate and release correctly. Insulate exposed connections and provide strain relief; keep wiring away from moving and heated parts. Finish the electrical checks in Chapter 6 before proceeding to installation and commissioning.
 
+**Completed reference detector:** camera block (left), LED light frame (top) and filament sensor block (right).
+
+![Completed reference detector](assets/mounting/assembled-detector.webp)
+
 ## 6. Connect the wires safely
 
 > **Keep the power supply disconnected during assembly.** Use only the specified external low-voltage supply and do not modify the printer's mains wiring. If you are unfamiliar with electrical assembly, seek assistance from someone with relevant experience. Verify all connections, supply voltages and polarity before applying power. The provided schematic is a reference design, not a certified electrical circuit.
 
 The connection drawing is located at `hardware/Electrical-scheme/Connection.PNG` in the extracted release folder. It is also shown below when the manual is viewed with the corresponding repository or release files.
 
-![Reference detector connection drawing](../hardware/Electrical-scheme/Connection.PNG)
+![Reference detector connection drawing](assets/assembly/reference-detector-connection.png)
 
 You can also open `hardware/Electrical-scheme/Electrical-scheme.kicad_sch` using KiCad (saved with KiCad 10.0) to inspect connections. The following tables explain the same circuit in plain language; use the actual drawing and part pinouts during assembly.
 
@@ -701,7 +705,7 @@ Before wiring, disconnect all power and isolate the switch from the circuit. Use
 
 Verify the switch contacts against the listed states. GPIO2, GPIO12 and GPIO15 affect ESP32 startup on some configurations; verify normal boot behavior with the reference circuit. Do not add a different pull-up arrangement blindly. Confirm the motion sensor works at 3.3 V, that its signal never exceeds the board's input rating and that the board's 3.3 V regulator can supply its current. If additional signal conditioning is needed, obtain qualified help.
 
-Mount the sensor block near the filament feed. The camera block is intended for mounting on the door of an enclosed printer or in front of an open-frame printer at approximately bed height. Prepare an inter-block wiring harness at least 60 cm long; allow additional length for routing, strain relief and the printer’s movement.
+Mount the sensor block near the filament feed. The current camera block mounts with suction cups on the transparent door of an enclosed printer. Mounting on open-frame printers has not been implemented. See [Chapter 12](#12-mount-the-detector-and-check-it). Prepare an inter-block wiring harness at least 60 cm long; allow additional length for routing, strain relief and the printer’s movement.
 
 ### Step C — Connect the fan, buzzer and light
 
@@ -1104,15 +1108,55 @@ One bot and chat are shared by all your detectors; each detector's Telegram sett
 
 ## 12. Mount the detector and check it
 
-Do this with a stopped, cold printer that is safe to work on. Use the mounting parts and illustrated assembly instructions in Chapter 5.
+The current physical mounting arrangement is designed for **enclosed printers with a suitable transparent front door and top panel**. Mounting on open-frame printers has not yet been implemented and is planned for future work.
 
-1. Mount the camera so the print region stays in view throughout normal bed/toolhead travel. Keep the lens, antenna and cooling fan clear.
-2. Secure the light frame so it lights the print without contacting hot or moving parts. Mount the sensor block so the filament passes freely through its guides. Check that the wires cannot catch on the printer.
-3. Check all mounting points over the printer's full movement range according to the printer manufacturer's safe procedures. Suction cups are optional; do not trust them on an unsuitable surface or where detachment could cause a collision.
-4. Check the filament switches, smooth filament motion and stable power. Do not deliberately jam a moving printer to test the system.
-5. On Dashboard, check that the backend is Running and the correct detector is Connected. Start a supervised monitoring session with the printer idle. Check that the LED turns on, camera frames update, filament data appears and the view is clear.
-6. End monitoring. Check that the LED turns off. The light follows the most recently received monitoring state, not the physical printer motion. The normal polling interval is two seconds, but uploads and network delays can make changes slower.
-7. Verify the buzzer/acknowledgment and sensor behavior in an isolated, supervised bench test. Do not provoke a dangerous fault. Verify detection and notification behavior on your own build before relying on it. If using Marlin control, confirm a safe pause and explicit resume using a suitable supervised test print and the printer's normal procedures.
+The photographs below show an example installation on a Bambu Lab P1S. They illustrate physical mounting only; they do not establish support for automatic printer control on this model.
+
+Before mounting, stop the printer, let it cool and disconnect the detector's power. Use the assembled parts from Chapter 5.
+
+### Step 1 — Mount the camera block
+
+1. Clean a smooth area on the outside of the transparent printer door.
+2. Press both suction cups of the camera block firmly against the door. The lens should face into the enclosure through the transparent panel, with a clear view of the print area.
+3. Check that both cups hold securely and that the antenna, fan and acknowledgment button remain accessible. Allow enough cable slack for opening and closing the door without pulling on the camera block.
+
+<img src="assets/mounting/camera-door.webp" alt="Camera block attached to the transparent printer door with two suction cups" width="460">
+
+*Camera block mounted on the outside of the printer door.*
+
+### Step 2 — Position the lighting frame
+
+Position the LED frame on the transparent top panel with the LEDs facing down towards the print area, as shown. Secure the frame so it cannot shift, obstruct ventilation or interfere with the printer. Place the sensor block on a stable surface near the filament feed; keep its connections clear.
+
+![Camera block, lighting frame and filament sensor block installed on an enclosed printer](assets/mounting/mounted-overview.webp)
+
+*Example physical mounting: camera on the front door, lighting frame on top and sensor block near the filament feed.*
+
+### Step 3 — Route filament through the sensor block
+
+Use two lengths of PTFE tubing, each with a **4 mm outer diameter and 3 mm inner diameter**. The arrow on the sensor block indicates the required filament travel direction.
+
+**Filament path:** spool → first PTFE tube → sensor block (follow the arrow) → second PTFE tube → print head / printer's normal filament inlet.
+
+> **Important:** On the side of the sensor block containing the internal PTFE connector (A11, Chapter 5), insert the PTFE tube into the housing until the end of the tube touches the connector. Do not leave a gap between the tube and the connector, and do not force the tube further once contact is made.
+
+1. Insert the filament from the spool into the first PTFE tube and connect the tube to the inlet of the sensor block.
+2. Feed the filament through the block in the direction indicated by its arrow, from the spool side towards the printer.
+3. Connect the second PTFE tube to the outlet of the sensor block and feed the filament through it towards the print head using the printer's normal loading procedure.
+4. Route both tubes in gentle curves, without tight bends or pinching. Check that they are fully seated, the filament travels freely and the tubes do not pull on the block or restrict printer movement.
+
+![Filament sensor block on the printer with a PTFE tube connected at each end](assets/mounting/filament-path.webp)
+
+*Sensor block with the inlet and outlet PTFE tubes connected.*
+
+### Step 4 — Verify installation and operation
+
+1. Check that all parts are secure and all wiring and tubes remain clear of heated and moving components. Do not rely on suction cups on an unsuitable surface or where detachment could cause a collision.
+2. Check mounting and clearance throughout the printer's full movement range according to the manufacturer's safe procedures. Check that the door can open and close without snagging or stretching cables.
+3. Check the filament switches, smooth filament motion and stable power. Do not deliberately jam a moving printer to test the system.
+4. On Dashboard, check that the backend is Running and the correct detector is Connected. Start a supervised monitoring session with the printer idle. Check that the LED turns on, camera frames update, filament data appears and the view is clear.
+5. End monitoring. Check that the LED turns off. The light follows the most recently received monitoring state, not the physical printer motion. The normal polling interval is two seconds, but uploads and network delays can make changes slower.
+6. Verify the buzzer/acknowledgment and sensor behavior in an isolated, supervised bench test. Do not provoke a dangerous fault. Verify detection and notification behavior on your own build before relying on it. If using Marlin control, confirm a safe pause and explicit resume using a suitable supervised test print and the printer's normal procedures.
 
 **Expected:** the detector is securely mounted, the display receives fresh camera and filament information, and your selected alerts and optional printer controls behave correctly. If any result is wrong, stop and correct it before starting a normal print.
 

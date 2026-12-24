@@ -4,6 +4,8 @@
 
 Community Edition — a self-hosted fault monitoring and optional printer-control system for FDM 3D printers. ESP32-CAM detector devices send camera images and filament telemetry to a ROS 2 server. A local Web UI manages devices, monitoring sessions, optional printer connections and notifications.
 
+![Completed detector: camera block, LED light frame and filament sensor block](docs/assets/mounting/assembled-detector.webp)
+
 ## Features
 
 - Independent monitoring of multiple registered ESP32-CAM devices.
