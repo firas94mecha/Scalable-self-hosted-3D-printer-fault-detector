@@ -178,7 +178,7 @@ are documented separately in the AI documentation.
 ## 6. External tools
 
 The project uses independently obtained development
-and design tools, including KiCad, Arduino
+and design tools, including KiCad, FreeCAD, Arduino
 development tools, and the Ubuntu operating system.
 
 These tools remain subject to their respective licenses

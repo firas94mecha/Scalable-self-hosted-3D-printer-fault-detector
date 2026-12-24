@@ -6,7 +6,7 @@ This guide describes the v1.0.0 reference detector and a practical assembly sequ
 
 The reference detector consists of an AI Thinker ESP32-CAM with OV2640 camera, camera block with fan, audible alarm (buzzer) and alarm acknowledgment control , separate light frame with 12 V LED strip, filament sensor block (runout, motion and tangle detection). The camera and filament sensors are served by the same device firmware. Use the [bill of materials](../hardware/BOM/BOM.xlsx), [enclosure files](../hardware/enclosure/README.md), [electrical notes](../hardware/Electrical-scheme/README.md) and [firmware guide](../software/sensor-client/README.md) together. The spreadsheet is the source procurement record; its supplier links are not guarantees of component compatibility or availability.
 
-Workshop tools include a compatible serial programmer, multimeter, suitable wire/connector and soldering tools, and a 3D printer or print service. Use KiCad to inspect the schematic, a compatible STEP viewer to inspect assemblies, and a slicer for STL files. Use externally powered low-voltage circuits; do not modify printer mains wiring.
+Workshop tools include a compatible serial programmer, multimeter, suitable wire/connector and soldering tools, and a 3D printer or print service. Use KiCad to inspect the schematic, FreeCAD to inspect or modify the mechanical models, a compatible STEP viewer to inspect neutral CAD exports, and a slicer for STL files. Use externally powered low-voltage circuits; do not modify printer mains wiring.
 
 ## 2. Reference bill of materials
 
@@ -51,7 +51,7 @@ A programming adapter and appropriate tools are required for commissioning. The 
 
 ## 3. Mechanical preparation and assembly sequence
 
-The mechanical design is organized into the camera block, sensor block and light frame. Consult the corresponding assembly instructions and BOM before selecting or printing parts. Not every CAD model represents a printable part.
+The mechanical tree contains `hardware/enclosure/source/` (editable FreeCAD models), `step/` (neutral CAD exports) and `stl/` (print exports), arranged into `camera-block`, `sensor-block` and `light-frame`. Use the editable models, assembly instructions and BOM to select the required parts. Purchased components are not automatically printable parts; use the designated STL files for printing.
 
 | Subassembly | Available print export names (relative to `hardware/enclosure/stl/`) |
 | --- | --- |

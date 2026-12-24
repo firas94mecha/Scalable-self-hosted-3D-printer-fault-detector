@@ -20,7 +20,7 @@ This license applies to the original project hardware
 designs, including:
 
 - Mechanical parts and assemblies.
-- Mechanical design files.
+- Editable FreeCAD design files.
 - STEP and STL exports of original designs.
 - Electrical schematics and PCB designs.
 - Original bills of materials.
