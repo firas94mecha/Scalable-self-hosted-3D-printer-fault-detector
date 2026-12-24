@@ -76,125 +76,17 @@
 						(type none)
 					)
 				)
-				(pin power_out line
-					(at 2.54 2.54 0)
-					(length 2.54)
-					(name "5V"
-						(effects
-							(font
-								(size 1.27 1.27)
-							)
-						)
-					)
-					(number ""
-						(effects
-							(font
-								(size 1.27 1.27)
-							)
-						)
-					)
-				)
-				(pin power_out line
-					(at 2.54 -1.27 0)
-					(length 2.54)
-					(name "GND"
-						(effects
-							(font
-								(size 1.27 1.27)
-							)
-						)
-					)
-					(number ""
-						(effects
-							(font
-								(size 1.27 1.27)
-							)
-						)
-					)
-				)
 				(pin bidirectional line
-					(at 2.54 -5.08 0)
+					(at 27.94 -5.08 180)
 					(length 2.54)
-					(name "IO12"
+					(name "11"
 						(effects
 							(font
 								(size 1.27 1.27)
 							)
 						)
 					)
-					(number ""
-						(effects
-							(font
-								(size 1.27 1.27)
-							)
-						)
-					)
-				)
-				(pin bidirectional line
-					(at 2.54 -8.89 0)
-					(length 2.54)
-					(name "IO13"
-						(effects
-							(font
-								(size 1.27 1.27)
-							)
-						)
-					)
-					(number ""
-						(effects
-							(font
-								(size 1.27 1.27)
-							)
-						)
-					)
-				)
-				(pin bidirectional line
-					(at 2.54 -12.7 0)
-					(length 2.54)
-					(name "IO15"
-						(effects
-							(font
-								(size 1.27 1.27)
-							)
-						)
-					)
-					(number ""
-						(effects
-							(font
-								(size 1.27 1.27)
-							)
-						)
-					)
-				)
-				(pin bidirectional line
-					(at 2.54 -16.51 0)
-					(length 2.54)
-					(name "IO14"
-						(effects
-							(font
-								(size 1.27 1.27)
-							)
-						)
-					)
-					(number ""
-						(effects
-							(font
-								(size 1.27 1.27)
-							)
-						)
-					)
-				)
-				(pin bidirectional line
-					(at 2.54 -20.32 0)
-					(length 2.54)
-					(name "IO2"
-						(effects
-							(font
-								(size 1.27 1.27)
-							)
-						)
-					)
-					(number ""
+					(number "0"
 						(effects
 							(font
 								(size 1.27 1.27)
@@ -212,7 +104,133 @@
 							)
 						)
 					)
-					(number ""
+					(number "1"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+				)
+				(pin bidirectional line
+					(at 2.54 -20.32 0)
+					(length 2.54)
+					(name "IO2"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+					(number "2"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+				)
+				(pin bidirectional line
+					(at 2.54 -16.51 0)
+					(length 2.54)
+					(name "IO14"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+					(number "3"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+				)
+				(pin bidirectional line
+					(at 2.54 -12.7 0)
+					(length 2.54)
+					(name "IO15"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+					(number "4"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+				)
+				(pin bidirectional line
+					(at 2.54 -8.89 0)
+					(length 2.54)
+					(name "IO13"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+					(number "5"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+				)
+				(pin bidirectional line
+					(at 2.54 -5.08 0)
+					(length 2.54)
+					(name "IO12"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+					(number "6"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+				)
+				(pin power_out line
+					(at 2.54 -1.27 0)
+					(length 2.54)
+					(name "GND"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+					(number "7"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+				)
+				(pin power_out line
+					(at 2.54 2.54 0)
+					(length 2.54)
+					(name "5V"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+					(number "8"
 						(effects
 							(font
 								(size 1.27 1.27)
@@ -230,7 +248,7 @@
 							)
 						)
 					)
-					(number ""
+					(number "9"
 						(effects
 							(font
 								(size 1.27 1.27)
@@ -248,25 +266,7 @@
 							)
 						)
 					)
-					(number ""
-						(effects
-							(font
-								(size 1.27 1.27)
-							)
-						)
-					)
-				)
-				(pin bidirectional line
-					(at 27.94 -5.08 180)
-					(length 2.54)
-					(name "IO0"
-						(effects
-							(font
-								(size 1.27 1.27)
-							)
-						)
-					)
-					(number ""
+					(number "10"
 						(effects
 							(font
 								(size 1.27 1.27)
@@ -284,7 +284,7 @@
 							)
 						)
 					)
-					(number ""
+					(number "12"
 						(effects
 							(font
 								(size 1.27 1.27)
@@ -302,7 +302,7 @@
 							)
 						)
 					)
-					(number ""
+					(number "13"
 						(effects
 							(font
 								(size 1.27 1.27)
@@ -320,7 +320,7 @@
 							)
 						)
 					)
-					(number ""
+					(number "14"
 						(effects
 							(font
 								(size 1.27 1.27)
@@ -338,7 +338,7 @@
 							)
 						)
 					)
-					(number ""
+					(number "15"
 						(effects
 							(font
 								(size 1.27 1.27)
@@ -356,7 +356,7 @@
 							)
 						)
 					)
-					(number ""
+					(number "16"
 						(effects
 							(font
 								(size 1.27 1.27)
@@ -1050,26 +1050,24 @@
 			(on_board yes)
 			(in_pos_files yes)
 			(duplicate_pin_numbers_are_jumpers no)
-			(property "Reference" "SW2"
-				(at 6.35 1.2701 0)
+			(property "Reference" "SW"
+				(at 0 6.604 0)
 				(show_name no)
 				(do_not_autoplace no)
 				(effects
 					(font
 						(size 1.27 1.27)
 					)
-					(justify left)
 				)
 			)
 			(property "Value" "RotaryEncoder"
-				(at 6.35 -1.2699 0)
+				(at 0 -6.604 0)
 				(show_name no)
 				(do_not_autoplace no)
 				(effects
 					(font
 						(size 1.27 1.27)
 					)
-					(justify left)
 				)
 			)
 			(property "Footprint" ""
@@ -1128,42 +1126,6 @@
 				)
 			)
 			(symbol "RotaryEncoder_0_1"
-				(polyline
-					(pts
-						(xy -6.35 2.54) (xy -5.08 2.54)
-					)
-					(stroke
-						(width 0)
-						(type default)
-					)
-					(fill
-						(type none)
-					)
-				)
-				(polyline
-					(pts
-						(xy -6.35 0) (xy -5.08 0)
-					)
-					(stroke
-						(width 0)
-						(type default)
-					)
-					(fill
-						(type none)
-					)
-				)
-				(polyline
-					(pts
-						(xy -6.35 -2.54) (xy -5.08 -2.54)
-					)
-					(stroke
-						(width 0)
-						(type default)
-					)
-					(fill
-						(type none)
-					)
-				)
 				(rectangle
 					(start -5.08 5.08)
 					(end 5.08 -5.08)
@@ -1320,43 +1282,7 @@
 			)
 			(symbol "RotaryEncoder_1_1"
 				(pin passive line
-					(at -8.89 -2.54 0)
-					(length 2.54)
-					(name "B"
-						(effects
-							(font
-								(size 1.27 1.27)
-							)
-						)
-					)
-					(number "GND"
-						(effects
-							(font
-								(size 1.27 1.27)
-							)
-						)
-					)
-				)
-				(pin passive line
-					(at -8.89 0 0)
-					(length 2.54)
-					(name "C"
-						(effects
-							(font
-								(size 1.27 1.27)
-							)
-						)
-					)
-					(number "OUT"
-						(effects
-							(font
-								(size 1.27 1.27)
-							)
-						)
-					)
-				)
-				(pin passive line
-					(at -8.89 2.54 0)
+					(at -7.62 2.54 0)
 					(length 2.54)
 					(name "A"
 						(effects
@@ -1365,7 +1291,43 @@
 							)
 						)
 					)
-					(number "VCC"
+					(number "A"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+				)
+				(pin passive line
+					(at -7.62 -2.54 0)
+					(length 2.54)
+					(name "B"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+					(number "B"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+				)
+				(pin passive line
+					(at -7.62 0 0)
+					(length 2.54)
+					(name "C"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+					(number "C"
 						(effects
 							(font
 								(size 1.27 1.27)
@@ -2320,145 +2282,6 @@
 			)
 			(embedded_fonts no)
 		)
-		(symbol "power:+12V"
-			(power global)
-			(pin_numbers
-				(hide yes)
-			)
-			(pin_names
-				(offset 0)
-				(hide yes)
-			)
-			(exclude_from_sim no)
-			(in_bom yes)
-			(on_board yes)
-			(in_pos_files yes)
-			(duplicate_pin_numbers_are_jumpers no)
-			(property "Reference" "#PWR"
-				(at 0 -3.81 0)
-				(show_name no)
-				(do_not_autoplace no)
-				(hide yes)
-				(effects
-					(font
-						(size 1.27 1.27)
-					)
-				)
-			)
-			(property "Value" "+12V"
-				(at 0 3.556 0)
-				(show_name no)
-				(do_not_autoplace no)
-				(effects
-					(font
-						(size 1.27 1.27)
-					)
-				)
-			)
-			(property "Footprint" ""
-				(at 0 0 0)
-				(show_name no)
-				(do_not_autoplace no)
-				(hide yes)
-				(effects
-					(font
-						(size 1.27 1.27)
-					)
-				)
-			)
-			(property "Datasheet" ""
-				(at 0 0 0)
-				(show_name no)
-				(do_not_autoplace no)
-				(hide yes)
-				(effects
-					(font
-						(size 1.27 1.27)
-					)
-				)
-			)
-			(property "Description" "Power symbol creates a global label with name \"+12V\""
-				(at 0 0 0)
-				(show_name no)
-				(do_not_autoplace no)
-				(hide yes)
-				(effects
-					(font
-						(size 1.27 1.27)
-					)
-				)
-			)
-			(property "ki_keywords" "global power"
-				(at 0 0 0)
-				(show_name no)
-				(do_not_autoplace no)
-				(hide yes)
-				(effects
-					(font
-						(size 1.27 1.27)
-					)
-				)
-			)
-			(symbol "+12V_0_1"
-				(polyline
-					(pts
-						(xy -0.762 1.27) (xy 0 2.54)
-					)
-					(stroke
-						(width 0)
-						(type default)
-					)
-					(fill
-						(type none)
-					)
-				)
-				(polyline
-					(pts
-						(xy 0 2.54) (xy 0.762 1.27)
-					)
-					(stroke
-						(width 0)
-						(type default)
-					)
-					(fill
-						(type none)
-					)
-				)
-				(polyline
-					(pts
-						(xy 0 0) (xy 0 2.54)
-					)
-					(stroke
-						(width 0)
-						(type default)
-					)
-					(fill
-						(type none)
-					)
-				)
-			)
-			(symbol "+12V_1_1"
-				(pin power_in line
-					(at 0 0 90)
-					(length 0)
-					(name ""
-						(effects
-							(font
-								(size 1.27 1.27)
-							)
-						)
-					)
-					(number "1"
-						(effects
-							(font
-								(size 1.27 1.27)
-							)
-						)
-					)
-				)
-			)
-			(embedded_fonts no)
-		)
 		(symbol "power:GND"
 			(power global)
 			(pin_numbers
@@ -2574,6 +2397,121 @@
 			)
 			(embedded_fonts no)
 		)
+		(symbol "power:PWR_FLAG"
+			(power global)
+			(pin_numbers
+				(hide yes)
+			)
+			(pin_names
+				(offset 0)
+				(hide yes)
+			)
+			(exclude_from_sim no)
+			(in_bom yes)
+			(on_board yes)
+			(in_pos_files yes)
+			(duplicate_pin_numbers_are_jumpers no)
+			(property "Reference" "#FLG"
+				(at 0 1.905 0)
+				(show_name no)
+				(do_not_autoplace no)
+				(hide yes)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+				)
+			)
+			(property "Value" "PWR_FLAG"
+				(at 0 3.81 0)
+				(show_name no)
+				(do_not_autoplace no)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+				)
+			)
+			(property "Footprint" ""
+				(at 0 0 0)
+				(show_name no)
+				(do_not_autoplace no)
+				(hide yes)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+				)
+			)
+			(property "Datasheet" ""
+				(at 0 0 0)
+				(show_name no)
+				(do_not_autoplace no)
+				(hide yes)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+				)
+			)
+			(property "Description" "Special symbol for telling ERC where power comes from"
+				(at 0 0 0)
+				(show_name no)
+				(do_not_autoplace no)
+				(hide yes)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+				)
+			)
+			(property "ki_keywords" "flag power"
+				(at 0 0 0)
+				(show_name no)
+				(do_not_autoplace no)
+				(hide yes)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+				)
+			)
+			(symbol "PWR_FLAG_0_0"
+				(pin power_out line
+					(at 0 0 90)
+					(length 0)
+					(name ""
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+					(number "1"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+				)
+			)
+			(symbol "PWR_FLAG_0_1"
+				(polyline
+					(pts
+						(xy 0 0) (xy 0 1.27) (xy -1.016 1.905) (xy 0 2.54) (xy 1.016 1.905) (xy 0 1.27)
+					)
+					(stroke
+						(width 0)
+						(type default)
+					)
+					(fill
+						(type none)
+					)
+				)
+			)
+			(embedded_fonts no)
+		)
 	)
 	(junction
 		(at 115.57 45.72)
@@ -2598,6 +2536,34 @@
 		(diameter 0)
 		(color 0 0 0 0)
 		(uuid "e63af11f-433d-4034-9b6f-1f7cc576a62e")
+	)
+	(no_connect
+		(at 133.35 66.04)
+		(uuid "0c3f895c-13cd-4100-b3cc-686985fa13ca")
+	)
+	(no_connect
+		(at 133.35 69.85)
+		(uuid "324222b4-9cc9-4ab7-b4f6-24062f89b304")
+	)
+	(no_connect
+		(at 158.75 88.9)
+		(uuid "5968a093-2b3b-4494-9ae2-34e3d6f0479a")
+	)
+	(no_connect
+		(at 158.75 73.66)
+		(uuid "748496ba-0541-4800-9dea-94e992d7bea1")
+	)
+	(no_connect
+		(at 158.75 77.47)
+		(uuid "8ad936bf-54a9-45ad-98ae-0b828c38a0b5")
+	)
+	(no_connect
+		(at 158.75 69.85)
+		(uuid "b4d40758-b2a3-4567-9067-390b5d839519")
+	)
+	(no_connect
+		(at 158.75 85.09)
+		(uuid "d5c0da6d-9e73-4ea1-8d26-556563893f55")
 	)
 	(wire
 		(pts
@@ -2671,16 +2637,6 @@
 	)
 	(wire
 		(pts
-			(xy 123.19 68.58) (xy 113.03 68.58)
-		)
-		(stroke
-			(width 0)
-			(type default)
-		)
-		(uuid "2668f943-e76d-4c52-8c83-f7b6f5f6f869")
-	)
-	(wire
-		(pts
 			(xy 118.11 73.66) (xy 118.11 74.93)
 		)
 		(stroke
@@ -2718,16 +2674,6 @@
 			(type default)
 		)
 		(uuid "3c2ed9a4-bcdc-4d48-b4ab-2367f3d6cd77")
-	)
-	(wire
-		(pts
-			(xy 123.19 71.12) (xy 113.03 71.12)
-		)
-		(stroke
-			(width 0)
-			(type default)
-		)
-		(uuid "3dd83318-cbf6-4fd4-bd86-1a81f7b65b9c")
 	)
 	(wire
 		(pts
@@ -2818,6 +2764,16 @@
 			(type default)
 		)
 		(uuid "6f385adc-b69f-469e-bf14-c8d7eff09b91")
+	)
+	(wire
+		(pts
+			(xy 111.76 71.12) (xy 123.19 71.12)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "75d8dc43-774c-453c-8402-8c9cd12b0ca3")
 	)
 	(wire
 		(pts
@@ -2981,16 +2937,6 @@
 	)
 	(wire
 		(pts
-			(xy 118.11 73.66) (xy 113.03 73.66)
-		)
-		(stroke
-			(width 0)
-			(type default)
-		)
-		(uuid "d8d0428d-8876-4e4b-a18b-9910911d885d")
-	)
-	(wire
-		(pts
 			(xy 115.57 95.25) (xy 114.3 95.25)
 		)
 		(stroke
@@ -2998,6 +2944,16 @@
 			(type default)
 		)
 		(uuid "d9a05a44-7fd8-43da-91bc-8293a6ecaae0")
+	)
+	(wire
+		(pts
+			(xy 111.76 68.58) (xy 123.19 68.58)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "de7201a6-d8bf-4a4d-abe1-0ebf24da847e")
 	)
 	(wire
 		(pts
@@ -3031,7 +2987,7 @@
 	)
 	(wire
 		(pts
-			(xy 207.01 60.96) (xy 207.01 66.04)
+			(xy 209.55 60.96) (xy 209.55 66.04)
 		)
 		(stroke
 			(width 0)
@@ -3091,7 +3047,7 @@
 	)
 	(wire
 		(pts
-			(xy 207.01 66.04) (xy 203.2 66.04)
+			(xy 209.55 66.04) (xy 203.2 66.04)
 		)
 		(stroke
 			(width 0)
@@ -3121,6 +3077,16 @@
 	)
 	(wire
 		(pts
+			(xy 111.76 73.66) (xy 118.11 73.66)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "fe95c17e-8f28-422e-9e6c-bf8dd27595e1")
+	)
+	(wire
+		(pts
 			(xy 167.64 81.28) (xy 158.75 81.28)
 		)
 		(stroke
@@ -3128,6 +3094,84 @@
 			(type default)
 		)
 		(uuid "ff7b3c69-5d5d-4f80-9a64-56fde5401af3")
+	)
+	(symbol
+		(lib_id "power:PWR_FLAG")
+		(at 209.55 60.96 0)
+		(unit 1)
+		(body_style 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(in_pos_files yes)
+		(dnp no)
+		(fields_autoplaced yes)
+		(uuid "08896010-3232-45de-903e-50e4fcaf2c3e")
+		(property "Reference" "#FLG01"
+			(at 209.55 59.055 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Value" "12V"
+			(at 209.55 55.88 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Footprint" ""
+			(at 209.55 60.96 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" ""
+			(at 209.55 60.96 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Description" "Special symbol for telling ERC where power comes from"
+			(at 209.55 60.96 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(pin "1"
+			(uuid "3a2f7f7b-8bbc-4767-b07c-0b8543782d8f")
+		)
+		(instances
+			(project "Electrical-scheme"
+				(path "/00664a82-6281-4ece-962a-f7910f06d9fc"
+					(reference "#FLG01")
+					(unit 1)
+				)
+			)
+		)
 	)
 	(symbol
 		(lib_id "Device:RotaryEncoder")
@@ -3141,7 +3185,7 @@
 		(in_pos_files yes)
 		(dnp no)
 		(uuid "0afe6e41-c40a-4109-bd74-e03b3fbcafed")
-		(property "Reference" "RotaryEncoder"
+		(property "Reference" "RotaryEncoder1"
 			(at 98.044 72.898 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -3196,19 +3240,19 @@
 				)
 			)
 		)
-		(pin "OUT"
+		(pin "B"
 			(uuid "53955e06-596e-4bca-8f1d-3e3611d2213b")
 		)
-		(pin "VCC"
+		(pin "A"
 			(uuid "8c2de23d-2873-4cf9-a172-946e24965a6f")
 		)
-		(pin "GND"
+		(pin "C"
 			(uuid "34c34de7-0e61-452d-a421-c281cc8a4a2f")
 		)
 		(instances
 			(project "Electrical-scheme"
 				(path "/00664a82-6281-4ece-962a-f7910f06d9fc"
-					(reference "RotaryEncoder")
+					(reference "RotaryEncoder1")
 					(unit 1)
 				)
 			)
@@ -3226,7 +3270,7 @@
 		(dnp no)
 		(fields_autoplaced yes)
 		(uuid "0b96557e-b620-4b18-9d60-42a3cdda0f64")
-		(property "Reference" "#PWR05"
+		(property "Reference" "#PWR07"
 			(at 153.67 127 0)
 			(hide yes)
 			(show_name no)
@@ -3286,7 +3330,7 @@
 		(instances
 			(project "Electrical-scheme"
 				(path "/00664a82-6281-4ece-962a-f7910f06d9fc"
-					(reference "#PWR05")
+					(reference "#PWR07")
 					(unit 1)
 				)
 			)
@@ -3305,7 +3349,7 @@
 		(dnp no)
 		(fields_autoplaced yes)
 		(uuid "0c55bf36-0ef6-4f8f-bc4a-5b0a2d636a02")
-		(property "Reference" "#PWR06"
+		(property "Reference" "#PWR03"
 			(at 104.14 62.23 0)
 			(hide yes)
 			(show_name no)
@@ -3365,7 +3409,7 @@
 		(instances
 			(project "Electrical-scheme"
 				(path "/00664a82-6281-4ece-962a-f7910f06d9fc"
-					(reference "#PWR06")
+					(reference "#PWR03")
 					(unit 1)
 				)
 			)
@@ -3383,7 +3427,7 @@
 		(in_pos_files yes)
 		(dnp no)
 		(uuid "1027df7f-9076-4144-95b0-d1d06bf11e05")
-		(property "Reference" "SW3"
+		(property "Reference" "SW1"
 			(at 84.074 82.042 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -3445,7 +3489,7 @@
 		(instances
 			(project "Electrical-scheme"
 				(path "/00664a82-6281-4ece-962a-f7910f06d9fc"
-					(reference "SW3")
+					(reference "SW1")
 					(unit 1)
 				)
 			)
@@ -3547,7 +3591,7 @@
 		(dnp no)
 		(fields_autoplaced yes)
 		(uuid "229e74fb-448b-4696-a8b7-5a6386e5753c")
-		(property "Reference" "#PWR010"
+		(property "Reference" "#PWR01"
 			(at 77.47 99.06 0)
 			(hide yes)
 			(show_name no)
@@ -3607,7 +3651,7 @@
 		(instances
 			(project "Electrical-scheme"
 				(path "/00664a82-6281-4ece-962a-f7910f06d9fc"
-					(reference "#PWR010")
+					(reference "#PWR01")
 					(unit 1)
 				)
 			)
@@ -3626,7 +3670,7 @@
 		(dnp no)
 		(fields_autoplaced yes)
 		(uuid "2dfa470e-4d7f-42a9-aaa5-8d7dbef32240")
-		(property "Reference" "#PWR03"
+		(property "Reference" "#PWR06"
 			(at 118.11 81.28 0)
 			(hide yes)
 			(show_name no)
@@ -3686,7 +3730,7 @@
 		(instances
 			(project "Electrical-scheme"
 				(path "/00664a82-6281-4ece-962a-f7910f06d9fc"
-					(reference "#PWR03")
+					(reference "#PWR06")
 					(unit 1)
 				)
 			)
@@ -3705,7 +3749,7 @@
 		(dnp no)
 		(fields_autoplaced yes)
 		(uuid "3e2c79b8-d3b7-492b-85ca-2a0738a6dea9")
-		(property "Reference" "#PWR09"
+		(property "Reference" "#PWR02"
 			(at 96.52 100.33 0)
 			(hide yes)
 			(show_name no)
@@ -3765,7 +3809,7 @@
 		(instances
 			(project "Electrical-scheme"
 				(path "/00664a82-6281-4ece-962a-f7910f06d9fc"
-					(reference "#PWR09")
+					(reference "#PWR02")
 					(unit 1)
 				)
 			)
@@ -3784,7 +3828,7 @@
 		(dnp no)
 		(fields_autoplaced yes)
 		(uuid "58bfd4e6-2a1d-44c5-9528-cf31d4950c94")
-		(property "Reference" "#PWR01"
+		(property "Reference" "#PWR010"
 			(at 193.04 81.28 0)
 			(hide yes)
 			(show_name no)
@@ -3844,7 +3888,7 @@
 		(instances
 			(project "Electrical-scheme"
 				(path "/00664a82-6281-4ece-962a-f7910f06d9fc"
-					(reference "#PWR01")
+					(reference "#PWR010")
 					(unit 1)
 				)
 			)
@@ -3862,7 +3906,7 @@
 		(in_pos_files yes)
 		(dnp no)
 		(uuid "5d53d6fe-1ed1-4fb5-b692-cb03cc88368b")
-		(property "Reference" "SW1"
+		(property "Reference" "SW3"
 			(at 120.904 87.122 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -3924,7 +3968,7 @@
 		(instances
 			(project "Electrical-scheme"
 				(path "/00664a82-6281-4ece-962a-f7910f06d9fc"
-					(reference "SW1")
+					(reference "SW3")
 					(unit 1)
 				)
 			)
@@ -3943,7 +3987,7 @@
 		(dnp no)
 		(fields_autoplaced yes)
 		(uuid "5e7fd650-8522-4f2b-9094-259c74497e0b")
-		(property "Reference" "#PWR012"
+		(property "Reference" "#PWR05"
 			(at 115.57 62.23 0)
 			(hide yes)
 			(show_name no)
@@ -4003,86 +4047,7 @@
 		(instances
 			(project "Electrical-scheme"
 				(path "/00664a82-6281-4ece-962a-f7910f06d9fc"
-					(reference "#PWR012")
-					(unit 1)
-				)
-			)
-		)
-	)
-	(symbol
-		(lib_id "power:+12V")
-		(at 207.01 60.96 0)
-		(mirror y)
-		(unit 1)
-		(body_style 1)
-		(exclude_from_sim no)
-		(in_bom yes)
-		(on_board yes)
-		(in_pos_files yes)
-		(dnp no)
-		(fields_autoplaced yes)
-		(uuid "6049ffe2-2d7a-4199-9636-dabf854c1a88")
-		(property "Reference" "#PWR07"
-			(at 207.01 64.77 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Value" "+12V"
-			(at 207.01 55.88 0)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Footprint" ""
-			(at 207.01 60.96 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Datasheet" ""
-			(at 207.01 60.96 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Description" "Power symbol creates a global label with name \"+12V\""
-			(at 207.01 60.96 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(pin "1"
-			(uuid "f6bafd79-bbc5-4416-88c2-9ce1ca19b7d0")
-		)
-		(instances
-			(project "Electrical-scheme"
-				(path "/00664a82-6281-4ece-962a-f7910f06d9fc"
-					(reference "#PWR07")
+					(reference "#PWR05")
 					(unit 1)
 				)
 			)
@@ -4101,7 +4066,7 @@
 		(dnp no)
 		(fields_autoplaced yes)
 		(uuid "704b44bb-aeee-4a79-90c3-626dc8548a87")
-		(property "Reference" "Q2"
+		(property "Reference" "Q1"
 			(at 100.33 44.4499 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -4171,7 +4136,7 @@
 		(instances
 			(project "Electrical-scheme"
 				(path "/00664a82-6281-4ece-962a-f7910f06d9fc"
-					(reference "Q2")
+					(reference "Q1")
 					(unit 1)
 				)
 			)
@@ -4189,7 +4154,7 @@
 		(dnp no)
 		(fields_autoplaced yes)
 		(uuid "7e157ce0-8ea1-44e3-94f0-dafbae9e832c")
-		(property "Reference" "R1"
+		(property "Reference" "R3"
 			(at 135.89 107.95 90)
 			(show_name no)
 			(do_not_autoplace no)
@@ -4251,7 +4216,7 @@
 		(instances
 			(project "Electrical-scheme"
 				(path "/00664a82-6281-4ece-962a-f7910f06d9fc"
-					(reference "R1")
+					(reference "R3")
 					(unit 1)
 				)
 			)
@@ -4665,52 +4630,52 @@
 				)
 			)
 		)
-		(pin ""
+		(pin "9"
 			(uuid "82696ad5-c8ac-4b0d-a88f-7d3c5e568d4e")
 		)
-		(pin ""
+		(pin "4"
 			(uuid "5011a1fb-7f52-4f15-8c97-816f6c2f53f5")
 		)
-		(pin ""
+		(pin "15"
 			(uuid "1313e535-f56a-4bde-9371-415b15d3d51c")
 		)
-		(pin ""
+		(pin "6"
 			(uuid "bb86dfb0-d001-4192-9657-201d9b572245")
 		)
-		(pin ""
+		(pin "3"
 			(uuid "aa905839-78a1-4c6d-a9ff-101114de5d41")
 		)
-		(pin ""
+		(pin "10"
 			(uuid "cb68b04d-5672-42cb-8d32-b001d0947991")
 		)
-		(pin ""
+		(pin "7"
 			(uuid "e8fc8458-0006-44d6-8272-bbe881b332ae")
 		)
-		(pin ""
+		(pin "8"
 			(uuid "59d73fd0-d0e2-4440-958b-59760df5ac33")
 		)
-		(pin ""
+		(pin "0"
 			(uuid "b704075c-cec1-460d-bbbb-2468c68b7f44")
 		)
-		(pin ""
+		(pin "13"
 			(uuid "440edfc6-e9c9-4e29-a4d1-a8d858fdcf77")
 		)
-		(pin ""
+		(pin "2"
 			(uuid "27c13a9d-49cb-4576-bbfa-5a29b3ca5249")
 		)
-		(pin ""
+		(pin "1"
 			(uuid "ec926b34-9f6e-4f05-b1f4-d8bc89ad3f18")
 		)
-		(pin ""
+		(pin "5"
 			(uuid "c100b330-dd23-4e8c-9bf5-c92eeca1bebd")
 		)
-		(pin ""
+		(pin "12"
 			(uuid "04b134e3-f9c3-4fdb-a4a3-540d98768fcb")
 		)
-		(pin ""
+		(pin "14"
 			(uuid "7cc399e7-07e2-4b8a-ade6-d1b79be1b601")
 		)
-		(pin ""
+		(pin "16"
 			(uuid "368525fb-3f8d-472b-b68f-1f75083fca9e")
 		)
 		(instances
@@ -4734,7 +4699,7 @@
 		(in_pos_files yes)
 		(dnp no)
 		(uuid "d52e503b-3dbd-440e-bbfe-bcdaf04393ad")
-		(property "Reference" "#PWR08"
+		(property "Reference" "#PWR09"
 			(at 177.8 87.63 0)
 			(hide yes)
 			(show_name no)
@@ -4794,7 +4759,7 @@
 		(instances
 			(project "Electrical-scheme"
 				(path "/00664a82-6281-4ece-962a-f7910f06d9fc"
-					(reference "#PWR08")
+					(reference "#PWR09")
 					(unit 1)
 				)
 			)
@@ -4813,7 +4778,7 @@
 		(dnp no)
 		(fields_autoplaced yes)
 		(uuid "db6114a3-80c4-4a36-9cad-2f03f64f5f33")
-		(property "Reference" "R3"
+		(property "Reference" "R1"
 			(at 113.03 49.5299 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -4877,7 +4842,7 @@
 		(instances
 			(project "Electrical-scheme"
 				(path "/00664a82-6281-4ece-962a-f7910f06d9fc"
-					(reference "R3")
+					(reference "R1")
 					(unit 1)
 				)
 			)
@@ -4977,7 +4942,7 @@
 		(dnp no)
 		(fields_autoplaced yes)
 		(uuid "ecd051a9-a437-4e4a-8958-34c8f044e15b")
-		(property "Reference" "#PWR013"
+		(property "Reference" "#PWR08"
 			(at 162.56 100.33 0)
 			(hide yes)
 			(show_name no)
@@ -5037,7 +5002,7 @@
 		(instances
 			(project "Electrical-scheme"
 				(path "/00664a82-6281-4ece-962a-f7910f06d9fc"
-					(reference "#PWR013")
+					(reference "#PWR08")
 					(unit 1)
 				)
 			)
@@ -5056,7 +5021,7 @@
 		(dnp no)
 		(fields_autoplaced yes)
 		(uuid "f7f0c1a6-ac6d-4f49-838b-91142113d670")
-		(property "Reference" "#PWR011"
+		(property "Reference" "#PWR04"
 			(at 114.3 102.87 0)
 			(hide yes)
 			(show_name no)
@@ -5116,7 +5081,7 @@
 		(instances
 			(project "Electrical-scheme"
 				(path "/00664a82-6281-4ece-962a-f7910f06d9fc"
-					(reference "#PWR011")
+					(reference "#PWR04")
 					(unit 1)
 				)
 			)
@@ -5134,7 +5099,7 @@
 		(dnp no)
 		(fields_autoplaced yes)
 		(uuid "f917c417-beb3-4fa8-9f0f-c48f352de5dd")
-		(property "Reference" "Q1"
+		(property "Reference" "Q2"
 			(at 156.21 113.0299 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -5226,7 +5191,7 @@
 		(instances
 			(project "Electrical-scheme"
 				(path "/00664a82-6281-4ece-962a-f7910f06d9fc"
-					(reference "Q1")
+					(reference "Q2")
 					(unit 1)
 				)
 			)
