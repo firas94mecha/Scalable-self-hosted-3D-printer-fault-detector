@@ -37,6 +37,8 @@ web.env
 *.kicad_pro-bak
 *-backups/
 ~*.lck
+*.FCBak
+*.bak
 
 # IDE and local development artifacts
 .idea/
