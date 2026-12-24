@@ -1,5 +1,7 @@
 # 3D Printer Fault Detector — User Manual
 
+[English](USER_MANUAL.md) | [Русский](USER_MANUAL.ru.md)
+
 **Community Edition · v1.0.0 · First-time installation and everyday use**
 
 Welcome! This guide takes you from an empty workbench to your first monitored print. You do not need to write code, learn ROS or edit configuration files.

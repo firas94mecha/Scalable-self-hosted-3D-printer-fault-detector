@@ -1,5 +1,7 @@
 # Scalable Self-Hosted 3D Printer Fault Detector
 
+[English](README.md) | [Русский](README.ru.md)
+
 Community Edition — a self-hosted fault monitoring and optional printer-control system for FDM 3D printers. ESP32-CAM detector devices send camera images and filament telemetry to a ROS 2 server. A local Web UI manages devices, monitoring sessions, optional printer connections and notifications.
 
 ## Features
