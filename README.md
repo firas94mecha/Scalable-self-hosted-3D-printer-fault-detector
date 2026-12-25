@@ -19,6 +19,10 @@ Community Edition — a self-hosted fault monitoring and optional printer-contro
 
 ## Quick start
 
+> [!IMPORTANT]
+> **Start with the [illustrated User Manual](docs/USER_MANUAL.md).**
+> It is the primary step-by-step guide to building, installing, configuring and mounting the detector, and monitoring your first print. The Quick Start below is a brief overview.
+
 The installation baseline is Ubuntu 24.04 LTS (x86-64), ROS 2 Jazzy and Python 3.12. CPU inference is the default. Windows users can follow the [Ubuntu virtual machine procedure](docs/installation.md#windows-host-ubuntu-virtual-machine); the maintainer validated the combined candidate archive on Ubuntu 24.04.5 LTS Desktop in VirtualBox. Monitor-only use needs no physical printer connection. For tested hardware and printer configurations see [requirements](docs/installation.md#1-requirements-and-validation-baseline).
 
 For the planned v1.0.0 distribution, obtain the single `fault-detector-v1.0.0.tar.gz` archive from [GitHub Releases](https://github.com/firas94mecha/Scalable-self-hosted-3D-printer-fault-detector/releases) when published, and compare its SHA-256 with the value on the official release page. It includes the server, firmware, hardware and documentation. See [download and extraction](docs/installation.md#download-and-extract-the-release). Do not download the full research history just to install the application. Publication and redistribution of required assets remain conditional on release clearance.
