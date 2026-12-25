@@ -25,7 +25,7 @@ Community Edition — a self-hosted fault monitoring and optional printer-contro
 
 The installation baseline is Ubuntu 24.04 LTS (x86-64), ROS 2 Jazzy and Python 3.12. CPU inference is the default. Windows users can follow the [Ubuntu virtual machine procedure](docs/installation.md#windows-host-ubuntu-virtual-machine); the maintainer validated the combined candidate archive on Ubuntu 24.04.5 LTS Desktop in VirtualBox. Monitor-only use needs no physical printer connection. For tested hardware and printer configurations see [requirements](docs/installation.md#1-requirements-and-validation-baseline).
 
-For the planned v1.0.0 distribution, obtain the single `fault-detector-v1.0.0.tar.gz` archive from [GitHub Releases](https://github.com/firas94mecha/Scalable-self-hosted-3D-printer-fault-detector/releases) when published, and compare its SHA-256 with the value on the official release page. It includes the server, firmware, hardware and documentation. See [download and extraction](docs/installation.md#download-and-extract-the-release). Do not download the full research history just to install the application. Publication and redistribution of required assets remain conditional on release clearance.
+For v1.0.0, obtain the single `fault-detector-v1.0.0.tar.gz` archive from [GitHub Releases](https://github.com/firas94mecha/Scalable-self-hosted-3D-printer-fault-detector/releases/tag/v1.0.0), and compare its SHA-256 with the value on the official release page. It includes the server, firmware, hardware and documentation. See [download and extraction](docs/installation.md#download-and-extract-the-release). Do not download the full research history just to install the application.
 
 After verifying and extracting the combined archive (or obtaining a complete development checkout), from its root as a normal user:
 
@@ -79,7 +79,21 @@ Each detector has its own monitor; printer association is optional. The same ser
 
 The management interface is bound to localhost. ESP32 HTTP traffic is authenticated but not encrypted; use a trusted isolated network. This project is not a safety-rated interlock or a replacement for supervising a printer. Loss of a detector or printer connection can degrade protection; a required ROS node failure stops the monitoring backend. Do not rely on notifications or monitoring as the sole means of ensuring safe operation.
 
-The maintainer validated a clean Ubuntu Desktop VM installation from the combined candidate archive, firmware compilation/upload and USB provisioning, same-version reinstallation, local backup/recovery, application and ROS regressions, and physical two-client operation with one Marlin printer and one Mock controller. SSH tunnel access and monitoring after the last SSH logout with user lingering enabled were tested on the existing Desktop VM with its graphical environment stopped. Fresh Ubuntu Server installation, first-time headless administrator authorization, upgrades from earlier development versions and independent hardware reproduction remain unvalidated. Optional NVIDIA CUDA was manually validated on the reference workstation during development; the standard installer remains CPU-only. See the [acceptance record](docs/release-acceptance-v1.0.0.md) for evidence and limitations. Public redistribution remains a separate release gate.
+The maintainer validated a clean Ubuntu Desktop VM installation from the combined candidate archive, firmware compilation/upload and USB provisioning, same-version reinstallation, local backup/recovery, application and ROS regressions, and physical two-client operation with one Marlin printer and one Mock controller. SSH tunnel access and monitoring after the last SSH logout with user lingering enabled were tested on the existing Desktop VM with its graphical environment stopped. Fresh Ubuntu Server installation, first-time headless administrator authorization, upgrades from earlier development versions and independent hardware reproduction remain unvalidated. Optional NVIDIA CUDA was manually validated on the reference workstation during development; the standard installer remains CPU-only. See the [acceptance record](docs/release-acceptance-v1.0.0.md) for evidence and limitations.
+
+## Future work
+
+Possible development directions beyond v1.0.0:
+
+- **Open-frame printer mounting:** design and validate a mounting system for printers without an enclosure.
+- **Marlin host-streamed printing:** extend printer control to print jobs streamed from a host computer over USB serial.
+- **Klipper integration:** add printer-control support for Klipper-based printers.
+- **Native Windows support:** explore running the server directly on Windows without an Ubuntu virtual machine.
+- **ROS-independent server architecture:** investigate an optional server implementation without ROS 2 while preserving the modular, multi-device architecture.
+- **Wireless ESP32-CAM provisioning:** configure Wi-Fi and device settings without requiring a USB connection.
+- **Expanded fault detection:** investigate detection of additional print defects, including blobbing, cracking, warping and layer shifting.
+
+These are potential development directions, not features supported in v1.0.0 or commitments to a specific release schedule.
 
 ## Community and contributions
 
@@ -127,4 +141,4 @@ Alternative commercial licensing arrangements may be
 offered in the future for materials over which the
 copyright holder holds sufficient licensing rights.
 
-The licensing framework has been implemented. Public repository visibility and release publication remain subject to final security and compliance review.
+Distribution and use are governed by the applicable licenses and notices listed above.

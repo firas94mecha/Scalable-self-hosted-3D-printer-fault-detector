@@ -6,7 +6,7 @@
 
 Welcome! This guide takes you from an empty workbench to your first monitored print. You do not need to write code, learn ROS or edit configuration files.
 
-> **Release preparation:** this is the manual for the planned v1.0.0 release. The maintainer validated the combined candidate archive on a fresh Ubuntu 24.04.5 LTS Desktop VM in VirtualBox, including installation and detector commissioning, followed by same-version reinstallation and local backup/recovery. The reference hardware has passed maintainer testing; independent reproduction remains unverified. The final archive and redistribution remain subject to release clearance. See the [acceptance record](release-acceptance-v1.0.0.md).
+> **Release and validation scope:** this is the manual for the v1.0.0 release. The maintainer validated the combined candidate archive on a fresh Ubuntu 24.04.5 LTS Desktop VM in VirtualBox, including installation and detector commissioning, followed by same-version reinstallation and local backup/recovery. The reference hardware has passed maintainer testing; independent reproduction remains unverified. See the [acceptance record](release-acceptance-v1.0.0.md).
 
 ## Your first setup at a glance
 
@@ -230,7 +230,7 @@ The detector must reach the Ubuntu guest's IP address, not the Windows computer'
 
 ## 4. Download the files
 
-Open the project's [GitHub Releases page](https://github.com/firas94mecha/Scalable-self-hosted-3D-printer-fault-detector/releases) in Ubuntu. When the approved v1.0.0 release is available, download **`fault-detector-v1.0.0.tar.gz`** to your Downloads folder.
+Open the project's [GitHub Releases page](https://github.com/firas94mecha/Scalable-self-hosted-3D-printer-fault-detector/releases/tag/v1.0.0) in Ubuntu. For v1.0.0, download **`fault-detector-v1.0.0.tar.gz`** to your Downloads folder.
 
 This single archive contains everything supplied by the project for building, installing and using the detector. You do not need separate server, firmware or hardware downloads, or a clone of the repository. Internet access is still required to install external software dependencies and Arduino tools.
 
@@ -239,7 +239,7 @@ This single archive contains everything supplied by the project for building, in
 | `install.sh` and `software/server_ros/` | Computer application, required model and installation tools |
 | `software/sensor-client/` | ESP32-CAM firmware |
 | `hardware/` | Printable parts, CAD files, wiring drawing and bill of materials (BOM) |
-| `docs/USER_MANUAL.md` and `docs/assets/` | This illustrated user manual and its images |
+| `docs/USER_MANUAL.md`, `docs/USER_MANUAL.ru.md` and `docs/assets/` | Illustrated English and Russian user manuals and their images |
 
 If the final release uses a different filename, use the actual filename from its verified release page and adjust the commands accordingly. Do not use packages or model files from an unknown source.
 
@@ -315,9 +315,9 @@ Import the following files into your preferred slicer and prepare them for print
 
 | Folder | Files to prepare |
 | --- | --- |
-| `camera-block/` | `Base.STL`, `Pad Fix.STL`, `button.STL` |
+| `camera-block/` | `Base.STL`, `Pad-fix.stl`, `button.STL` |
 | `light-frame/` | `light frame.STL` |
-| `sensor-block/` | `Base.STL`, `Connector PTFE to Spring.STL`, `Filament Road 1.STL`, `Filament Road.STL`, `Power Jack Holder.STL`, `TPU.STL`, `Tachometer Wall 1.STL`, `Tachometer Wall 2.STL` |
+| `sensor-block/` | `Base.STL`, `PTFE-spring-connector.stl`, `Filament-road-1.stl`, `Filament-road.stl`, `Power-jack-holder.stl`, `TPU.STL`, `Tachometer-wall-1.stl`, `Tachometer-wall-2.stl` |
 
 ### Print preparation
 
@@ -1497,6 +1497,6 @@ Follow the interactive prompts. On a headless server, do not assume monitoring s
 - The updated reference mechanical design, wiring, sensors and session-controlled illumination passed the maintainer's targeted regression testing. Independent hardware reproduction, formal electrical qualification and verified slicer settings are not established by that result. The assembly photographs and diagrams describe the maintainer’s reference build.
 - Fault detection, connection status, images, alerts and printer commands are not instantaneous or guaranteed. Loss of communication, stale data and software failures can reduce protection. A required monitoring process failure can stop the entire backend; check every affected printer.
 - Never assume that a detected fault, an alarm, a successful command or a lit LED proves that the physical printer is safe. The system does not automatically resume printing and does not manage or cancel print jobs. Use the printer's normal controls when necessary.
-- Before public release, the corrected combined archive must be reverified and the model and third-party assets must receive final redistribution clearance. The tested private archive is not the final published asset.
+- The acceptance record documents the tested release candidate, not independent testing of every later build. Download the official v1.0.0 archive and verify its SHA-256 before installation.
 
 **Ready to print?** Check that your detector is securely fitted, the backend is Running, the correct device is Connected, monitoring is active, camera and sensor data are fresh, the desired alarm channels work, and optional printer control is verified. Then start your print normally and keep it supervised.
